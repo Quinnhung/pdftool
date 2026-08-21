@@ -70,6 +70,10 @@
         .toast.show { opacity: 1; transform: translateX(0); }
         .toast-success { background: #10b981; } .toast-error { background: #ef4444; } .toast-info { background: #3b82f6; }
         
+        /* 行動版選單隱藏捲軸 */
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
         .loader { border: 3px solid #f3f3f3; border-top: 3px solid #3b82f6; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
@@ -83,11 +87,11 @@
                     <i class="fas fa-tools text-xl"></i>
                 </div>
                 <div>
-                    <h1 class="text-xl font-bold tracking-tight">PDF 整合工具箱</h1>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight">PDF 整合工具箱</h1>
                     <p class="text-[10px] text-slate-500 dark:text-slate-400">全本地端處理 | 絕對安全</p>
                 </div>
             </div>
-            <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 sm:gap-4">
                 <div class="hidden sm:flex items-center gap-1 bg-emerald-50 px-3 py-1.5 rounded-full text-xs text-emerald-600 border border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800 dark:text-emerald-400">
                     <i class="fas fa-shield-alt"></i> 無需上傳，檔案不外流
                 </div>
@@ -98,22 +102,22 @@
             </div>
         </div>
     </header>
-
-    <main class="flex-grow w-full max-w-7xl mx-auto px-4 py-8 flex flex-col md:flex-row gap-6">
+    <main class="flex-grow w-full max-w-7xl mx-auto px-4 py-4 sm:py-8 flex flex-col md:flex-row gap-6">
         
         <!-- 側邊導航選單 -->
-        <nav class="md:w-1/4 lg:w-1/5 shrink-0" aria-label="Tabs">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden dark:bg-slate-800 dark:border-slate-700 sticky top-24">
-                <ul class="flex flex-col" id="sidebar-menu">
+        <nav class="md:w-1/4 lg:w-1/5 shrink-0 z-20 sticky top-16 md:top-24" aria-label="Tabs">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden dark:bg-slate-800 dark:border-slate-700">
+                <ul class="flex flex-row md:flex-col overflow-x-auto hide-scrollbar" id="sidebar-menu">
                     <!-- 選單項目將由 JS 管理樣式 -->
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-organize"><i class="fas fa-layer-group w-5 text-center"></i>提取與合併</button></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-pagenum"><i class="fas fa-list-ol w-5 text-center"></i>添加新頁碼</button></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-pdf2img"><i class="fas fa-image w-5 text-center"></i>轉高畫質圖</button></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-watermark"><i class="fas fa-stamp w-5 text-center"></i>添加浮水印</button></li>
-                    <li class="border-t border-slate-100 dark:border-slate-700 my-1"></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-extract-text"><i class="fas fa-file-word w-5 text-center"></i>提取純文字</button></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-encrypt"><i class="fas fa-lock w-5 text-center"></i>加密與防拷</button></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-decrypt"><i class="fas fa-unlock w-5 text-center"></i>解除防拷貝</button></li>
+                    <li class="shrink-0"><button class="w-full text-center md:text-left px-3 sm:px-4 py-3 md:py-3.5 font-medium flex flex-col md:flex-row items-center gap-1 md:gap-3 transition-colors tab-link text-xs md:text-sm" data-target="tab-organize"><i class="fas fa-layer-group text-lg md:text-base w-5 text-center"></i><span class="whitespace-nowrap">提取與合併</span></button></li>
+                    <li class="shrink-0"><button class="w-full text-center md:text-left px-3 sm:px-4 py-3 md:py-3.5 font-medium flex flex-col md:flex-row items-center gap-1 md:gap-3 transition-colors tab-link text-xs md:text-sm" data-target="tab-pagenum"><i class="fas fa-list-ol text-lg md:text-base w-5 text-center"></i><span class="whitespace-nowrap">添加新頁碼</span></button></li>
+                    <li class="shrink-0"><button class="w-full text-center md:text-left px-3 sm:px-4 py-3 md:py-3.5 font-medium flex flex-col md:flex-row items-center gap-1 md:gap-3 transition-colors tab-link text-xs md:text-sm" data-target="tab-pdf2img"><i class="fas fa-image text-lg md:text-base w-5 text-center"></i><span class="whitespace-nowrap">轉高畫質圖</span></button></li>
+                    <li class="shrink-0"><button class="w-full text-center md:text-left px-3 sm:px-4 py-3 md:py-3.5 font-medium flex flex-col md:flex-row items-center gap-1 md:gap-3 transition-colors tab-link text-xs md:text-sm" data-target="tab-watermark"><i class="fas fa-stamp text-lg md:text-base w-5 text-center"></i><span class="whitespace-nowrap">添加浮水印</span></button></li>
+                    <li class="hidden md:block border-t border-slate-100 dark:border-slate-700 my-1"></li>
+                    <li class="md:hidden shrink-0 border-l border-slate-100 dark:border-slate-700 mx-1"></li>
+                    <li class="shrink-0"><button class="w-full text-center md:text-left px-3 sm:px-4 py-3 md:py-3.5 font-medium flex flex-col md:flex-row items-center gap-1 md:gap-3 transition-colors tab-link text-xs md:text-sm" data-target="tab-extract-text"><i class="fas fa-file-word text-lg md:text-base w-5 text-center"></i><span class="whitespace-nowrap">提取純文字</span></button></li>
+                    <li class="shrink-0"><button class="w-full text-center md:text-left px-3 sm:px-4 py-3 md:py-3.5 font-medium flex flex-col md:flex-row items-center gap-1 md:gap-3 transition-colors tab-link text-xs md:text-sm" data-target="tab-encrypt"><i class="fas fa-lock text-lg md:text-base w-5 text-center"></i><span class="whitespace-nowrap">加密與防拷</span></button></li>
+                    <li class="shrink-0"><button class="w-full text-center md:text-left px-3 sm:px-4 py-3 md:py-3.5 font-medium flex flex-col md:flex-row items-center gap-1 md:gap-3 transition-colors tab-link text-xs md:text-sm" data-target="tab-decrypt"><i class="fas fa-unlock text-lg md:text-base w-5 text-center"></i><span class="whitespace-nowrap">解除防拷貝</span></button></li>
                 </ul>
             </div>
         </nav>
@@ -143,8 +147,8 @@
                             <button onclick="clearOrganizeFiles()" class="text-xs text-red-500 hover:text-red-700 px-3 py-1 bg-red-50 hover:bg-red-100 rounded dark:bg-red-900/20 dark:hover:bg-red-900/40 transition"><i class="fas fa-trash-alt mr-1"></i>全部清空</button>
                         </div>
                         
-                        <div class="border border-slate-200 rounded-lg overflow-hidden dark:border-slate-700 max-h-[300px] overflow-y-auto custom-scrollbar bg-white dark:bg-slate-800">
-                            <table class="w-full text-left text-sm">
+                        <div class="border border-slate-200 rounded-lg overflow-hidden dark:border-slate-700 max-h-[300px] overflow-y-auto overflow-x-auto custom-scrollbar bg-white dark:bg-slate-800">
+                            <table class="w-full text-left text-sm min-w-[500px]">
                                 <thead class="bg-slate-50 text-slate-500 sticky top-0 dark:bg-slate-700 dark:text-slate-300 z-10 text-xs">
                                     <tr><th class="px-3 py-2 w-8"></th><th class="px-2 py-2">檔案名稱</th><th class="px-2 py-2 w-16 text-center">頁數</th><th class="px-2 py-2 w-1/4">擷取頁碼 (例: 1-5,8)</th><th class="px-2 py-2 w-10 text-center">移除</th></tr>
                                 </thead>
@@ -367,56 +371,56 @@
             <div id="modal-content" class="flex-grow p-4 overflow-y-auto bg-slate-100 dark:bg-slate-900 custom-scrollbar grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4 content-start"></div>
             
             <!-- Controls -->
-            <div class="bg-white border-t border-slate-200 p-3 dark:bg-slate-800 dark:border-slate-700 shadow-[0_-5px_15px_rgba(0,0,0,0.1)] z-20 shrink-0">
-                <div class="flex flex-col xl:flex-row gap-4 justify-between items-start xl:items-end">
+            <div class="bg-white border-t border-slate-200 p-2 sm:p-3 dark:bg-slate-800 dark:border-slate-700 shadow-[0_-5px_15px_rgba(0,0,0,0.1)] z-20 shrink-0">
+                <div class="flex flex-col lg:flex-row gap-3 sm:gap-4 justify-between items-start lg:items-end">
                     <!-- 左側設定 -->
-                    <div class="flex flex-wrap gap-4 w-full xl:w-auto items-end">
-                        <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap gap-2 sm:gap-4 w-full lg:w-auto items-end">
+                        <div class="flex flex-col gap-1 w-full sm:w-auto">
                             <label class="text-[10px] uppercase font-bold text-slate-500">輸出排版/背景</label>
                             <div class="flex items-center border border-slate-300 rounded overflow-hidden dark:border-slate-600">
-                                <select id="page-size" class="bg-white dark:bg-slate-700 text-xs px-2 py-1.5 outline-none dark:text-white font-medium border-r border-slate-300 dark:border-slate-600 min-w-[100px]">
+                                <select id="page-size" class="bg-white dark:bg-slate-700 text-xs px-2 py-2 sm:py-1.5 outline-none dark:text-white font-medium border-r border-slate-300 dark:border-slate-600 flex-grow sm:min-w-[100px]">
                                     <option value="origin" selected>原始大小</option>
                                     <option disabled>── A系列 ──</option>
                                     <option value="A3">A3</option><option value="A4">A4</option><option value="A5">A5</option>
                                     <option disabled>── B系列 ──</option>
                                     <option value="B4">B4</option><option value="B5">B5</option>
                                 </select>
-                                <div class="px-2 bg-slate-50 dark:bg-slate-600 flex items-center" title="設定背景顏色 (當選擇A4等固定排版時生效)">
+                                <div class="px-3 sm:px-2 bg-slate-50 dark:bg-slate-600 flex items-center h-full border-l border-slate-300 dark:border-slate-600" title="設定背景顏色">
                                     <input type="color" id="bg-color" value="#FFFFFF" class="w-5 h-5 bg-transparent border-none p-0 cursor-pointer">
                                 </div>
                             </div>
                         </div>
 
                         <!-- 浮水印進階設定 (隱藏面板) -->
-                        <div class="flex items-end pb-1">
-                            <button onclick="toggleWm()" class="text-xs bg-slate-100 border border-slate-300 px-3 py-1.5 rounded dark:bg-slate-700 dark:border-slate-600 hover:bg-slate-200 transition flex gap-1 items-center dark:text-slate-300">
+                        <div class="flex items-end pb-0 sm:pb-1 w-full sm:w-auto">
+                            <button onclick="toggleWm()" class="text-xs bg-slate-100 border border-slate-300 px-3 py-2 sm:py-1.5 rounded dark:bg-slate-700 dark:border-slate-600 hover:bg-slate-200 transition flex gap-1 items-center dark:text-slate-300 w-full sm:w-auto justify-center">
                                 <i class="fas fa-stamp"></i> 進階浮水印
                             </button>
                         </div>
                     </div>
 
                     <!-- 右側操作按鈕 -->
-                    <div class="flex gap-2 w-full xl:w-auto justify-end flex-wrap items-center">
-                        <span class="text-[10px] text-slate-400 mr-2 hidden sm:inline">* 灰色頁面將被排除</span>
+                    <div class="flex gap-2 w-full lg:w-auto justify-between lg:justify-end flex-wrap items-center">
+                        <span class="text-[10px] text-slate-400 mr-0 sm:mr-2 hidden sm:inline w-full lg:w-auto text-center lg:text-left mb-1 lg:mb-0">* 灰色頁面將被排除</span>
                         
-                        <div class="flex items-center gap-0 border border-indigo-200 rounded overflow-hidden">
-                            <button onclick="downloadImgs(false)" class="text-xs px-3 py-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition dark:text-indigo-300 dark:bg-indigo-900/30 border-r border-indigo-200 dark:border-slate-600"><i class="fas fa-images mr-1"></i>批次存圖</button>
-                            <button onclick="downloadImgs(true)" class="text-xs px-3 py-2 text-purple-600 bg-indigo-50 hover:bg-purple-100 transition dark:text-purple-300 dark:bg-purple-900/30"><i class="fas fa-file-archive mr-1"></i>打包 ZIP</button>
+                        <div class="flex items-center gap-0 border border-indigo-200 rounded overflow-hidden flex-1 sm:flex-none justify-center">
+                            <button onclick="downloadImgs(false)" class="text-xs px-3 py-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition dark:text-indigo-300 dark:bg-indigo-900/30 border-r border-indigo-200 dark:border-slate-600 flex-1 sm:flex-none whitespace-nowrap"><i class="fas fa-images mr-1"></i>批次存圖</button>
+                            <button onclick="downloadImgs(true)" class="text-xs px-3 py-2 text-purple-600 bg-indigo-50 hover:bg-purple-100 transition dark:text-purple-300 dark:bg-purple-900/30 flex-1 sm:flex-none whitespace-nowrap"><i class="fas fa-file-archive mr-1"></i>打包 ZIP</button>
                         </div>
-                        <button onclick="createPDF()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg shadow font-bold text-sm flex gap-2 items-center transition">
+                        <button onclick="createPDF()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg shadow font-bold text-sm flex gap-2 items-center transition w-full sm:w-auto justify-center mt-2 sm:mt-0">
                             <i class="fas fa-file-pdf"></i> 儲存 PDF
                         </button>
                     </div>
                 </div>
 
-                <div id="wm-panel" class="hidden mt-3 bg-slate-50 rounded-lg p-3 border border-slate-200 dark:bg-slate-700 dark:border-slate-600 grid grid-cols-2 md:grid-cols-6 gap-4 text-xs">
+                <div id="wm-panel" class="hidden mt-3 bg-slate-50 rounded-lg p-3 border border-slate-200 dark:bg-slate-700 dark:border-slate-600 grid grid-cols-2 md:grid-cols-6 gap-3 sm:gap-4 text-xs max-h-[30vh] overflow-y-auto">
                     <div class="col-span-2"><label class="font-bold text-slate-500 dark:text-slate-300">浮水印文字</label><input id="wm-text" type="text" class="w-full border p-1.5 rounded mt-1 dark:bg-slate-800 dark:border-slate-500 dark:text-white" placeholder="留白則不顯示..."></div>
                     <div><label class="font-bold text-slate-500 dark:text-slate-300">顏色</label><input id="wm-color" type="color" class="w-8 h-8 block mt-1 rounded cursor-pointer" value="#ff0000"></div>
                     <div><label class="font-bold text-slate-500 dark:text-slate-300">大小</label><input id="wm-size" type="range" min="20" max="200" value="50" class="w-full mt-2"></div>
                     <div><label class="font-bold text-slate-500 dark:text-slate-300">不透明</label><input id="wm-opacity" type="range" min="0.1" max="1" step="0.1" value="0.3" class="w-full mt-2"></div>
                     <div><label class="font-bold text-slate-500 dark:text-slate-300">角度</label><input id="wm-rot" type="range" min="-90" max="90" value="-45" class="w-full mt-2"></div>
-                    <div class="col-span-3"><label class="font-bold text-slate-500 dark:text-slate-300">水平偏移 (X)</label><input id="wm-x" type="range" min="-500" max="500" value="0" class="w-full mt-2"></div>
-                    <div class="col-span-3"><label class="font-bold text-slate-500 dark:text-slate-300">垂直偏移 (Y)</label><input id="wm-y" type="range" min="-500" max="500" value="0" class="w-full mt-2"></div>
+                    <div class="col-span-2 md:col-span-3"><label class="font-bold text-slate-500 dark:text-slate-300">水平偏移 (X)</label><input id="wm-x" type="range" min="-500" max="500" value="0" class="w-full mt-2"></div>
+                    <div class="col-span-2 md:col-span-3"><label class="font-bold text-slate-500 dark:text-slate-300">垂直偏移 (Y)</label><input id="wm-y" type="range" min="-500" max="500" value="0" class="w-full mt-2"></div>
                 </div>
             </div>
         </div>
@@ -547,7 +551,7 @@
             orgStore.files.forEach((f, i) => {
                 body.innerHTML += `
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 group transition-colors" data-id="${f.id}">
-                    <td class="px-3 py-2 drag-handle cursor-move text-slate-400 hover:text-blue-500"><i class="fas fa-grip-vertical"></i></td>
+                    <td class="px-2 sm:px-3 py-3 drag-handle cursor-move text-slate-400 hover:text-blue-500"><i class="fas fa-grip-vertical text-lg p-2"></i></td>
                     <td class="px-2 py-2">
                         <div class="flex items-center gap-2">
                             <i class="fas ${f.type=='pdf'?'fa-file-pdf text-red-500':'fa-image text-blue-500'}"></i>
@@ -567,7 +571,7 @@
             if(orgStore.sortable) orgStore.sortable.destroy(); 
             if(orgStore.files.length > 0) {
                 orgStore.sortable = new Sortable(body, { 
-                    handle: '.drag-handle', animation: 150, 
+                    handle: '.drag-handle', animation: 150, delay: 100, delayOnTouchOnly: true,
                     onEnd: () => {
                         const ids = [...body.children].map(r => r.dataset.id);
                         orgStore.files.sort((a,b) => ids.indexOf(a.id) - ids.indexOf(b.id));
