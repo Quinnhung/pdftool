@@ -1,610 +1,989 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-TW" class="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Qu's PDF 整合工具</title>
+    <title>Qu's PDF 整合工具箱 (本地處理版)</title>
+    
+    <!-- UI 庫: Tailwind CSS & FontAwesome -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; }
-        .tab-content { display: none; }
-        .tab-content.active { display: block; animation: fadeIn 0.3s ease-in-out; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-        .dropzone {
-            border: 2px dashed #9ca3af;
-            border-radius: 0.5rem;
-            padding: 2rem;
-            text-align: center;
-            cursor: pointer;
-            transition: all 0.2s;
-            background-color: #f9fafb;
+
+    <!-- 核心引擎: PDF.js (升級至 3.11.174), PDF-lib, JSZip, Sortable, FileSaver -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";</script>
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class', 
+            theme: {
+                extend: { 
+                    colors: { primary: '#3b82f6' }, 
+                    animation: { 'fade-in': 'fadeIn 0.3s ease-out' }, 
+                    keyframes: { fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } } } 
+                }
+            }
         }
-        .dropzone:hover { border-color: #3b82f6; background-color: #eff6ff; }
-        .dropzone.dragover { border-color: #10b981; background-color: #d1fae5; }
-        .file-list { margin-top: 1rem; text-align: left; }
-        .file-item { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem; background: #e5e7eb; border-radius: 0.25rem; margin-bottom: 0.25rem; font-size: 0.875rem; }
-        .btn { padding: 0.5rem 1rem; border-radius: 0.375rem; font-weight: 500; cursor: pointer; transition: background-color 0.2s; display: inline-block; text-align: center; }
-        .btn-primary { background-color: #3b82f6; color: white; }
-        .btn-primary:hover { background-color: #2563eb; }
-        .btn-primary:disabled { background-color: #93c5fd; cursor: not-allowed; }
-        .btn-danger { background-color: #ef4444; color: white; padding: 0.25rem 0.5rem; font-size: 0.75rem; }
-        .btn-danger:hover { background-color: #dc2626; }
-        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #3b82f6; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; margin-right: 8px; }
+    </script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; transition: background-color 0.3s, color 0.3s; }
+        
+        /* 捲軸美化 */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; }
+        
+        /* 頁籤切換動畫 */
+        .tab-content { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .tab-content.active { display: block; }
+        
+        /* Dropzone 樣式 */
+        .dropzone {
+            border: 2px dashed #9ca3af; border-radius: 0.75rem; padding: 2.5rem 1rem;
+            text-align: center; cursor: pointer; transition: all 0.2s;
+            background-color: #f8fafc;
+        }
+        .dark .dropzone { border-color: #475569; background-color: #1e293b; }
+        .dropzone:hover, .dropzone.dragover { border-color: #3b82f6; background-color: #eff6ff; }
+        .dark .dropzone:hover, .dark .dropzone.dragover { border-color: #3b82f6; background-color: #1e3a8a; }
+
+        .preview-card { overflow: hidden; position: relative; transition: all 0.2s; }
+        .preview-card.excluded { opacity: 0.4; filter: grayscale(100%); transform: scale(0.95); }
+        .preview-card.excluded .thumb-overlay { display: flex; opacity: 1; background: rgba(0,0,0,0.2); }
+        
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 14px; width: 14px; border-radius: 50%; background: #3b82f6; cursor: pointer; margin-top: -5px; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: #e2e8f0; border-radius: 2px; }
+        .dark input[type=range]::-webkit-slider-runnable-track { background: #475569; }
+
+        #toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; }
+        .toast { 
+            padding: 12px 20px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); 
+            color: white; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; 
+            min-width: 250px; opacity: 0; transform: translateX(100%); transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55); 
+        }
+        .toast.show { opacity: 1; transform: translateX(0); }
+        .toast-success { background: #10b981; } .toast-error { background: #ef4444; } .toast-info { background: #3b82f6; }
+        
+        .loader { border: 3px solid #f3f3f3; border-top: 3px solid #3b82f6; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
-<body class="text-gray-800">
-    <div class="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
-        <header class="mb-8 text-center">
-            <h1 class="text-3xl font-bold text-blue-700 mb-2"><i class="fas fa-tools mr-2"></i>PDF 整合工具</h1>
-            <p class="text-gray-600">前端純網頁版，安全、快速、無須上傳伺服器</p>
-        </header>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col dark:bg-slate-900 dark:text-slate-100">
 
-        <div class="flex flex-col md:flex-row gap-6">
-            <!-- 側邊導航選單 -->
-            <nav class="md:w-1/4 bg-white rounded-lg shadow-md overflow-hidden flex-shrink-0" aria-label="Tabs">
-                <ul class="flex flex-col">
-                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-blue-500 bg-blue-50 font-medium text-blue-700 hover:bg-blue-100 tab-link" data-target="tab-extract-text"><i class="fas fa-file-word mr-2 w-5"></i>提取文字轉 Word</button></li>
-                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-merge"><i class="fas fa-layer-group mr-2 w-5"></i>合併 PDF</button></li>
-                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-split"><i class="fas fa-cut mr-2 w-5"></i>切分 PDF</button></li>
-                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-pdf2img"><i class="fas fa-image mr-2 w-5"></i>PDF 轉圖檔</button></li>
-                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-encrypt"><i class="fas fa-lock mr-2 w-5"></i>加密/防拷</button></li>
-                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-decrypt"><i class="fas fa-unlock mr-2 w-5"></i>解除防拷</button></li>
-                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-watermark"><i class="fas fa-stamp mr-2 w-5"></i>加入浮水印</button></li>
-                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-rotate"><i class="fas fa-sync-alt mr-2 w-5"></i>旋轉 PDF</button></li>
+    <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-30 dark:bg-slate-800 dark:border-slate-700">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-100 p-2 rounded-lg text-blue-600 dark:bg-blue-900/50 dark:text-blue-400">
+                    <i class="fas fa-tools text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">PDF 整合工具箱</h1>
+                    <p class="text-[10px] text-slate-500 dark:text-slate-400">全本地端處理 | 絕對安全</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="hidden sm:flex items-center gap-1 bg-emerald-50 px-3 py-1.5 rounded-full text-xs text-emerald-600 border border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800 dark:text-emerald-400">
+                    <i class="fas fa-shield-alt"></i> 無需上傳，檔案不外流
+                </div>
+                <button id="theme-toggle" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="切換亮/暗主題">
+                    <i class="fas fa-sun block dark:hidden text-lg"></i>
+                    <i class="fas fa-moon hidden dark:block text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow w-full max-w-7xl mx-auto px-4 py-8 flex flex-col md:flex-row gap-6">
+        
+        <!-- 側邊導航選單 -->
+        <nav class="md:w-1/4 lg:w-1/5 shrink-0" aria-label="Tabs">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden dark:bg-slate-800 dark:border-slate-700 sticky top-24">
+                <ul class="flex flex-col" id="sidebar-menu">
+                    <!-- 選單項目將由 JS 管理樣式 -->
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-organize"><i class="fas fa-layer-group w-5 text-center"></i>頁面提取與合併</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-pagenum"><i class="fas fa-list-ol w-5 text-center"></i>添加頁碼</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-pdf2img"><i class="fas fa-image w-5 text-center"></i>轉圖檔與壓縮</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-watermark"><i class="fas fa-stamp w-5 text-center"></i>浮水印設計</button></li>
+                    <li class="border-t border-slate-100 dark:border-slate-700 my-1"></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-extract-text"><i class="fas fa-file-word w-5 text-center"></i>純文字轉 Word</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-encrypt"><i class="fas fa-lock w-5 text-center"></i>加密防拷</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-decrypt"><i class="fas fa-unlock w-5 text-center"></i>解除密碼</button></li>
                 </ul>
-            </nav>
+            </div>
+        </nav>
 
-            <!-- 主要內容區 -->
-            <main class="md:w-3/4 bg-white rounded-lg shadow-md p-6">
-                
-                <div id="tab-extract-text" class="tab-content active">
-                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 提取所有文字轉 Word</h2>
-                    <p class="text-sm text-gray-600 mb-4">將 PDF 中的純文字內容提取出來，轉換為 DOC 檔案。<br><span class="text-red-500 font-semibold">注意：若由掃描檔建立的 PDF，可能無法提取文字。</span></p>
+        <div class="md:w-3/4 lg:w-4/5">
+            
+            <div id="tab-organize" class="tab-content active">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-layer-group text-blue-500"></i> PDF 頁面提取、排序與合併</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">支援 PDF、JPG、PNG 混編。您可以視覺化預覽、拖曳排序、旋轉、刪除特定頁面，最後合併成一個新檔案。</p>
                     
-                    <div class="dropzone" id="dz-extract" onclick="document.getElementById('fi-extract').click()">
-                        <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-2"></i>
-                        <p>點擊或拖曳 PDF 檔案至此處</p>
+                    <div id="dz-organize" class="dropzone mb-6">
+                        <input type="file" id="fi-organize" class="hidden" multiple accept="application/pdf,image/jpeg,image/png,image/jpg">
+                        <div class="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
+                            <div class="bg-blue-50 p-4 rounded-full dark:bg-slate-700 text-blue-500"><i class="fas fa-cloud-upload-alt text-3xl"></i></div>
+                            <div>
+                                <h3 class="text-lg font-semibold text-slate-700 dark:text-slate-200">點擊或拖放 PDF / 圖片檔案至此</h3>
+                                <p class="text-xs mt-1">所有處理皆在您的瀏覽器內完成，保護隱私。</p>
+                            </div>
+                        </div>
                     </div>
-                    <input type="file" id="fi-extract" class="hidden" accept=".pdf">
-                    <div id="file-list-extract" class="file-list"></div>
-                    
-                    <div class="mt-6">
-                        <button id="btn-extract" class="btn btn-primary w-full" disabled>開始提取並下載 Word</button>
-                    </div>
-                    <div id="status-extract" class="mt-4 text-center font-medium text-sm hidden"></div>
-                </div>
 
-                <div id="tab-merge" class="tab-content">
-                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 合併</h2>
-                    <p class="text-sm text-gray-600 mb-4">將多個 PDF 檔案依序合併為一個單一檔案。您可以在列表中拖曳排序。</p>
-                    
-                    <div class="dropzone" id="dz-merge" onclick="document.getElementById('fi-merge').click()">
-                        <i class="fas fa-copy text-4xl text-gray-400 mb-2"></i>
-                        <p>點擊或拖曳多個 PDF 檔案至此處</p>
-                    </div>
-                    <input type="file" id="fi-merge" class="hidden" accept=".pdf" multiple>
-                    <div id="file-list-merge" class="file-list min-h-[50px]"></div>
-                    
-                    <div class="mt-6">
-                        <button id="btn-merge" class="btn btn-primary w-full" disabled>開始合併</button>
-                    </div>
-                    <div id="status-merge" class="mt-4 text-center font-medium text-sm hidden"></div>
-                </div>
-
-                <div id="tab-split" class="tab-content">
-                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 切分</h2>
-                    <p class="text-sm text-gray-600 mb-4">將一個 PDF 拆分為多個檔案。</p>
-                    
-                    <div class="dropzone" id="dz-split" onclick="document.getElementById('fi-split').click()">
-                        <i class="fas fa-cut text-4xl text-gray-400 mb-2"></i>
-                        <p>點擊或拖曳單一 PDF 檔案至此處</p>
-                    </div>
-                    <input type="file" id="fi-split" class="hidden" accept=".pdf">
-                    <div id="file-list-split" class="file-list"></div>
-                    
-                    <div class="mt-4 bg-gray-50 p-4 rounded-md border">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">處理方式：</label>
-                        <select id="split-method" class="w-full border-gray-300 rounded-md shadow-sm p-2 border mb-3">
-                            <option value="everyN">每 N 頁一份 (拆成多檔)</option>
-                            <option value="single">全部拆成單頁 (拆成多檔)</option>
-                            <option value="range">指定頁碼範圍提取 (存成單檔)</option>
-                        </select>
+                    <!-- 檔案列表與控制區 -->
+                    <div id="dashboard-organize" class="hidden space-y-4">
+                        <div class="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-200 dark:bg-slate-900/50 dark:border-slate-700">
+                            <div class="text-sm">共 <strong id="total-files" class="text-blue-600 dark:text-blue-400">0</strong> 個檔案，合計 <strong id="total-pages" class="text-blue-600 dark:text-blue-400">0</strong> 頁</div>
+                            <button onclick="clearOrganizeFiles()" class="text-xs text-red-500 hover:text-red-700 px-3 py-1 bg-red-50 hover:bg-red-100 rounded dark:bg-red-900/20 dark:hover:bg-red-900/40 transition"><i class="fas fa-trash-alt mr-1"></i>全部清空</button>
+                        </div>
                         
-                        <div id="split-options-n" class="mb-2">
-                            <label class="block text-sm text-gray-600">每幾頁拆成一份：</label>
-                            <input type="number" id="split-n-value" value="1" min="1" class="w-full border-gray-300 rounded-md shadow-sm p-2 border mt-1">
+                        <div class="border border-slate-200 rounded-lg overflow-hidden dark:border-slate-700 max-h-[300px] overflow-y-auto custom-scrollbar bg-white dark:bg-slate-800">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-slate-50 text-slate-500 sticky top-0 dark:bg-slate-700 dark:text-slate-300 z-10 text-xs">
+                                    <tr><th class="px-3 py-2 w-8"></th><th class="px-2 py-2">檔案名稱</th><th class="px-2 py-2 w-16 text-center">頁數</th><th class="px-2 py-2 w-1/4">擷取頁碼 (例: 1-5,8)</th><th class="px-2 py-2 w-10 text-center">移除</th></tr>
+                                </thead>
+                                <tbody id="list-organize" class="divide-y divide-slate-100 dark:divide-slate-700"></tbody>
+                            </table>
                         </div>
-                        <div id="split-options-range" class="mb-2 hidden">
-                            <label class="block text-sm text-gray-600">頁碼範圍 (例如: 1-5, 8, 11-13)：</label>
-                            <input type="text" id="split-range-value" placeholder="e.g. 1-3, 5" class="w-full border-gray-300 rounded-md shadow-sm p-2 border mt-1">
+                        
+                        <div class="flex justify-end pt-2">
+                            <button onclick="startGlobalPreview()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-md flex items-center gap-2 font-bold text-sm transition transform hover:-translate-y-0.5">
+                                <i class="fas fa-th"></i> 開啟視覺化預覽與編輯
+                            </button>
                         </div>
                     </div>
-
-                    <div class="mt-6">
-                        <button id="btn-split" class="btn btn-primary w-full" disabled>開始處理</button>
-                    </div>
-                    <div id="status-split" class="mt-4 text-center font-medium text-sm hidden"></div>
                 </div>
+            </div>
 
-                <div id="tab-pdf2img" class="tab-content">
-                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 轉圖檔</h2>
-                    <p class="text-sm text-gray-600 mb-4">將 PDF 每一頁轉換為獨立的 PNG 或 JPG 圖檔 (打包成 ZIP 下載)。</p>
+            <div id="tab-pagenum" class="tab-content">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-list-ol text-emerald-500"></i> 為 PDF 添加頁碼</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">快速在每一頁的指定位置加上連續頁碼，特別適合合併後的文件。</p>
                     
-                    <div class="dropzone" id="dz-pdf2img" onclick="document.getElementById('fi-pdf2img').click()">
-                        <i class="fas fa-images text-4xl text-gray-400 mb-2"></i>
-                        <p>點擊或拖曳單一 PDF 檔案至此處</p>
+                    <div id="dz-pagenum" class="dropzone mb-4" onclick="document.getElementById('fi-pagenum').click()">
+                        <input type="file" id="fi-pagenum" class="hidden" accept=".pdf">
+                        <i class="fas fa-file-pdf text-3xl text-emerald-400 mb-2"></i>
+                        <p class="font-medium dark:text-slate-200">點擊或拖放單一 PDF 檔案至此</p>
                     </div>
-                    <input type="file" id="fi-pdf2img" class="hidden" accept=".pdf">
-                    <div id="file-list-pdf2img" class="file-list"></div>
-                    
-                    <div class="mt-4 flex gap-4">
-                        <label class="inline-flex items-center">
-                            <input type="radio" name="img-format" value="jpeg" checked class="form-radio text-blue-600">
-                            <span class="ml-2">JPG</span>
-                        </label>
-                        <label class="inline-flex items-center">
-                            <input type="radio" name="img-format" value="png" class="form-radio text-blue-600">
-                            <span class="ml-2">PNG</span>
-                        </label>
-                        <label class="inline-flex items-center">
-                            <input type="radio" name="img-format" value="webp" class="form-radio text-blue-600">
-                            <span class="ml-2">WebP</span>
-                        </label>
-                    </div>
+                    <div id="file-list-pagenum" class="mb-6"></div>
 
-                    <div class="mt-6">
-                        <button id="btn-pdf2img" class="btn btn-primary w-full" disabled>開始轉換並下載全部(ZIP)</button>
-                    </div>
-                    <div id="status-pdf2img" class="mt-4 text-center font-medium text-sm hidden"></div>
-                </div>
-
-                <div id="tab-encrypt" class="tab-content">
-                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 加密 / 防拷</h2>
-                    <p class="text-sm text-gray-600 mb-4">為 PDF 設定開啟密碼，(由於瀏覽器端限制，目前僅支援設定開啟密碼)。</p>
-                    <div class="dropzone" id="dz-encrypt" onclick="document.getElementById('fi-encrypt').click()">
-                        <i class="fas fa-file-shield text-4xl text-gray-400 mb-2"></i>
-                        <p>點擊或拖曳 PDF 檔案至此處</p>
-                    </div>
-                    <input type="file" id="fi-encrypt" class="hidden" accept=".pdf">
-                    <div id="file-list-encrypt" class="file-list"></div>
-                    <div class="mt-4">
-                        <label class="block text-sm font-medium text-gray-700">設定開啟密碼：</label>
-                        <input type="password" id="encrypt-pwd" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2">
-                    </div>
-                    <div class="mt-6"><button id="btn-encrypt" class="btn btn-primary w-full" disabled>加密並下載</button></div>
-                    <div id="status-encrypt" class="mt-4 text-center font-medium text-sm hidden"></div>
-                </div>
-
-                <div id="tab-decrypt" class="tab-content">
-                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 解除密碼</h2>
-                    <p class="text-sm text-gray-600 mb-4">輸入密碼後，建立一個無密碼的 PDF 副本。</p>
-                    <div class="dropzone" id="dz-decrypt" onclick="document.getElementById('fi-decrypt').click()">
-                        <i class="fas fa-unlock-alt text-4xl text-gray-400 mb-2"></i>
-                        <p>點擊或拖曳已加密的 PDF 檔案至此處</p>
-                    </div>
-                    <input type="file" id="fi-decrypt" class="hidden" accept=".pdf">
-                    <div id="file-list-decrypt" class="file-list"></div>
-                    <div class="mt-4">
-                        <label class="block text-sm font-medium text-gray-700">輸入原密碼：</label>
-                        <input type="password" id="decrypt-pwd" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2">
-                    </div>
-                    <div class="mt-6"><button id="btn-decrypt" class="btn btn-primary w-full" disabled>解除並下載</button></div>
-                    <div id="status-decrypt" class="mt-4 text-center font-medium text-sm hidden"></div>
-                </div>
-
-                <div id="tab-watermark" class="tab-content">
-                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 加上文字浮水印</h2>
-                    <div class="dropzone" id="dz-watermark" onclick="document.getElementById('fi-watermark').click()">
-                        <i class="fas fa-stamp text-4xl text-gray-400 mb-2"></i>
-                        <p>點擊或拖曳 PDF 檔案至此處</p>
-                    </div>
-                    <input type="file" id="fi-watermark" class="hidden" accept=".pdf">
-                    <div id="file-list-watermark" class="file-list"></div>
-                    <div class="mt-4 grid grid-cols-2 gap-4 bg-gray-50 p-4 border rounded">
-                        <div class="col-span-2">
-                            <label class="block text-sm font-medium text-gray-700">浮水印文字：</label>
-                            <input type="text" id="wm-text" value="CONFIDENTIAL" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 border border-slate-200 rounded-lg dark:bg-slate-900/50 dark:border-slate-700">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">顯示位置</label>
+                            <select id="pn-pos" class="w-full border-slate-300 rounded-md shadow-sm text-sm p-2 dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                                <option value="bottom-center">下方置中 (Bottom Center)</option>
+                                <option value="bottom-right">下方靠右 (Bottom Right)</option>
+                                <option value="bottom-left">下方靠左 (Bottom Left)</option>
+                                <option value="top-center">上方置中 (Top Center)</option>
+                                <option value="top-right">上方靠右 (Top Right)</option>
+                            </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">字體大小：</label>
-                            <input type="number" id="wm-size" value="48" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">頁碼格式</label>
+                            <select id="pn-format" class="w-full border-slate-300 rounded-md shadow-sm text-sm p-2 dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                                <option value="{n}">{n} (例如: 1)</option>
+                                <option value="- {n} -">- {n} -</option>
+                                <option value="Page {n}">Page {n}</option>
+                                <option value="{n} / {total}">{n} / {total} (例如: 1 / 10)</option>
+                                <option value="第 {n} 頁">第 {n} 頁</option>
+                            </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">角度：</label>
-                            <select id="wm-angle" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
-                                <option value="45">45°</option><option value="0">0°</option><option value="-45">-45°</option>
+                            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">起始數字</label>
+                            <input type="number" id="pn-start" value="1" min="1" class="w-full border border-slate-300 rounded-md shadow-sm text-sm p-2 dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">字體大小</label>
+                            <input type="number" id="pn-size" value="12" min="8" max="72" class="w-full border border-slate-300 rounded-md shadow-sm text-sm p-2 dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                        </div>
+                    </div>
+                    
+                    <button id="btn-pagenum" class="mt-6 w-full py-3 bg-emerald-600 text-white rounded-lg font-bold shadow-md hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition" disabled>
+                        <i class="fas fa-magic mr-2"></i>生成頁碼並下載
+                    </button>
+                </div>
+            </div>
+
+            <div id="tab-pdf2img" class="tab-content">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-image text-indigo-500"></i> PDF 轉圖檔</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">將 PDF 每一頁高解析度渲染為圖片，並打包為 ZIP 下載。</p>
+                    
+                    <div id="dz-pdf2img" class="dropzone mb-4" onclick="document.getElementById('fi-pdf2img').click()">
+                        <input type="file" id="fi-pdf2img" class="hidden" accept=".pdf">
+                        <i class="fas fa-file-image text-3xl text-indigo-400 mb-2"></i>
+                        <p class="font-medium dark:text-slate-200">點擊或拖放單一 PDF 檔案至此</p>
+                    </div>
+                    <div id="file-list-pdf2img" class="mb-6"></div>
+
+                    <div class="flex flex-col sm:flex-row gap-6 bg-slate-50 p-4 border border-slate-200 rounded-lg dark:bg-slate-900/50 dark:border-slate-700">
+                        <div class="flex-1">
+                            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">匯出格式</label>
+                            <div class="flex gap-4">
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="radio" name="img-format" value="jpeg" checked class="form-radio text-indigo-600">
+                                    <span class="ml-2 text-sm dark:text-white">JPG (檔案較小)</span>
+                                </label>
+                                <label class="inline-flex items-center cursor-pointer">
+                                    <input type="radio" name="img-format" value="png" class="form-radio text-indigo-600">
+                                    <span class="ml-2 text-sm dark:text-white">PNG (支援透明/無損)</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="flex-1">
+                            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">解析度倍率</label>
+                            <select id="p2i-scale" class="w-full border-slate-300 rounded-md shadow-sm text-sm p-2 dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                                <option value="1">1.0x (一般/檔案小)</option>
+                                <option value="2" selected>2.0x (高畫質/推薦)</option>
+                                <option value="3">3.0x (超高畫質/速度慢)</option>
                             </select>
                         </div>
                     </div>
-                    <div class="mt-6"><button id="btn-watermark" class="btn btn-primary w-full" disabled>加上浮水印並下載</button></div>
-                    <div id="status-watermark" class="mt-4 text-center font-medium text-sm hidden"></div>
+                    
+                    <button id="btn-pdf2img" class="mt-6 w-full py-3 bg-indigo-600 text-white rounded-lg font-bold shadow-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition" disabled>
+                        <i class="fas fa-file-archive mr-2"></i>轉換並下載 ZIP
+                    </button>
+                </div>
+            </div>
+
+            <div id="tab-watermark" class="tab-content">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-stamp text-orange-500"></i> 加入文字浮水印</h2>
+                    <div id="dz-watermark" class="dropzone mb-4" onclick="document.getElementById('fi-watermark').click()">
+                        <input type="file" id="fi-watermark" class="hidden" accept=".pdf">
+                        <i class="fas fa-stamp text-3xl text-orange-400 mb-2"></i>
+                        <p class="font-medium dark:text-slate-200">點擊或拖放單一 PDF 檔案至此</p>
+                    </div>
+                    <div id="file-list-watermark" class="mb-6"></div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-slate-50 p-4 border border-slate-200 rounded-lg dark:bg-slate-900/50 dark:border-slate-700">
+                        <div class="col-span-2 sm:col-span-4">
+                            <label class="block text-sm font-medium mb-1 dark:text-slate-300">浮水印文字</label>
+                            <input type="text" id="simple-wm-text" value="機密文件 CONFIDENTIAL" class="w-full border p-2 rounded text-sm dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                        </div>
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-sm font-medium mb-1 dark:text-slate-300">顏色</label>
+                            <input type="color" id="simple-wm-color" value="#ff0000" class="w-full h-9 p-0 border-0 rounded cursor-pointer">
+                        </div>
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-sm font-medium mb-1 dark:text-slate-300">字體大小</label>
+                            <input type="number" id="simple-wm-size" value="60" class="w-full border p-2 rounded text-sm dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                        </div>
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-sm font-medium mb-1 dark:text-slate-300">旋轉角度</label>
+                            <input type="number" id="simple-wm-angle" value="-45" class="w-full border p-2 rounded text-sm dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                        </div>
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-sm font-medium mb-1 dark:text-slate-300">不透明度 (0~1)</label>
+                            <input type="number" id="simple-wm-opacity" value="0.3" step="0.1" min="0.1" max="1" class="w-full border p-2 rounded text-sm dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                        </div>
+                    </div>
+                    
+                    <button id="btn-watermark" class="mt-6 w-full py-3 bg-orange-500 text-white rounded-lg font-bold shadow-md hover:bg-orange-600 disabled:opacity-50 transition" disabled>
+                        生成浮水印並下載
+                    </button>
+                </div>
+            </div>
+
+            <div id="tab-extract-text" class="tab-content">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-file-word text-blue-600"></i> 提取文字轉 Word</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">將 PDF 中的「純文字」提取並存成 Word (DOC) 檔。不保留排版與圖片。掃描檔無效。</p>
+                    <div id="dz-extract" class="dropzone mb-4" onclick="document.getElementById('fi-extract').click()">
+                        <input type="file" id="fi-extract" class="hidden" accept=".pdf">
+                        <i class="fas fa-file-word text-3xl text-blue-400 mb-2"></i>
+                        <p class="font-medium dark:text-slate-200">點擊或拖放單一 PDF 檔案至此</p>
+                    </div>
+                    <div id="file-list-extract" class="mb-4"></div>
+                    <button id="btn-extract" class="w-full py-3 bg-blue-600 text-white rounded-lg font-bold shadow-md hover:bg-blue-700 disabled:opacity-50 transition" disabled>開始提取並下載</button>
+                </div>
+            </div>
+
+            <div id="tab-encrypt" class="tab-content">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-lock text-red-500"></i> PDF 加密保護</h2>
+                    <div id="dz-encrypt" class="dropzone mb-4" onclick="document.getElementById('fi-encrypt').click()">
+                        <input type="file" id="fi-encrypt" class="hidden" accept=".pdf"><i class="fas fa-lock text-3xl text-red-400 mb-2"></i><p class="font-medium dark:text-slate-200">上傳要加密的 PDF</p>
+                    </div>
+                    <div id="file-list-encrypt" class="mb-4"></div>
+                    <label class="block text-sm font-medium mb-1 dark:text-slate-300">設定開啟密碼</label>
+                    <input type="text" id="encrypt-pwd" class="w-full border p-3 rounded mb-6 dark:bg-slate-700 dark:border-slate-600 dark:text-white" placeholder="輸入密碼...">
+                    <button id="btn-encrypt" class="w-full py-3 bg-red-500 text-white rounded-lg font-bold shadow-md hover:bg-red-600 disabled:opacity-50 transition" disabled>加密並下載</button>
+                </div>
+            </div>
+
+            <div id="tab-decrypt" class="tab-content">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-unlock text-teal-500"></i> 解除 PDF 密碼</h2>
+                    <div id="dz-decrypt" class="dropzone mb-4" onclick="document.getElementById('fi-decrypt').click()">
+                        <input type="file" id="fi-decrypt" class="hidden" accept=".pdf"><i class="fas fa-unlock text-3xl text-teal-400 mb-2"></i><p class="font-medium dark:text-slate-200">上傳已加密的 PDF</p>
+                    </div>
+                    <div id="file-list-decrypt" class="mb-4"></div>
+                    <label class="block text-sm font-medium mb-1 dark:text-slate-300">輸入原始密碼 (必須知道密碼才能解除)</label>
+                    <input type="password" id="decrypt-pwd" class="w-full border p-3 rounded mb-6 dark:bg-slate-700 dark:border-slate-600 dark:text-white" placeholder="原密碼...">
+                    <button id="btn-decrypt" class="w-full py-3 bg-teal-500 text-white rounded-lg font-bold shadow-md hover:bg-teal-600 disabled:opacity-50 transition" disabled>解除密碼並下載</button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <div id="toast-container"></div>
+    
+    <!-- 全域載入進度遮罩 -->
+    <div id="global-loader" class="fixed inset-0 z-[100] hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center">
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-2xl text-center w-80">
+            <div class="loader mb-4 w-10 h-10 border-4 border-t-blue-500 mx-auto"></div>
+            <h3 id="loader-title" class="text-lg font-bold dark:text-white mb-2">處理中...</h3>
+            <div class="w-full bg-slate-200 rounded-full h-2.5 dark:bg-slate-700 mb-1 overflow-hidden">
+                <div id="loader-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <p id="loader-pct" class="text-xs text-slate-500 dark:text-slate-400">0%</p>
+        </div>
+    </div>
+
+    <!-- 視覺化預覽彈出視窗 (來自 v3.0) -->
+    <div id="preview-modal" class="fixed inset-0 z-50 hidden bg-slate-900/95 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-[1400px] h-[95vh] flex flex-col overflow-hidden dark:bg-slate-800">
+            <!-- Header -->
+            <div class="p-3 border-b border-slate-200 flex justify-between items-center bg-white dark:bg-slate-800 dark:border-slate-700 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="bg-blue-100 p-1.5 rounded text-blue-600 dark:bg-blue-900/50 dark:text-blue-400"><i class="fas fa-th-large w-5 text-center"></i></div>
+                    <div>
+                        <h3 class="font-bold text-lg dark:text-white">合併與編輯預覽</h3>
+                        <p class="text-[10px] text-slate-500 dark:text-slate-400">拖曳可排序。點擊卡片左上角可排除該頁不合併。</p>
+                    </div>
+                </div>
+                <button onclick="closeModal()" class="w-8 h-8 flex items-center justify-center hover:bg-slate-100 rounded-full dark:hover:bg-slate-700 dark:text-white transition"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <!-- Grid -->
+            <div id="modal-content" class="flex-grow p-4 overflow-y-auto bg-slate-100 dark:bg-slate-900 custom-scrollbar grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4 content-start"></div>
+            
+            <!-- Controls -->
+            <div class="bg-white border-t border-slate-200 p-3 dark:bg-slate-800 dark:border-slate-700 shadow-[0_-5px_15px_rgba(0,0,0,0.1)] z-20 shrink-0">
+                <div class="flex flex-col xl:flex-row gap-4 justify-between items-start xl:items-end">
+                    <!-- 左側設定 -->
+                    <div class="flex flex-wrap gap-4 w-full xl:w-auto items-end">
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[10px] uppercase font-bold text-slate-500">輸出排版/背景</label>
+                            <div class="flex items-center border border-slate-300 rounded overflow-hidden dark:border-slate-600">
+                                <select id="page-size" class="bg-white dark:bg-slate-700 text-xs px-2 py-1.5 outline-none dark:text-white font-medium border-r border-slate-300 dark:border-slate-600 min-w-[100px]">
+                                    <option value="origin" selected>原始大小</option>
+                                    <option disabled>── A系列 ──</option>
+                                    <option value="A3">A3</option><option value="A4">A4</option><option value="A5">A5</option>
+                                    <option disabled>── B系列 ──</option>
+                                    <option value="B4">B4</option><option value="B5">B5</option>
+                                </select>
+                                <div class="px-2 bg-slate-50 dark:bg-slate-600 flex items-center" title="設定背景顏色 (當選擇A4等固定排版時生效)">
+                                    <input type="color" id="bg-color" value="#FFFFFF" class="w-5 h-5 bg-transparent border-none p-0 cursor-pointer">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 浮水印進階設定 (隱藏面板) -->
+                        <div class="flex items-end pb-1">
+                            <button onclick="toggleWm()" class="text-xs bg-slate-100 border border-slate-300 px-3 py-1.5 rounded dark:bg-slate-700 dark:border-slate-600 hover:bg-slate-200 transition flex gap-1 items-center dark:text-slate-300">
+                                <i class="fas fa-stamp"></i> 進階浮水印
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 右側操作按鈕 -->
+                    <div class="flex gap-2 w-full xl:w-auto justify-end flex-wrap items-center">
+                        <span class="text-[10px] text-slate-400 mr-2 hidden sm:inline">* 灰色頁面將被排除</span>
+                        
+                        <div class="flex items-center gap-0 border border-indigo-200 rounded overflow-hidden">
+                            <button onclick="downloadImgs(false)" class="text-xs px-3 py-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition dark:text-indigo-300 dark:bg-indigo-900/30 border-r border-indigo-200 dark:border-slate-600"><i class="fas fa-images mr-1"></i>批次存圖</button>
+                            <button onclick="downloadImgs(true)" class="text-xs px-3 py-2 text-purple-600 bg-indigo-50 hover:bg-purple-100 transition dark:text-purple-300 dark:bg-purple-900/30"><i class="fas fa-file-archive mr-1"></i>打包 ZIP</button>
+                        </div>
+                        <button onclick="createPDF()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg shadow font-bold text-sm flex gap-2 items-center transition">
+                            <i class="fas fa-file-pdf"></i> 儲存 PDF
+                        </button>
+                    </div>
                 </div>
 
-                <div id="tab-rotate" class="tab-content">
-                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 旋轉</h2>
-                    <div class="dropzone" id="dz-rotate" onclick="document.getElementById('fi-rotate').click()">
-                        <i class="fas fa-undo text-4xl text-gray-400 mb-2"></i>
-                        <p>點擊或拖曳 PDF 檔案至此處</p>
-                    </div>
-                    <input type="file" id="fi-rotate" class="hidden" accept=".pdf">
-                    <div id="file-list-rotate" class="file-list"></div>
-                    <div class="mt-4">
-                        <label class="block text-sm font-medium text-gray-700">旋轉角度 (所有頁面)：</label>
-                        <select id="rotate-angle" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
-                            <option value="90">順時針 90 度</option>
-                            <option value="180">180 度</option>
-                            <option value="270">逆時針 90 度</option>
-                        </select>
-                    </div>
-                    <div class="mt-6"><button id="btn-rotate" class="btn btn-primary w-full" disabled>旋轉並下載</button></div>
-                    <div id="status-rotate" class="mt-4 text-center font-medium text-sm hidden"></div>
+                <div id="wm-panel" class="hidden mt-3 bg-slate-50 rounded-lg p-3 border border-slate-200 dark:bg-slate-700 dark:border-slate-600 grid grid-cols-2 md:grid-cols-6 gap-4 text-xs">
+                    <div class="col-span-2"><label class="font-bold text-slate-500 dark:text-slate-300">浮水印文字</label><input id="wm-text" type="text" class="w-full border p-1.5 rounded mt-1 dark:bg-slate-800 dark:border-slate-500 dark:text-white" placeholder="留白則不顯示..."></div>
+                    <div><label class="font-bold text-slate-500 dark:text-slate-300">顏色</label><input id="wm-color" type="color" class="w-8 h-8 block mt-1 rounded cursor-pointer" value="#ff0000"></div>
+                    <div><label class="font-bold text-slate-500 dark:text-slate-300">大小</label><input id="wm-size" type="range" min="20" max="200" value="50" class="w-full mt-2"></div>
+                    <div><label class="font-bold text-slate-500 dark:text-slate-300">不透明</label><input id="wm-opacity" type="range" min="0.1" max="1" step="0.1" value="0.3" class="w-full mt-2"></div>
+                    <div><label class="font-bold text-slate-500 dark:text-slate-300">角度</label><input id="wm-rot" type="range" min="-90" max="90" value="-45" class="w-full mt-2"></div>
+                    <div class="col-span-3"><label class="font-bold text-slate-500 dark:text-slate-300">水平偏移 (X)</label><input id="wm-x" type="range" min="-500" max="500" value="0" class="w-full mt-2"></div>
+                    <div class="col-span-3"><label class="font-bold text-slate-500 dark:text-slate-300">垂直偏移 (Y)</label><input id="wm-y" type="range" min="-500" max="500" value="0" class="w-full mt-2"></div>
                 </div>
-
-            </main>
+            </div>
         </div>
     </div>
 
     <script>
-        // 設定 PDF.js Worker
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+        // 暗黑模式邏輯
+        const initTheme = () => {
+            if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark'); document.documentElement.classList.remove('light');
+            } else {
+                document.documentElement.classList.remove('dark'); document.documentElement.classList.add('light');
+            }
+        };
+        initTheme();
+        document.getElementById('theme-toggle').onclick = () => {
+            document.documentElement.classList.toggle('dark');
+            document.documentElement.classList.toggle('light');
+            localStorage.theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+        };
 
         // 頁籤切換邏輯
         const tabLinks = document.querySelectorAll('.tab-link');
         const tabContents = document.querySelectorAll('.tab-content');
-
         tabLinks.forEach(link => {
             link.addEventListener('click', () => {
-                // 重設所有選單樣式
+                // 重設導航樣式
                 tabLinks.forEach(l => {
-                    l.classList.remove('border-blue-500', 'bg-blue-50', 'text-blue-700');
-                    l.classList.add('border-transparent', 'text-gray-600');
+                    l.classList.remove('bg-blue-50', 'text-blue-600', 'border-l-4', 'border-blue-500', 'dark:bg-blue-900/30', 'dark:text-blue-400');
+                    l.classList.add('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-50', 'dark:hover:bg-slate-700');
                 });
-                // 隱藏所有內容
                 tabContents.forEach(c => c.classList.remove('active'));
 
-                // 啟動點擊的項目
-                link.classList.remove('border-transparent', 'text-gray-600');
-                link.classList.add('border-blue-500', 'bg-blue-50', 'text-blue-700');
+                // 啟動點擊項
+                link.classList.remove('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-50', 'dark:hover:bg-slate-700');
+                link.classList.add('bg-blue-50', 'text-blue-600', 'border-l-4', 'border-blue-500', 'dark:bg-blue-900/30', 'dark:text-blue-400');
                 document.getElementById(link.dataset.target).classList.add('active');
             });
         });
+        // 預設啟動第一項
+        tabLinks[0].click();
 
-        // 共用拖曳與檔案選擇邏輯
-        function setupDropzone(prefix, isMultiple = false) {
-            const dz = document.getElementById(`dz-${prefix}`);
-            const fi = document.getElementById(`fi-${prefix}`);
-            const list = document.getElementById(`file-list-${prefix}`);
-            const btn = document.getElementById(`btn-${prefix}`);
-            let currentFiles = [];
+        // 共用工具函數
+        const $ = id => document.getElementById(id);
+        const toggleEl = (id, show) => $(id).classList.toggle('hidden', !show);
+        const toast = (msg, type='info') => {
+            const t = document.createElement('div'); t.className = `toast toast-${type}`; 
+            t.innerHTML = `<i class="fas fa-${type==='success'?'check-circle':type==='error'?'exclamation-circle':'info-circle'}"></i><span>${msg}</span>`;
+            $('toast-container').appendChild(t); 
+            setTimeout(() => t.classList.add('show'), 10); 
+            setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300) }, 3500);
+        };
+        const getFileName = (suffix) => {
+            const d = new Date();
+            const ts = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+            return `PDF處理_${ts}${suffix}`;
+        };
+        const showLoader = (title) => { toggleEl('global-loader', true); $('loader-title').innerText = title; updateLoader(0); };
+        const updateLoader = (pct) => { $('loader-bar').style.width = `${pct}%`; $('loader-pct').innerText = `${Math.round(pct)}%`; return new Promise(r=>setTimeout(r,5)); };
+        const hideLoader = () => toggleEl('global-loader', false);
+        const downloadBlob = (blob, filename) => { saveAs(blob, filename); };
 
-            dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
-            dz.addEventListener('dragleave', e => { e.preventDefault(); dz.classList.remove('dragover'); });
-            dz.addEventListener('drop', e => {
-                e.preventDefault(); dz.classList.remove('dragover');
-                handleFiles(e.dataTransfer.files);
-            });
-            fi.addEventListener('change', e => { handleFiles(e.target.files); });
+        // 共用 Dropzone 綁定函數 (單檔用)
+        function setupSimpleDropzone(prefix) {
+            const dz = $(`dz-${prefix}`), fi = $(`fi-${prefix}`), list = $(`file-list-${prefix}`), btn = $(`btn-${prefix}`);
+            dz.ondragover = e => { e.preventDefault(); dz.classList.add('dragover'); };
+            dz.ondragleave = e => { e.preventDefault(); dz.classList.remove('dragover'); };
+            dz.ondrop = e => { e.preventDefault(); dz.classList.remove('dragover'); handleFile(e.dataTransfer.files[0]); };
+            fi.onchange = e => handleFile(e.target.files[0]);
 
-            function handleFiles(files) {
-                const pdfFiles = Array.from(files).filter(f => f.type === 'application/pdf');
-                if (pdfFiles.length === 0) { alert('請上傳 PDF 檔案'); return; }
+            function handleFile(file) {
+                if (!file || file.type !== 'application/pdf') return toast('請上傳 PDF 檔案', 'error');
+                window[`${prefix}File`] = file;
+                list.innerHTML = `<div class="flex items-center justify-between bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 p-3 rounded-lg border border-emerald-200 dark:border-emerald-800"><div class="flex items-center gap-2"><i class="fas fa-check-circle"></i> <span class="truncate max-w-[200px] text-sm">${file.name}</span></div> <span class="text-xs">(${(file.size/1024/1024).toFixed(2)} MB)</span></div>`;
+                if(btn) btn.disabled = false;
+            }
+        }
+        setupSimpleDropzone('pagenum');
+        setupSimpleDropzone('pdf2img');
+        setupSimpleDropzone('watermark');
+        setupSimpleDropzone('extract');
+        setupSimpleDropzone('encrypt');
+        setupSimpleDropzone('decrypt');
+
+        const orgStore = { files: [], cache: {}, rotations: {}, wm: { text:'', color:'#FF0000', size:50, opacity:0.3, rot:-45, x:0, y:0 }, sortable: null };
+        const dzOrg = $('dz-organize'), fiOrg = $('fi-organize');
+        dzOrg.ondragover = e => { e.preventDefault(); dzOrg.classList.add('dragover'); };
+        dzOrg.ondragleave = e => { e.preventDefault(); dzOrg.classList.remove('dragover'); };
+        dzOrg.ondrop = e => { e.preventDefault(); dzOrg.classList.remove('dragover'); handleOrgFiles(e.dataTransfer.files); };
+        fiOrg.onchange = e => handleOrgFiles(e.target.files);
+
+        async function handleOrgFiles(files) {
+            if (files.length) toggleEl('dashboard-organize', true);
+            for (const file of files) {
+                const id = Math.random().toString(36).substr(2,9), isPdf = file.type === 'application/pdf', isImg = file.type.startsWith('image/');
+                if(!isPdf && !isImg) { toast(`略過不支援的檔案: ${file.name}`, 'error'); continue; }
                 
-                if (isMultiple) {
-                    currentFiles = [...currentFiles, ...pdfFiles];
-                } else {
-                    currentFiles = [pdfFiles[0]];
-                }
-                updateList();
-            }
+                const entry = { id, file, name: file.name, type: isPdf ? 'pdf' : 'img', pagesCount: isImg ? 1 : '讀取中', range: isImg ? '1' : '', ready: isImg };
+                orgStore.files.push(entry); renderOrgList();
 
-            function updateList() {
-                list.innerHTML = '';
-                currentFiles.forEach((file, index) => {
-                    const item = document.createElement('div');
-                    item.className = 'file-item';
-                    item.innerHTML = `
-                        <span class="truncate pr-2">${file.name} (${(file.size/1024/1024).toFixed(2)} MB)</span>
-                        <button class="btn btn-danger" onclick="removeFile('${prefix}', ${index})"><i class="fas fa-times"></i></button>
-                    `;
-                    list.appendChild(item);
+                try {
+                    if(isPdf) {
+                        const ab = await file.arrayBuffer(); 
+                        orgStore.cache[id] = pdfjsLib.getDocument(ab).promise;
+                        const pdf = await orgStore.cache[id]; 
+                        entry.pagesCount = pdf.numPages; 
+                        entry.range = `1-${pdf.numPages}`; 
+                        entry.ready = true;
+                    } else {
+                        orgStore.cache[id] = URL.createObjectURL(file);
+                    }
+                    renderOrgList();
+                } catch(e) { 
+                    console.error(e); entry.pagesCount = '加密或損壞'; renderOrgList(); toast(`${file.name} 讀取失敗`, 'error');
+                }
+            }
+            // 重設 Input 以便重複選擇同檔
+            fiOrg.value = '';
+        }
+
+        function renderOrgList() {
+            const body = $('list-organize'); body.innerHTML = '';
+            $('total-files').innerText = orgStore.files.length; 
+            $('total-pages').innerText = orgStore.files.reduce((a,c) => a + (typeof c.pagesCount=='number' ? c.pagesCount : 0), 0);
+            
+            if(orgStore.files.length === 0) toggleEl('dashboard-organize', false);
+
+            orgStore.files.forEach((f, i) => {
+                body.innerHTML += `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 group transition-colors" data-id="${f.id}">
+                    <td class="px-3 py-2 drag-handle cursor-move text-slate-400 hover:text-blue-500"><i class="fas fa-grip-vertical"></i></td>
+                    <td class="px-2 py-2">
+                        <div class="flex items-center gap-2">
+                            <i class="fas ${f.type=='pdf'?'fa-file-pdf text-red-500':'fa-image text-blue-500'}"></i>
+                            <span class="truncate max-w-[150px] sm:max-w-[300px] text-sm dark:text-white font-medium">${f.name}</span>
+                        </div>
+                    </td>
+                    <td class="px-2 py-2 text-center text-sm dark:text-slate-300">${f.pagesCount}</td>
+                    <td class="px-2 py-2">
+                        <input type="text" value="${f.range}" onchange="updateRange('${f.id}',this.value)" class="border border-slate-300 rounded px-2 py-1 w-full text-xs dark:bg-slate-900 dark:border-slate-600 dark:text-white focus:border-blue-500 focus:outline-none" ${(!f.ready||f.type=='img')?'disabled':''} placeholder="例: 1-5,8">
+                    </td>
+                    <td class="px-2 py-2 text-center">
+                        <button onclick="removeOrgFile('${f.id}')" class="text-slate-400 hover:text-red-500 transition"><i class="fas fa-times-circle text-lg"></i></button>
+                    </td>
+                </tr>`;
+            });
+
+            if(orgStore.sortable) orgStore.sortable.destroy(); 
+            if(orgStore.files.length > 0) {
+                orgStore.sortable = new Sortable(body, { 
+                    handle: '.drag-handle', animation: 150, 
+                    onEnd: () => {
+                        const ids = [...body.children].map(r => r.dataset.id);
+                        orgStore.files.sort((a,b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+                    }
                 });
-                btn.disabled = currentFiles.length === 0 || (isMultiple && currentFiles.length < 2);
-                if (prefix === 'merge') window.mergeFiles = currentFiles;
-                else window[`${prefix}File`] = currentFiles[0];
+            }
+        }
+
+        window.updateRange = (id, v) => { const f = orgStore.files.find(x => x.id == id); if(f) f.range = v; };
+        window.removeOrgFile = (id) => { 
+            const f = orgStore.files.find(x => x.id == id);
+            if(f && f.type === 'img' && orgStore.cache[id]) URL.revokeObjectURL(orgStore.cache[id]);
+            orgStore.files = orgStore.files.filter(x => x.id != id); 
+            delete orgStore.cache[id];
+            renderOrgList(); 
+        };
+        window.clearOrganizeFiles = () => { 
+            orgStore.files.forEach(f => { if(f.type === 'img') URL.revokeObjectURL(orgStore.cache[f.id]); });
+            orgStore.files = []; orgStore.cache = {}; orgStore.rotations = {};
+            renderOrgList(); 
+        };
+
+        const parsePageRange = (r, m) => { 
+            if(!r) return []; const s = new Set();
+            r.split(',').forEach(p => {
+                p = p.trim();
+                if(p.includes('-')) {
+                    const [a, b] = p.split('-').map(Number);
+                    for(let i=a; i<=b; i++) if(i>0 && i<=m) s.add(i);
+                } else {
+                    const n = Number(p); if(n>0 && n<=m) s.add(n);
+                }
+            });
+            return [...s].sort((a,b)=>a-b); 
+        };
+
+        window.startGlobalPreview = () => { 
+            const tasks = []; 
+            orgStore.files.forEach(f => { 
+                if(!f.ready) return;
+                tasks.push({fid: f.id, pages: f.type=='img' ? [1] : parsePageRange(f.range, f.pagesCount)});
+            }); 
+            if(tasks.some(x => x.pages.length > 0)) launchModal(tasks); 
+            else toast('沒有可預覽的頁面，請確認輸入的頁碼', 'error'); 
+        };
+
+        function launchModal(tasks) {
+            toggleEl('preview-modal', true); document.body.style.overflow = 'hidden';
+            $('modal-content').innerHTML = ''; 
+            
+            // 使用 IntersectionObserver 進行 Lazy Loading
+            const obs = new IntersectionObserver(entries => {
+                entries.forEach(x => { if(x.isIntersecting){ loadThumb(x.target); obs.unobserve(x.target); } });
+            }, { rootMargin: '200px' });
+
+            tasks.forEach(t => { 
+                t.pages.forEach(p => {
+                    const d = document.createElement('div'), r = orgStore.rotations[`${t.fid}_${p}`] || 0;
+                    d.className = 'preview-card aspect-[1/1.4] bg-white border-2 border-slate-200 dark:border-slate-600 rounded-lg cursor-move relative hover:border-blue-500 transition-all group shadow-sm'; 
+                    d.dataset.fid = t.fid; d.dataset.page = p;
+                    d.innerHTML = `
+                        <div class="cw w-full h-full flex items-center justify-center bg-slate-100 dark:bg-slate-700 transition-transform duration-300" style="transform:rotate(${r}deg)">
+                            <i class="fas fa-spinner fa-spin text-2xl text-slate-400"></i>
+                        </div>
+                        <div class="watermark-overlay" style="display:none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; z-index: 25; user-select: none; text-align: center;"></div>
+                        <div class="thumb-overlay absolute inset-0 z-10 hidden group-hover:flex flex-col justify-between p-2 backdrop-blur-[2px] bg-black/10">
+                            <div class="flex justify-between w-full">
+                                <span class="bg-black/70 text-white text-xs px-2 py-1 rounded shadow">${p}</span>
+                                <button onclick="toggleExclude(this, event)" class="bg-white w-7 h-7 rounded-full text-slate-700 hover:text-red-500 hover:bg-red-50 transition shadow-md flex items-center justify-center page-status-icon" title="排除此頁">
+                                    <i class="fas fa-check text-sm"></i>
+                                </button>
+                            </div>
+                            <div class="flex justify-between w-full items-end">
+                                <button onclick="downloadOnePage(this, event)" class="bg-blue-600 text-white w-7 h-7 rounded-full hover:bg-blue-700 transition shadow-md flex items-center justify-center" title="單獨下載此頁圖片">
+                                    <i class="fas fa-download text-xs"></i>
+                                </button>
+                                <button onclick="rotatePage(this, event)" class="bg-white w-7 h-7 rounded-full text-slate-700 hover:text-blue-600 transition shadow-md flex items-center justify-center" title="旋轉90度">
+                                    <i class="fas fa-redo text-xs"></i>
+                                </button>
+                            </div>
+                        </div>`;
+                    $('modal-content').appendChild(d); obs.observe(d);
+                });
+            });
+            new Sortable($('modal-content'), { ghostClass: 'opacity-50', animation: 150 }); 
+            syncWm(); 
+        }
+
+        async function loadThumb(el) {
+            const {fid, page} = el.dataset, fd = orgStore.files.find(x => x.id == fid), w = el.querySelector('.cw');
+            try { 
+                let cv = document.createElement('canvas'); 
+                if(fd.type == 'pdf') { 
+                    const pd = await orgStore.cache[fid], pg = await pd.getPage(+page), vp = pg.getViewport({scale: 0.5}); // 縮圖解析度
+                    cv.width = vp.width; cv.height = vp.height; 
+                    await pg.render({canvasContext: cv.getContext('2d'), viewport: vp}).promise; 
+                } else { 
+                    const img = new Image(); img.src = orgStore.cache[fid]; await new Promise(r => img.onload = r); 
+                    cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img,0,0); 
+                }
+                cv.className = "max-w-full max-h-full object-contain pointer-events-none"; w.innerHTML = ''; w.appendChild(cv);
+            } catch(e) { w.innerHTML = '<i class="fas fa-exclamation-triangle text-red-500"></i>'; }
+        }
+
+        window.closeModal = () => { toggleEl('preview-modal', false); document.body.style.overflow = ''; };
+        window.rotatePage = (btn, e) => { 
+            e.stopPropagation();
+            const el = btn.closest('.preview-card'), k = `${el.dataset.fid}_${el.dataset.page}`; 
+            orgStore.rotations[k] = (orgStore.rotations[k] || 0) + 90; 
+            el.querySelector('.cw').style.transform = `rotate(${orgStore.rotations[k]}deg)`; 
+        };
+        window.toggleExclude = (btn, e) => {
+            e.stopPropagation();
+            const card = btn.closest('.preview-card'); card.classList.toggle('excluded');
+            const isEx = card.classList.contains('excluded');
+            btn.innerHTML = `<i class="fas ${isEx ? 'fa-minus' : 'fa-check'} text-sm"></i>`;
+            btn.title = isEx ? '恢復此頁' : '排除此頁';
+        };
+
+        const PT = 2.83465;
+        const PAGE_SIZES = { 'A3': [297*PT,420*PT], 'A4': [210*PT,297*PT], 'A5': [148*PT,210*PT], 'B4': [250*PT,353*PT], 'B5': [176*PT,250*PT] };
+        
+        function getActiveTasks() { return Array.from($('modal-content').children).filter(el => !el.classList.contains('excluded')); }
+
+        async function createPDF() {
+            const tasks = getActiveTasks();
+            if(tasks.length === 0) return toast('沒有選取任何有效頁面', 'error');
+            
+            showLoader('正在合併並建立 PDF...');
+            try {
+                const doc = await PDFLib.PDFDocument.create(), sizeOpt = $('page-size').value, bgColor = $('bg-color').value;
+                let wmEmbed = null, c = orgStore.wm;
+                
+                // 預先繪製文字浮水印為圖片以備嵌入
+                if(c.text) { 
+                    const cv = document.createElement('canvas'), z = c.size * 3, ctx = cv.getContext('2d'), f = `bold ${z}px sans-serif`; 
+                    ctx.font = f; const w = ctx.measureText(c.text).width + z * 2; cv.width = w; cv.height = w; 
+                    ctx.font = f; ctx.translate(w/2, w/2); ctx.rotate((c.rot*Math.PI)/180); 
+                    ctx.fillStyle = c.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c.text, 0, 0); 
+                    wmEmbed = await doc.embedPng(cv.toDataURL()); 
+                }
+
+                for(let i=0; i<tasks.length; i++) { 
+                    await updateLoader((i/tasks.length)*90);
+                    const {fid, page} = tasks[i].dataset, fData = orgStore.files.find(x=>x.id==fid), rot = orgStore.rotations[`${fid}_${page}`]||0;
+                    
+                    let srcEmbed, srcW, srcH, isPdf = false;
+                    
+                    if(fData.type == 'pdf') {
+                        const sd = await PDFLib.PDFDocument.load(await fData.file.arrayBuffer(), {ignoreEncryption:true});
+                        const [cp] = await doc.copyPages(sd, [+page-1]);
+                        
+                        if(sizeOpt === 'origin') { 
+                            cp.setRotation(PDFLib.degrees(cp.getRotation().angle + rot)); 
+                            if(wmEmbed) drawWm(cp, wmEmbed, c); 
+                            doc.addPage(cp); 
+                            continue; 
+                        }
+                        srcEmbed = cp; 
+                        const {width, height} = cp.getSize(); const swap = ((cp.getRotation().angle + rot) % 180 !== 0);
+                        srcW = swap ? height : width; srcH = swap ? width : height; isPdf = true;
+                    } else {
+                        const ab = await fData.file.arrayBuffer(); 
+                        srcEmbed = fData.file.type.includes('png') ? await doc.embedPng(ab) : await doc.embedJpg(ab);
+                        if(rot % 180 !== 0) { srcW = srcEmbed.height; srcH = srcEmbed.width; } else { srcW = srcEmbed.width; srcH = srcEmbed.height; }
+                    }
+
+                    // 處理固定版面 (A4, B5 等) 縮放與置中
+                    let [tw, th] = PAGE_SIZES[sizeOpt];
+                    const pg = doc.addPage([tw, th]); 
+                    const rgb = { r: parseInt(bgColor.slice(1,3),16)/255, g: parseInt(bgColor.slice(3,5),16)/255, b: parseInt(bgColor.slice(5,7),16)/255 };
+                    pg.drawRectangle({x:0, y:0, width:tw, height:th, color: PDFLib.rgb(rgb.r, rgb.g, rgb.b)});
+
+                    const scale = Math.min(tw/srcW, th/srcH);
+                    if(isPdf) {
+                        const em = await doc.embedPage(srcEmbed); const sw = srcW*scale, sh = srcH*scale;
+                        pg.drawPage(em, { x:(tw-sw)/2, y:(th-sh)/2, width:sw, height:sh, rotation: PDFLib.degrees(rot) }); 
+                    } else {
+                        const sw = srcEmbed.width*scale, sh = srcEmbed.height*scale;
+                        pg.drawImage(srcEmbed, {x:(tw-sw)/2, y:(th-sh)/2, width:sw, height:sh});
+                    }
+
+                    if(wmEmbed) drawWm(pg, wmEmbed, c);
+                }
+                
+                await updateLoader(99);
+                downloadBlob(new Blob([await doc.save()], {type:'application/pdf'}), getFileName('_合併整理.pdf')); 
+                toast('PDF 儲存成功！', 'success');
+            } catch(e) { console.error(e); toast('處理失敗: ' + e.message, 'error'); } 
+            finally { hideLoader(); }
+        }
+
+        function drawWm(p, img, c) { 
+            const {width, height} = p.getSize(), d = img.scale(0.33); 
+            p.drawImage(img, { x: width/2 - d.width/2 + c.x, y: height/2 - d.height/2 - c.y, width: d.width, height: d.height, opacity: c.opacity }); 
+        }
+
+        window.downloadOnePage = async (btn, e) => {
+            e.stopPropagation();
+            const card = btn.closest('.preview-card'), {fid, page} = card.dataset;
+            showLoader('正在渲染高畫質圖片...');
+            try {
+                const blob = await renderBlob(fid, page, 'image/jpeg', 2.0, $('page-size').value, $('bg-color').value);
+                downloadBlob(blob, getFileName(`_頁面${page}.jpg`));
+                toast('單張圖片下載成功', 'success');
+            } catch(err) { console.error(err); toast('下載失敗', 'error'); }
+            finally { hideLoader(); }
+        };
+
+        window.downloadImgs = async (asZip) => {
+            const tasks = getActiveTasks();
+            if(tasks.length === 0) return toast('未選取頁面', 'error');
+
+            showLoader(asZip ? '正在打包 ZIP 檔案...' : '正在批次處理下載...'); 
+            try {
+                const zp = asZip ? new JSZip() : null;
+                for(let i=0; i<tasks.length; i++) { 
+                    await updateLoader((i/tasks.length)*90);
+                    const {fid, page} = tasks[i].dataset;
+                    const blob = await renderBlob(fid, page, 'image/jpeg', 2.0, $('page-size').value, $('bg-color').value);
+                    const n = getFileName(`_P${i+1}.jpg`);
+                    if(asZip) zp.file(n, blob, {date:new Date()}); 
+                    else { downloadBlob(blob, n); await new Promise(r => setTimeout(r, 150)); }
+                }
+                if(asZip) { 
+                    await updateLoader(95); 
+                    downloadBlob(await zp.generateAsync({type:'blob'}), getFileName('_圖片包.zip')); 
+                } 
+                toast('處理完成！', 'success');
+            } catch(e) { console.error(e); toast('處理失敗', 'error'); } 
+            finally { hideLoader(); }
+        };
+
+        async function renderBlob(fid, page, type, scale, sizeOpt, bgHex) {
+            const f = orgStore.files.find(x=>x.id==fid), rot = orgStore.rotations[`${fid}_${page}`]||0, cv = document.createElement('canvas');
+            let imgBitmap;
+            if(f.type == 'pdf') { 
+                const pd = await orgStore.cache[fid], pg = await pd.getPage(+page), vp = pg.getViewport({scale: 2}); // 渲染基底解析度
+                const tCv = document.createElement('canvas'); tCv.width = vp.width; tCv.height = vp.height; 
+                await pg.render({canvasContext: tCv.getContext('2d'), viewport: vp}).promise; imgBitmap = tCv;
+            } else { 
+                const i = new Image(); i.src = orgStore.cache[fid]; await new Promise(r => i.onload = r); imgBitmap = i; 
             }
 
-            window.removeFile = function(pfx, index) {
-                if (pfx === prefix) {
-                    currentFiles.splice(index, 1);
-                    updateList();
+            const rad = rot * Math.PI / 180;
+            const cvW = Math.abs(imgBitmap.width*Math.cos(rad)) + Math.abs(imgBitmap.height*Math.sin(rad));
+            const cvH = Math.abs(imgBitmap.width*Math.sin(rad)) + Math.abs(imgBitmap.height*Math.cos(rad));
+            
+            let tw, th;
+            if(sizeOpt === 'origin') { tw = cvW; th = cvH; } else { [tw,th] = PAGE_SIZES[sizeOpt]; }
+            
+            cv.width = tw * scale; cv.height = th * scale; const ctx = cv.getContext('2d');
+            ctx.fillStyle = bgHex; ctx.fillRect(0, 0, cv.width, cv.height);
+
+            ctx.save(); ctx.scale(scale, scale);
+            let ds = 1; if(sizeOpt !== 'origin') ds = Math.min(tw/cvW, th/cvH);
+            ctx.translate(tw/2, th/2); ctx.scale(ds, ds); ctx.rotate(rad);
+            ctx.drawImage(imgBitmap, -imgBitmap.width/2, -imgBitmap.height/2);
+            ctx.restore();
+
+            if(orgStore.wm.text) {
+                ctx.setTransform(1,0,0,1,0,0); const c = orgStore.wm; ctx.font = `bold ${c.size*scale}px sans-serif`; 
+                ctx.globalAlpha = c.opacity; ctx.fillStyle = c.color; ctx.translate(cv.width/2 + c.x*scale, cv.height/2 + c.y*scale); 
+                ctx.rotate(c.rot*Math.PI/180); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c.text, 0, 0);
+            }
+            return new Promise(r => cv.toBlob(r, type, 0.95));
+        }
+
+        // 浮水印設定同步
+        ['text','color','size','opacity','rot','x','y'].forEach(k => {
+            $(`wm-${k}`).addEventListener('input', e => {
+                orgStore.wm[k] = (k=='text'||k=='color') ? e.target.value : parseFloat(e.target.value); syncWm();
+            });
+        });
+        window.toggleWm = () => toggleEl('wm-panel', $('wm-panel').classList.contains('hidden'));
+        function syncWm() { 
+            document.querySelectorAll('.watermark-overlay').forEach(el => { 
+                const c = orgStore.wm; if(!c.text) { el.style.display = 'none'; return; } 
+                el.style.display = 'block'; el.innerText = c.text; el.style.color = c.color; 
+                el.style.opacity = c.opacity; el.style.fontSize = `${Math.max(12, c.size*0.4)}px`; 
+                el.style.transform = `translate(calc(-50% + ${c.x}px), calc(-50% + ${c.y}px)) rotate(${c.rot}deg)`; 
+            }); 
+        }
+
+        $('btn-pagenum').addEventListener('click', async () => {
+            const file = window.pagenumFile; if (!file) return;
+            const pos = $('pn-pos').value, startNum = parseInt($('pn-start').value), format = $('pn-format').value, size = parseInt($('pn-size').value);
+            
+            showLoader('正在生成頁碼...');
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                const pages = pdfDoc.getPages(), total = pages.length;
+                const font = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+
+                pages.forEach((page, index) => {
+                    const { width, height } = page.getSize();
+                    const text = format.replace(/{n}/g, startNum + index).replace(/{total}/g, total);
+                    const textWidth = font.widthOfTextAtSize(text, size), textHeight = font.heightAtSize(size), margin = 30;
+                    
+                    let x, y;
+                    if (pos.includes('bottom')) y = margin; else y = height - margin - textHeight;
+                    if (pos.includes('left')) x = margin; else if (pos.includes('right')) x = width - margin - textWidth; else x = (width / 2) - (textWidth / 2);
+
+                    page.drawText(text, { x, y, size, font, color: PDFLib.rgb(0,0,0) });
+                });
+
+                downloadBlob(new Blob([await pdfDoc.save()], {type: 'application/pdf'}), file.name.replace('.pdf', '_加頁碼.pdf'));
+                toast('頁碼添加完成！', 'success');
+            } catch (err) { console.error(err); toast('處理失敗，檔案可能加密。', 'error'); } 
+            finally { hideLoader(); }
+        });
+
+        // PDF 轉圖檔 (使用新版 3.11.174 + Zip)
+        $('btn-pdf2img').addEventListener('click', async () => {
+            const file = window.pdf2imgFile; if (!file) return;
+            const format = document.querySelector('input[name="img-format"]:checked').value;
+            const scale = parseFloat($('p2i-scale').value);
+            
+            showLoader('正在打包轉換圖片...');
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                const zip = new JSZip();
+                
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    await updateLoader((i/pdf.numPages)*95);
+                    const page = await pdf.getPage(i), vp = page.getViewport({ scale: scale });
+                    const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+                    canvas.height = vp.height; canvas.width = vp.width;
+                    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+                    
+                    const imgDataUrl = canvas.toDataURL(`image/${format}`, 0.95);
+                    zip.file(`Page_${i}.${format}`, imgDataUrl.split(',')[1], {base64: true});
                 }
-            };
-        }
+                
+                downloadBlob(await zip.generateAsync({type: "blob"}), file.name.replace('.pdf', '_圖檔.zip'));
+                toast('轉換並打包完成！', 'success');
+            } catch (err) { console.error(err); toast('轉換失敗', 'error'); } 
+            finally { hideLoader(); }
+        });
 
-        // 初始化所有 Dropzone
-        setupDropzone('extract');
-        setupDropzone('merge', true);
-        setupDropzone('split');
-        setupDropzone('pdf2img');
-        setupDropzone('encrypt');
-        setupDropzone('decrypt');
-        setupDropzone('watermark');
-        setupDropzone('rotate');
-
-        // 輔助函數：顯示狀態
-        function showStatus(prefix, msg, isError = false) {
-            const el = document.getElementById(`status-${prefix}`);
-            el.innerHTML = msg.includes('<') ? msg : (isError ? `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>${msg}</span>` : `<div class="loader"></div><span class="text-blue-600">${msg}</span>`);
-            el.classList.remove('hidden');
-        }
-        function hideStatus(prefix) { document.getElementById(`status-${prefix}`).classList.add('hidden'); }
-        function downloadBlob(blob, filename) {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url; a.download = filename;
-            document.body.appendChild(a); a.click(); document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        }
-
-        document.getElementById('btn-extract').addEventListener('click', async () => {
-            const file = window.extractFile;
-            if (!file) return;
-            const btn = document.getElementById('btn-extract');
-            btn.disabled = true;
-            showStatus('extract', '正在解析 PDF 並提取文字...');
-
+        // 提取純文字轉 Word
+        $('btn-extract').addEventListener('click', async () => {
+            const file = window.extractFile; if (!file) return;
+            showLoader('正在解析文字...');
             try {
                 const arrayBuffer = await file.arrayBuffer();
                 const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
                 let fullText = '';
 
                 for (let i = 1; i <= pdf.numPages; i++) {
-                    showStatus('extract', `正在處理第 ${i} / ${pdf.numPages} 頁...`);
-                    const page = await pdf.getPage(i);
-                    const textContent = await page.getTextContent();
-                    const pageText = textContent.items.map(item => item.str).join('');
-                    fullText += pageText + '\n\n';
+                    await updateLoader((i/pdf.numPages)*95);
+                    const page = await pdf.getPage(i), textContent = await page.getTextContent();
+                    fullText += textContent.items.map(item => item.str).join('') + '\n\n';
                 }
+
+                if(!fullText.trim()) throw new Error("無純文字 (可能為掃描檔)");
 
                 const htmlContent = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'></head><body><div style="white-space: pre-wrap; font-family: 'Microsoft JhengHei', sans-serif;">${fullText.replace(/\n/g, '<br>')}</div></body></html>`;
-                const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword;charset=utf-8' });
-                downloadBlob(blob, file.name.replace(/\.pdf$/i, '_提取文字.doc'));
-                showStatus('extract', '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>轉換完成！</span>');
-            } catch (err) {
-                console.error(err);
-                showStatus('extract', '提取失敗，檔案可能已加密或為圖片格式。', true);
-            } finally { btn.disabled = false; }
+                downloadBlob(new Blob(['\ufeff', htmlContent], { type: 'application/msword;charset=utf-8' }), file.name.replace(/\.pdf$/i, '_提取文字.doc'));
+                toast('Word 檔案建立完成！', 'success');
+            } catch (err) { console.error(err); toast(err.message, 'error'); } 
+            finally { hideLoader(); }
         });
 
-        document.getElementById('btn-merge').addEventListener('click', async () => {
-            const files = window.mergeFiles;
-            if (!files || files.length < 2) return;
-            const btn = document.getElementById('btn-merge');
-            btn.disabled = true;
-            showStatus('merge', '正在合併 PDF...');
-
+        // 簡易浮水印 (單檔處理)
+        $('btn-watermark').addEventListener('click', async () => {
+            const file = window.watermarkFile; if (!file) return;
+            showLoader('正在嵌入浮水印...');
             try {
-                const mergedPdf = await PDFLib.PDFDocument.create();
-                for (const file of files) {
-                    const arrayBuffer = await file.arrayBuffer();
-                    const pdf = await PDFLib.PDFDocument.load(arrayBuffer);
-                    const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
-                    copiedPages.forEach((page) => mergedPdf.addPage(page));
-                }
-                const pdfBytes = await mergedPdf.save();
-                downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), '合併結果.pdf');
-                showStatus('merge', '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>合併完成！</span>');
-            } catch (err) {
-                console.error(err);
-                showStatus('merge', '合併失敗。請確保檔案未加密。', true);
-            } finally { btn.disabled = false; }
-        });
-
-        document.getElementById('split-method').addEventListener('change', (e) => {
-            document.getElementById('split-options-n').classList.toggle('hidden', e.target.value !== 'everyN');
-            document.getElementById('split-options-range').classList.toggle('hidden', e.target.value !== 'range');
-        });
-
-        document.getElementById('btn-split').addEventListener('click', async () => {
-            const file = window.splitFile;
-            if (!file) return;
-            const method = document.getElementById('split-method').value;
-            const btn = document.getElementById('btn-split');
-            btn.disabled = true;
-            showStatus('split', '正在讀取 PDF...');
-
-            try {
-                const arrayBuffer = await file.arrayBuffer();
-                const srcDoc = await PDFLib.PDFDocument.load(arrayBuffer);
-                const totalPages = srcDoc.getPageCount();
+                const text = $('simple-wm-text').value, size = parseInt($('simple-wm-size').value), rot = parseInt($('simple-wm-angle').value), opacity = parseFloat($('simple-wm-opacity').value);
+                const hexColor = $('simple-wm-color').value, rgb = { r: parseInt(hexColor.slice(1,3),16)/255, g: parseInt(hexColor.slice(3,5),16)/255, b: parseInt(hexColor.slice(5,7),16)/255 };
                 
-                if (method === 'range') {
-                    // 解析頁碼範圍
-                    const rangeStr = document.getElementById('split-range-value').value;
-                    const pagesToKeep = new Set();
-                    const parts = rangeStr.split(',');
-                    for(let part of parts) {
-                        part = part.trim();
-                        if(part.includes('-')) {
-                            const [start, end] = part.split('-').map(Number);
-                            for(let i=start; i<=end; i++) if(i>=1 && i<=totalPages) pagesToKeep.add(i-1);
-                        } else {
-                            const p = Number(part);
-                            if(p>=1 && p<=totalPages) pagesToKeep.add(p-1);
-                        }
-                    }
-                    if(pagesToKeep.size === 0) throw new Error("無效的頁碼範圍");
-
-                    showStatus('split', '正在提取指定頁面...');
-                    const newPdf = await PDFLib.PDFDocument.create();
-                    const sortedIndices = Array.from(pagesToKeep).sort((a,b)=>a-b);
-                    const copiedPages = await newPdf.copyPages(srcDoc, sortedIndices);
-                    copiedPages.forEach(p => newPdf.addPage(p));
-                    const pdfBytes = await newPdf.save();
-                    downloadBlob(new Blob([pdfBytes], {type: 'application/pdf'}), file.name.replace('.pdf', '_提取.pdf'));
-                    showStatus('split', '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>提取完成！</span>');
-
-                } else {
-                    // 拆成多檔 (使用 JSZip 打包)
-                    showStatus('split', '正在拆分頁面，這可能需要一點時間...');
-                    const zip = new JSZip();
-                    let step = method === 'single' ? 1 : parseInt(document.getElementById('split-n-value').value) || 1;
-                    
-                    for (let i = 0; i < totalPages; i += step) {
-                        const newPdf = await PDFLib.PDFDocument.create();
-                        const indices = [];
-                        for (let j = i; j < i + step && j < totalPages; j++) indices.push(j);
-                        const copiedPages = await newPdf.copyPages(srcDoc, indices);
-                        copiedPages.forEach(p => newPdf.addPage(p));
-                        const pdfBytes = await newPdf.save();
-                        zip.file(`拆分_${i+1}到${Math.min(i+step, totalPages)}.pdf`, pdfBytes);
-                    }
-                    showStatus('split', '正在打包 ZIP 檔案...');
-                    const zipBlob = await zip.generateAsync({type: "blob"});
-                    downloadBlob(zipBlob, file.name.replace('.pdf', '_拆分結果.zip'));
-                    showStatus('split', '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>拆分打包完成！</span>');
-                }
-            } catch (err) {
-                console.error(err);
-                showStatus('split', `處理失敗: ${err.message}`, true);
-            } finally { btn.disabled = false; }
-        });
-
-        document.getElementById('btn-pdf2img').addEventListener('click', async () => {
-            const file = window.pdf2imgFile;
-            if (!file) return;
-            const format = document.querySelector('input[name="img-format"]:checked').value;
-            const btn = document.getElementById('btn-pdf2img');
-            btn.disabled = true;
-            
-            try {
-                showStatus('pdf2img', '載入 PDF 中...');
-                const arrayBuffer = await file.arrayBuffer();
-                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-                const zip = new JSZip();
+                const pdfDoc = await PDFLib.PDFDocument.load(await file.arrayBuffer());
                 
-                for (let i = 1; i <= pdf.numPages; i++) {
-                    showStatus('pdf2img', `正在渲染第 ${i} / ${pdf.numPages} 頁為圖片...`);
-                    const page = await pdf.getPage(i);
-                    const viewport = page.getViewport({ scale: 2.0 }); // 提高解析度
-                    const canvas = document.createElement('canvas');
-                    const ctx = canvas.getContext('2d');
-                    canvas.height = viewport.height;
-                    canvas.width = viewport.width;
-                    await page.render({ canvasContext: ctx, viewport: viewport }).promise;
-                    
-                    const imgDataUrl = canvas.toDataURL(`image/${format}`, 0.9);
-                    // 移除 data:image/png;base64, 前綴
-                    const base64Data = imgDataUrl.split(',')[1]; 
-                    zip.file(`page_${i}.${format}`, base64Data, {base64: true});
-                }
-                
-                showStatus('pdf2img', '正在打包 ZIP 檔案...');
-                const zipBlob = await zip.generateAsync({type: "blob"});
-                downloadBlob(zipBlob, file.name.replace('.pdf', '_圖片.zip'));
-                showStatus('pdf2img', '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>轉換並打包完成！</span>');
-            } catch (err) {
-                console.error(err);
-                showStatus('pdf2img', '轉換失敗。', true);
-            } finally { btn.disabled = false; }
-        });
+                // 將文字轉為圖片嵌入 (支援中文)
+                const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), f = `bold ${size*3}px sans-serif`; 
+                ctx.font = f; const w = ctx.measureText(text).width + (size*3)*2; cv.width = w; cv.height = w; 
+                ctx.font = f; ctx.translate(w/2, w/2); ctx.rotate((rot*Math.PI)/180); 
+                ctx.fillStyle = hexColor; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, 0); 
+                const wmImg = await pdfDoc.embedPng(cv.toDataURL());
 
-        document.getElementById('btn-rotate').addEventListener('click', async () => {
-            const file = window.rotateFile;
-            if (!file) return;
-            const angle = parseInt(document.getElementById('rotate-angle').value);
-            const btn = document.getElementById('btn-rotate');
-            btn.disabled = true;
-            showStatus('rotate', '正在處理...');
-            try {
-                const arrayBuffer = await file.arrayBuffer();
-                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
                 const pages = pdfDoc.getPages();
                 pages.forEach(page => {
-                    const currentRot = page.getRotation().angle;
-                    page.setRotation(PDFLib.degrees(currentRot + angle));
+                    const { width, height } = page.getSize(), d = wmImg.scale(0.33);
+                    page.drawImage(wmImg, { x: width/2 - d.width/2, y: height/2 - d.height/2, width: d.width, height: d.height, opacity: opacity });
                 });
-                const pdfBytes = await pdfDoc.save();
-                downloadBlob(new Blob([pdfBytes], {type: 'application/pdf'}), file.name.replace('.pdf', '_已旋轉.pdf'));
-                showStatus('rotate', '<span class="text-green-600">處理完成！</span>');
-            } catch (err) { showStatus('rotate', '失敗。', true); } finally { btn.disabled = false; }
-        });
-
-        document.getElementById('btn-watermark').addEventListener('click', async () => {
-            const file = window.watermarkFile;
-            if (!file) return;
-            const text = document.getElementById('wm-text').value;
-            const size = parseInt(document.getElementById('wm-size').value);
-            const angle = parseInt(document.getElementById('wm-angle').value);
-            const btn = document.getElementById('btn-watermark');
-            btn.disabled = true;
-            showStatus('watermark', '正在加入浮水印...');
-            try {
-                const arrayBuffer = await file.arrayBuffer();
-                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
-                const pages = pdfDoc.getPages();
                 
-                for(const page of pages) {
-                    const { width, height } = page.getSize();
-                    page.drawText(text, {
-                        x: width / 2 - (text.length * size / 4), // 粗略置中
-                        y: height / 2,
-                        size: size,
-                        color: PDFLib.rgb(0.75, 0.75, 0.75),
-                        opacity: 0.5,
-                        rotate: PDFLib.degrees(angle)
-                    });
-                }
-                const pdfBytes = await pdfDoc.save();
-                downloadBlob(new Blob([pdfBytes], {type: 'application/pdf'}), file.name.replace('.pdf', '_浮水印.pdf'));
-                showStatus('watermark', '<span class="text-green-600">處理完成！</span>');
-            } catch (err) { showStatus('watermark', '失敗。', true); } finally { btn.disabled = false; }
+                downloadBlob(new Blob([await pdfDoc.save()], {type: 'application/pdf'}), file.name.replace('.pdf', '_浮水印.pdf'));
+                toast('處理完成！', 'success');
+            } catch (err) { console.error(err); toast('處理失敗', 'error'); } 
+            finally { hideLoader(); }
         });
 
-        document.getElementById('btn-encrypt').addEventListener('click', async () => {
-            const file = window.encryptFile;
-            const pwd = document.getElementById('encrypt-pwd').value;
-            if (!file || !pwd) { alert('請上傳檔案並輸入密碼'); return; }
-            const btn = document.getElementById('btn-encrypt');
-            btn.disabled = true;
-            showStatus('encrypt', '正在加密...');
+        // 加密與解除密碼
+        $('btn-encrypt').addEventListener('click', async () => {
+            const file = window.encryptFile, pwd = $('encrypt-pwd').value;
+            if (!file || !pwd) return toast('請輸入密碼', 'error');
+            showLoader('加密中...');
             try {
-                const arrayBuffer = await file.arrayBuffer();
-                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
-                const pdfBytes = await pdfDoc.save({ userPassword: pwd, ownerPassword: pwd });
-                downloadBlob(new Blob([pdfBytes], {type: 'application/pdf'}), file.name.replace('.pdf', '_已加密.pdf'));
-                showStatus('encrypt', '<span class="text-green-600">加密完成！</span>');
-            } catch (err) { showStatus('encrypt', '失敗。', true); } finally { btn.disabled = false; }
+                const pdfDoc = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+                downloadBlob(new Blob([await pdfDoc.save({ userPassword: pwd, ownerPassword: pwd })], {type: 'application/pdf'}), file.name.replace('.pdf', '_加密.pdf'));
+                toast('加密完成！', 'success');
+            } catch (err) { toast('失敗', 'error'); } finally { hideLoader(); }
         });
 
-        document.getElementById('btn-decrypt').addEventListener('click', async () => {
-            const file = window.decryptFile;
-            const pwd = document.getElementById('decrypt-pwd').value;
+        $('btn-decrypt').addEventListener('click', async () => {
+            const file = window.decryptFile, pwd = $('decrypt-pwd').value;
             if (!file) return;
-            const btn = document.getElementById('btn-decrypt');
-            btn.disabled = true;
-            showStatus('decrypt', '正在解除密碼...');
+            showLoader('解除密碼中...');
             try {
-                const arrayBuffer = await file.arrayBuffer();
-                // 嘗試使用提供的密碼載入
-                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer, { password: pwd });
-                // 存檔時不提供密碼即為解除加密
-                const pdfBytes = await pdfDoc.save();
-                downloadBlob(new Blob([pdfBytes], {type: 'application/pdf'}), file.name.replace('.pdf', '_已解除密碼.pdf'));
-                showStatus('decrypt', '<span class="text-green-600">解除密碼完成！</span>');
-            } catch (err) { 
-                console.error(err);
-                if (err.message.includes('Password')) {
-                    showStatus('decrypt', '密碼錯誤或檔案無法解析。', true);
-                } else {
-                    showStatus('decrypt', '解除失敗。', true); 
-                }
-            } finally { btn.disabled = false; }
+                const pdfDoc = await PDFLib.PDFDocument.load(await file.arrayBuffer(), { password: pwd });
+                downloadBlob(new Blob([await pdfDoc.save()], {type: 'application/pdf'}), file.name.replace('.pdf', '_解除密碼.pdf'));
+                toast('解除成功！', 'success');
+            } catch (err) { toast('解除失敗：密碼錯誤或檔案損毀', 'error'); } finally { hideLoader(); }
         });
 
     </script>
