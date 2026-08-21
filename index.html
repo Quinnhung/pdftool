@@ -106,14 +106,14 @@
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden dark:bg-slate-800 dark:border-slate-700 sticky top-24">
                 <ul class="flex flex-col" id="sidebar-menu">
                     <!-- 選單項目將由 JS 管理樣式 -->
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-organize"><i class="fas fa-layer-group w-5 text-center"></i>頁面提取與合併</button></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-pagenum"><i class="fas fa-list-ol w-5 text-center"></i>添加頁碼</button></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-pdf2img"><i class="fas fa-image w-5 text-center"></i>轉圖檔與壓縮</button></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-watermark"><i class="fas fa-stamp w-5 text-center"></i>浮水印設計</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-organize"><i class="fas fa-layer-group w-5 text-center"></i>提取與合併</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-pagenum"><i class="fas fa-list-ol w-5 text-center"></i>添加新頁碼</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-pdf2img"><i class="fas fa-image w-5 text-center"></i>轉高畫質圖</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-watermark"><i class="fas fa-stamp w-5 text-center"></i>添加浮水印</button></li>
                     <li class="border-t border-slate-100 dark:border-slate-700 my-1"></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-extract-text"><i class="fas fa-file-word w-5 text-center"></i>純文字轉 Word</button></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-encrypt"><i class="fas fa-lock w-5 text-center"></i>加密防拷</button></li>
-                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-decrypt"><i class="fas fa-unlock w-5 text-center"></i>解除密碼</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-extract-text"><i class="fas fa-file-word w-5 text-center"></i>提取純文字</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-encrypt"><i class="fas fa-lock w-5 text-center"></i>加密與防拷</button></li>
+                    <li><button class="w-full text-left px-4 py-3.5 font-medium flex items-center gap-3 transition-colors tab-link" data-target="tab-decrypt"><i class="fas fa-unlock w-5 text-center"></i>解除防拷貝</button></li>
                 </ul>
             </div>
         </nav>
@@ -122,7 +122,7 @@
             
             <div id="tab-organize" class="tab-content active">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
-                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-layer-group text-blue-500"></i> PDF 頁面提取、排序與合併</h2>
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-layer-group text-blue-500"></i> 提取與合併</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">支援 PDF、JPG、PNG 混編。您可以視覺化預覽、拖曳排序、旋轉、刪除特定頁面，最後合併成一個新檔案。</p>
                     
                     <div id="dz-organize" class="dropzone mb-6">
@@ -163,7 +163,7 @@
 
             <div id="tab-pagenum" class="tab-content">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
-                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-list-ol text-emerald-500"></i> 為 PDF 添加頁碼</h2>
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-list-ol text-emerald-500"></i> 添加新頁碼</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">快速在每一頁的指定位置加上連續頁碼，特別適合合併後的文件。</p>
                     
                     <div id="dz-pagenum" class="dropzone mb-4" onclick="document.getElementById('fi-pagenum').click()">
@@ -212,7 +212,7 @@
 
             <div id="tab-pdf2img" class="tab-content">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
-                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-image text-indigo-500"></i> PDF 轉圖檔</h2>
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-image text-indigo-500"></i> 轉高畫質圖</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">將 PDF 每一頁高解析度渲染為圖片，並打包為 ZIP 下載。</p>
                     
                     <div id="dz-pdf2img" class="dropzone mb-4" onclick="document.getElementById('fi-pdf2img').click()">
@@ -254,7 +254,7 @@
 
             <div id="tab-watermark" class="tab-content">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
-                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-stamp text-orange-500"></i> 加入文字浮水印</h2>
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-stamp text-orange-500"></i> 添加浮水印</h2>
                     <div id="dz-watermark" class="dropzone mb-4" onclick="document.getElementById('fi-watermark').click()">
                         <input type="file" id="fi-watermark" class="hidden" accept=".pdf">
                         <i class="fas fa-stamp text-3xl text-orange-400 mb-2"></i>
@@ -293,7 +293,7 @@
 
             <div id="tab-extract-text" class="tab-content">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
-                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-file-word text-blue-600"></i> 提取文字轉 Word</h2>
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-file-word text-blue-600"></i> 提取純文字</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">將 PDF 中的「純文字」提取並存成 Word (DOC) 檔。不保留排版與圖片。掃描檔無效。</p>
                     <div id="dz-extract" class="dropzone mb-4" onclick="document.getElementById('fi-extract').click()">
                         <input type="file" id="fi-extract" class="hidden" accept=".pdf">
@@ -307,7 +307,7 @@
 
             <div id="tab-encrypt" class="tab-content">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
-                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-lock text-red-500"></i> PDF 加密保護</h2>
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-lock text-red-500"></i> 加密與防拷</h2>
                     <div id="dz-encrypt" class="dropzone mb-4" onclick="document.getElementById('fi-encrypt').click()">
                         <input type="file" id="fi-encrypt" class="hidden" accept=".pdf"><i class="fas fa-lock text-3xl text-red-400 mb-2"></i><p class="font-medium dark:text-slate-200">上傳要加密的 PDF</p>
                     </div>
@@ -320,7 +320,7 @@
 
             <div id="tab-decrypt" class="tab-content">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-slate-700">
-                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-unlock text-teal-500"></i> 解除 PDF 密碼</h2>
+                    <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><i class="fas fa-unlock text-teal-500"></i> 解除防拷貝</h2>
                     <div id="dz-decrypt" class="dropzone mb-4" onclick="document.getElementById('fi-decrypt').click()">
                         <input type="file" id="fi-decrypt" class="hidden" accept=".pdf"><i class="fas fa-unlock text-3xl text-teal-400 mb-2"></i><p class="font-medium dark:text-slate-200">上傳已加密的 PDF</p>
                     </div>
