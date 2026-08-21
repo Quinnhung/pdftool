@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qu's PDF 整合工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .dropzone {
+            border: 2px dashed #9ca3af;
+            border-radius: 0.5rem;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background-color: #f9fafb;
+        }
+        .dropzone:hover { border-color: #3b82f6; background-color: #eff6ff; }
+        .dropzone.dragover { border-color: #10b981; background-color: #d1fae5; }
+        .file-list { margin-top: 1rem; text-align: left; }
+        .file-item { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem; background: #e5e7eb; border-radius: 0.25rem; margin-bottom: 0.25rem; font-size: 0.875rem; }
+        .btn { padding: 0.5rem 1rem; border-radius: 0.375rem; font-weight: 500; cursor: pointer; transition: background-color 0.2s; display: inline-block; text-align: center; }
+        .btn-primary { background-color: #3b82f6; color: white; }
+        .btn-primary:hover { background-color: #2563eb; }
+        .btn-primary:disabled { background-color: #93c5fd; cursor: not-allowed; }
+        .btn-danger { background-color: #ef4444; color: white; padding: 0.25rem 0.5rem; font-size: 0.75rem; }
+        .btn-danger:hover { background-color: #dc2626; }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #3b82f6; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; margin-right: 8px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="text-gray-800">
+    <div class="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-blue-700 mb-2"><i class="fas fa-tools mr-2"></i>PDF 整合工具</h1>
+            <p class="text-gray-600">前端純網頁版，安全、快速、無須上傳伺服器</p>
+        </header>
+
+        <div class="flex flex-col md:flex-row gap-6">
+            <!-- 側邊導航選單 -->
+            <nav class="md:w-1/4 bg-white rounded-lg shadow-md overflow-hidden flex-shrink-0" aria-label="Tabs">
+                <ul class="flex flex-col">
+                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-blue-500 bg-blue-50 font-medium text-blue-700 hover:bg-blue-100 tab-link" data-target="tab-extract-text"><i class="fas fa-file-word mr-2 w-5"></i>提取文字轉 Word</button></li>
+                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-merge"><i class="fas fa-layer-group mr-2 w-5"></i>合併 PDF</button></li>
+                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-split"><i class="fas fa-cut mr-2 w-5"></i>切分 PDF</button></li>
+                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-pdf2img"><i class="fas fa-image mr-2 w-5"></i>PDF 轉圖檔</button></li>
+                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-encrypt"><i class="fas fa-lock mr-2 w-5"></i>加密/防拷</button></li>
+                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-decrypt"><i class="fas fa-unlock mr-2 w-5"></i>解除防拷</button></li>
+                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-watermark"><i class="fas fa-stamp mr-2 w-5"></i>加入浮水印</button></li>
+                    <li><button class="w-full text-left px-4 py-3 border-l-4 border-transparent hover:bg-gray-50 text-gray-600 font-medium tab-link" data-target="tab-rotate"><i class="fas fa-sync-alt mr-2 w-5"></i>旋轉 PDF</button></li>
+                </ul>
+            </nav>
+
+            <!-- 主要內容區 -->
+            <main class="md:w-3/4 bg-white rounded-lg shadow-md p-6">
+                
+                <div id="tab-extract-text" class="tab-content active">
+                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 提取所有文字轉 Word</h2>
+                    <p class="text-sm text-gray-600 mb-4">將 PDF 中的純文字內容提取出來，轉換為 DOC 檔案。<br><span class="text-red-500 font-semibold">注意：若由掃描檔建立的 PDF，可能無法提取文字。</span></p>
+                    
+                    <div class="dropzone" id="dz-extract" onclick="document.getElementById('fi-extract').click()">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-2"></i>
+                        <p>點擊或拖曳 PDF 檔案至此處</p>
+                    </div>
+                    <input type="file" id="fi-extract" class="hidden" accept=".pdf">
+                    <div id="file-list-extract" class="file-list"></div>
+                    
+                    <div class="mt-6">
+                        <button id="btn-extract" class="btn btn-primary w-full" disabled>開始提取並下載 Word</button>
+                    </div>
+                    <div id="status-extract" class="mt-4 text-center font-medium text-sm hidden"></div>
+                </div>
+
+                <div id="tab-merge" class="tab-content">
+                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 合併</h2>
+                    <p class="text-sm text-gray-600 mb-4">將多個 PDF 檔案依序合併為一個單一檔案。您可以在列表中拖曳排序。</p>
+                    
+                    <div class="dropzone" id="dz-merge" onclick="document.getElementById('fi-merge').click()">
+                        <i class="fas fa-copy text-4xl text-gray-400 mb-2"></i>
+                        <p>點擊或拖曳多個 PDF 檔案至此處</p>
+                    </div>
+                    <input type="file" id="fi-merge" class="hidden" accept=".pdf" multiple>
+                    <div id="file-list-merge" class="file-list min-h-[50px]"></div>
+                    
+                    <div class="mt-6">
+                        <button id="btn-merge" class="btn btn-primary w-full" disabled>開始合併</button>
+                    </div>
+                    <div id="status-merge" class="mt-4 text-center font-medium text-sm hidden"></div>
+                </div>
+
+                <div id="tab-split" class="tab-content">
+                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 切分</h2>
+                    <p class="text-sm text-gray-600 mb-4">將一個 PDF 拆分為多個檔案。</p>
+                    
+                    <div class="dropzone" id="dz-split" onclick="document.getElementById('fi-split').click()">
+                        <i class="fas fa-cut text-4xl text-gray-400 mb-2"></i>
+                        <p>點擊或拖曳單一 PDF 檔案至此處</p>
+                    </div>
+                    <input type="file" id="fi-split" class="hidden" accept=".pdf">
+                    <div id="file-list-split" class="file-list"></div>
+                    
+                    <div class="mt-4 bg-gray-50 p-4 rounded-md border">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">處理方式：</label>
+                        <select id="split-method" class="w-full border-gray-300 rounded-md shadow-sm p-2 border mb-3">
+                            <option value="everyN">每 N 頁一份 (拆成多檔)</option>
+                            <option value="single">全部拆成單頁 (拆成多檔)</option>
+                            <option value="range">指定頁碼範圍提取 (存成單檔)</option>
+                        </select>
+                        
+                        <div id="split-options-n" class="mb-2">
+                            <label class="block text-sm text-gray-600">每幾頁拆成一份：</label>
+                            <input type="number" id="split-n-value" value="1" min="1" class="w-full border-gray-300 rounded-md shadow-sm p-2 border mt-1">
+                        </div>
+                        <div id="split-options-range" class="mb-2 hidden">
+                            <label class="block text-sm text-gray-600">頁碼範圍 (例如: 1-5, 8, 11-13)：</label>
+                            <input type="text" id="split-range-value" placeholder="e.g. 1-3, 5" class="w-full border-gray-300 rounded-md shadow-sm p-2 border mt-1">
+                        </div>
+                    </div>
+
+                    <div class="mt-6">
+                        <button id="btn-split" class="btn btn-primary w-full" disabled>開始處理</button>
+                    </div>
+                    <div id="status-split" class="mt-4 text-center font-medium text-sm hidden"></div>
+                </div>
+
+                <div id="tab-pdf2img" class="tab-content">
+                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 轉圖檔</h2>
+                    <p class="text-sm text-gray-600 mb-4">將 PDF 每一頁轉換為獨立的 PNG 或 JPG 圖檔 (打包成 ZIP 下載)。</p>
+                    
+                    <div class="dropzone" id="dz-pdf2img" onclick="document.getElementById('fi-pdf2img').click()">
+                        <i class="fas fa-images text-4xl text-gray-400 mb-2"></i>
+                        <p>點擊或拖曳單一 PDF 檔案至此處</p>
+                    </div>
+                    <input type="file" id="fi-pdf2img" class="hidden" accept=".pdf">
+                    <div id="file-list-pdf2img" class="file-list"></div>
+                    
+                    <div class="mt-4 flex gap-4">
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="img-format" value="jpeg" checked class="form-radio text-blue-600">
+                            <span class="ml-2">JPG</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="img-format" value="png" class="form-radio text-blue-600">
+                            <span class="ml-2">PNG</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="img-format" value="webp" class="form-radio text-blue-600">
+                            <span class="ml-2">WebP</span>
+                        </label>
+                    </div>
+
+                    <div class="mt-6">
+                        <button id="btn-pdf2img" class="btn btn-primary w-full" disabled>開始轉換並下載全部(ZIP)</button>
+                    </div>
+                    <div id="status-pdf2img" class="mt-4 text-center font-medium text-sm hidden"></div>
+                </div>
+
+                <div id="tab-encrypt" class="tab-content">
+                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 加密 / 防拷</h2>
+                    <p class="text-sm text-gray-600 mb-4">為 PDF 設定開啟密碼，(由於瀏覽器端限制，目前僅支援設定開啟密碼)。</p>
+                    <div class="dropzone" id="dz-encrypt" onclick="document.getElementById('fi-encrypt').click()">
+                        <i class="fas fa-file-shield text-4xl text-gray-400 mb-2"></i>
+                        <p>點擊或拖曳 PDF 檔案至此處</p>
+                    </div>
+                    <input type="file" id="fi-encrypt" class="hidden" accept=".pdf">
+                    <div id="file-list-encrypt" class="file-list"></div>
+                    <div class="mt-4">
+                        <label class="block text-sm font-medium text-gray-700">設定開啟密碼：</label>
+                        <input type="password" id="encrypt-pwd" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2">
+                    </div>
+                    <div class="mt-6"><button id="btn-encrypt" class="btn btn-primary w-full" disabled>加密並下載</button></div>
+                    <div id="status-encrypt" class="mt-4 text-center font-medium text-sm hidden"></div>
+                </div>
+
+                <div id="tab-decrypt" class="tab-content">
+                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 解除密碼</h2>
+                    <p class="text-sm text-gray-600 mb-4">輸入密碼後，建立一個無密碼的 PDF 副本。</p>
+                    <div class="dropzone" id="dz-decrypt" onclick="document.getElementById('fi-decrypt').click()">
+                        <i class="fas fa-unlock-alt text-4xl text-gray-400 mb-2"></i>
+                        <p>點擊或拖曳已加密的 PDF 檔案至此處</p>
+                    </div>
+                    <input type="file" id="fi-decrypt" class="hidden" accept=".pdf">
+                    <div id="file-list-decrypt" class="file-list"></div>
+                    <div class="mt-4">
+                        <label class="block text-sm font-medium text-gray-700">輸入原密碼：</label>
+                        <input type="password" id="decrypt-pwd" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2">
+                    </div>
+                    <div class="mt-6"><button id="btn-decrypt" class="btn btn-primary w-full" disabled>解除並下載</button></div>
+                    <div id="status-decrypt" class="mt-4 text-center font-medium text-sm hidden"></div>
+                </div>
+
+                <div id="tab-watermark" class="tab-content">
+                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 加上文字浮水印</h2>
+                    <div class="dropzone" id="dz-watermark" onclick="document.getElementById('fi-watermark').click()">
+                        <i class="fas fa-stamp text-4xl text-gray-400 mb-2"></i>
+                        <p>點擊或拖曳 PDF 檔案至此處</p>
+                    </div>
+                    <input type="file" id="fi-watermark" class="hidden" accept=".pdf">
+                    <div id="file-list-watermark" class="file-list"></div>
+                    <div class="mt-4 grid grid-cols-2 gap-4 bg-gray-50 p-4 border rounded">
+                        <div class="col-span-2">
+                            <label class="block text-sm font-medium text-gray-700">浮水印文字：</label>
+                            <input type="text" id="wm-text" value="CONFIDENTIAL" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">字體大小：</label>
+                            <input type="number" id="wm-size" value="48" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">角度：</label>
+                            <select id="wm-angle" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                                <option value="45">45°</option><option value="0">0°</option><option value="-45">-45°</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-6"><button id="btn-watermark" class="btn btn-primary w-full" disabled>加上浮水印並下載</button></div>
+                    <div id="status-watermark" class="mt-4 text-center font-medium text-sm hidden"></div>
+                </div>
+
+                <div id="tab-rotate" class="tab-content">
+                    <h2 class="text-xl font-bold mb-4 border-b pb-2">PDF 旋轉</h2>
+                    <div class="dropzone" id="dz-rotate" onclick="document.getElementById('fi-rotate').click()">
+                        <i class="fas fa-undo text-4xl text-gray-400 mb-2"></i>
+                        <p>點擊或拖曳 PDF 檔案至此處</p>
+                    </div>
+                    <input type="file" id="fi-rotate" class="hidden" accept=".pdf">
+                    <div id="file-list-rotate" class="file-list"></div>
+                    <div class="mt-4">
+                        <label class="block text-sm font-medium text-gray-700">旋轉角度 (所有頁面)：</label>
+                        <select id="rotate-angle" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                            <option value="90">順時針 90 度</option>
+                            <option value="180">180 度</option>
+                            <option value="270">逆時針 90 度</option>
+                        </select>
+                    </div>
+                    <div class="mt-6"><button id="btn-rotate" class="btn btn-primary w-full" disabled>旋轉並下載</button></div>
+                    <div id="status-rotate" class="mt-4 text-center font-medium text-sm hidden"></div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // 設定 PDF.js Worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+        // 頁籤切換邏輯
+        const tabLinks = document.querySelectorAll('.tab-link');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        tabLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                // 重設所有選單樣式
+                tabLinks.forEach(l => {
+                    l.classList.remove('border-blue-500', 'bg-blue-50', 'text-blue-700');
+                    l.classList.add('border-transparent', 'text-gray-600');
+                });
+                // 隱藏所有內容
+                tabContents.forEach(c => c.classList.remove('active'));
+
+                // 啟動點擊的項目
+                link.classList.remove('border-transparent', 'text-gray-600');
+                link.classList.add('border-blue-500', 'bg-blue-50', 'text-blue-700');
+                document.getElementById(link.dataset.target).classList.add('active');
+            });
+        });
+
+        // 共用拖曳與檔案選擇邏輯
+        function setupDropzone(prefix, isMultiple = false) {
+            const dz = document.getElementById(`dz-${prefix}`);
+            const fi = document.getElementById(`fi-${prefix}`);
+            const list = document.getElementById(`file-list-${prefix}`);
+            const btn = document.getElementById(`btn-${prefix}`);
+            let currentFiles = [];
+
+            dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+            dz.addEventListener('dragleave', e => { e.preventDefault(); dz.classList.remove('dragover'); });
+            dz.addEventListener('drop', e => {
+                e.preventDefault(); dz.classList.remove('dragover');
+                handleFiles(e.dataTransfer.files);
+            });
+            fi.addEventListener('change', e => { handleFiles(e.target.files); });
+
+            function handleFiles(files) {
+                const pdfFiles = Array.from(files).filter(f => f.type === 'application/pdf');
+                if (pdfFiles.length === 0) { alert('請上傳 PDF 檔案'); return; }
+                
+                if (isMultiple) {
+                    currentFiles = [...currentFiles, ...pdfFiles];
+                } else {
+                    currentFiles = [pdfFiles[0]];
+                }
+                updateList();
+            }
+
+            function updateList() {
+                list.innerHTML = '';
+                currentFiles.forEach((file, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'file-item';
+                    item.innerHTML = `
+                        <span class="truncate pr-2">${file.name} (${(file.size/1024/1024).toFixed(2)} MB)</span>
+                        <button class="btn btn-danger" onclick="removeFile('${prefix}', ${index})"><i class="fas fa-times"></i></button>
+                    `;
+                    list.appendChild(item);
+                });
+                btn.disabled = currentFiles.length === 0 || (isMultiple && currentFiles.length < 2);
+                if (prefix === 'merge') window.mergeFiles = currentFiles;
+                else window[`${prefix}File`] = currentFiles[0];
+            }
+
+            window.removeFile = function(pfx, index) {
+                if (pfx === prefix) {
+                    currentFiles.splice(index, 1);
+                    updateList();
+                }
+            };
+        }
+
+        // 初始化所有 Dropzone
+        setupDropzone('extract');
+        setupDropzone('merge', true);
+        setupDropzone('split');
+        setupDropzone('pdf2img');
+        setupDropzone('encrypt');
+        setupDropzone('decrypt');
+        setupDropzone('watermark');
+        setupDropzone('rotate');
+
+        // 輔助函數：顯示狀態
+        function showStatus(prefix, msg, isError = false) {
+            const el = document.getElementById(`status-${prefix}`);
+            el.innerHTML = msg.includes('<') ? msg : (isError ? `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>${msg}</span>` : `<div class="loader"></div><span class="text-blue-600">${msg}</span>`);
+            el.classList.remove('hidden');
+        }
+        function hideStatus(prefix) { document.getElementById(`status-${prefix}`).classList.add('hidden'); }
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        document.getElementById('btn-extract').addEventListener('click', async () => {
+            const file = window.extractFile;
+            if (!file) return;
+            const btn = document.getElementById('btn-extract');
+            btn.disabled = true;
+            showStatus('extract', '正在解析 PDF 並提取文字...');
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                let fullText = '';
+
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    showStatus('extract', `正在處理第 ${i} / ${pdf.numPages} 頁...`);
+                    const page = await pdf.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map(item => item.str).join('');
+                    fullText += pageText + '\n\n';
+                }
+
+                const htmlContent = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'></head><body><div style="white-space: pre-wrap; font-family: 'Microsoft JhengHei', sans-serif;">${fullText.replace(/\n/g, '<br>')}</div></body></html>`;
+                const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword;charset=utf-8' });
+                downloadBlob(blob, file.name.replace(/\.pdf$/i, '_提取文字.doc'));
+                showStatus('extract', '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>轉換完成！</span>');
+            } catch (err) {
+                console.error(err);
+                showStatus('extract', '提取失敗，檔案可能已加密或為圖片格式。', true);
+            } finally { btn.disabled = false; }
+        });
+
+        document.getElementById('btn-merge').addEventListener('click', async () => {
+            const files = window.mergeFiles;
+            if (!files || files.length < 2) return;
+            const btn = document.getElementById('btn-merge');
+            btn.disabled = true;
+            showStatus('merge', '正在合併 PDF...');
+
+            try {
+                const mergedPdf = await PDFLib.PDFDocument.create();
+                for (const file of files) {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const pdf = await PDFLib.PDFDocument.load(arrayBuffer);
+                    const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+                    copiedPages.forEach((page) => mergedPdf.addPage(page));
+                }
+                const pdfBytes = await mergedPdf.save();
+                downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), '合併結果.pdf');
+                showStatus('merge', '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>合併完成！</span>');
+            } catch (err) {
+                console.error(err);
+                showStatus('merge', '合併失敗。請確保檔案未加密。', true);
+            } finally { btn.disabled = false; }
+        });
+
+        document.getElementById('split-method').addEventListener('change', (e) => {
+            document.getElementById('split-options-n').classList.toggle('hidden', e.target.value !== 'everyN');
+            document.getElementById('split-options-range').classList.toggle('hidden', e.target.value !== 'range');
+        });
+
+        document.getElementById('btn-split').addEventListener('click', async () => {
+            const file = window.splitFile;
+            if (!file) return;
+            const method = document.getElementById('split-method').value;
+            const btn = document.getElementById('btn-split');
+            btn.disabled = true;
+            showStatus('split', '正在讀取 PDF...');
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const srcDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                const totalPages = srcDoc.getPageCount();
+                
+                if (method === 'range') {
+                    // 解析頁碼範圍
+                    const rangeStr = document.getElementById('split-range-value').value;
+                    const pagesToKeep = new Set();
+                    const parts = rangeStr.split(',');
+                    for(let part of parts) {
+                        part = part.trim();
+                        if(part.includes('-')) {
+                            const [start, end] = part.split('-').map(Number);
+                            for(let i=start; i<=end; i++) if(i>=1 && i<=totalPages) pagesToKeep.add(i-1);
+                        } else {
+                            const p = Number(part);
+                            if(p>=1 && p<=totalPages) pagesToKeep.add(p-1);
+                        }
+                    }
+                    if(pagesToKeep.size === 0) throw new Error("無效的頁碼範圍");
+
+                    showStatus('split', '正在提取指定頁面...');
+                    const newPdf = await PDFLib.PDFDocument.create();
+                    const sortedIndices = Array.from(pagesToKeep).sort((a,b)=>a-b);
+                    const copiedPages = await newPdf.copyPages(srcDoc, sortedIndices);
+                    copiedPages.forEach(p => newPdf.addPage(p));
+                    const pdfBytes = await newPdf.save();
+                    downloadBlob(new Blob([pdfBytes], {type: 'application/pdf'}), file.name.replace('.pdf', '_提取.pdf'));
+                    showStatus('split', '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>提取完成！</span>');
+
+                } else {
+                    // 拆成多檔 (使用 JSZip 打包)
+                    showStatus('split', '正在拆分頁面，這可能需要一點時間...');
+                    const zip = new JSZip();
+                    let step = method === 'single' ? 1 : parseInt(document.getElementById('split-n-value').value) || 1;
+                    
+                    for (let i = 0; i < totalPages; i += step) {
+                        const newPdf = await PDFLib.PDFDocument.create();
+                        const indices = [];
+                        for (let j = i; j < i + step && j < totalPages; j++) indices.push(j);
+                        const copiedPages = await newPdf.copyPages(srcDoc, indices);
+                        copiedPages.forEach(p => newPdf.addPage(p));
+                        const pdfBytes = await newPdf.save();
+                        zip.file(`拆分_${i+1}到${Math.min(i+step, totalPages)}.pdf`, pdfBytes);
+                    }
+                    showStatus('split', '正在打包 ZIP 檔案...');
+                    const zipBlob = await zip.generateAsync({type: "blob"});
+                    downloadBlob(zipBlob, file.name.replace('.pdf', '_拆分結果.zip'));
+                    showStatus('split', '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>拆分打包完成！</span>');
+                }
+            } catch (err) {
+                console.error(err);
+                showStatus('split', `處理失敗: ${err.message}`, true);
+            } finally { btn.disabled = false; }
+        });
+
+        document.getElementById('btn-pdf2img').addEventListener('click', async () => {
+            const file = window.pdf2imgFile;
+            if (!file) return;
+            const format = document.querySelector('input[name="img-format"]:checked').value;
+            const btn = document.getElementById('btn-pdf2img');
+            btn.disabled = true;
+            
+            try {
+                showStatus('pdf2img', '載入 PDF 中...');
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                const zip = new JSZip();
+                
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    showStatus('pdf2img', `正在渲染第 ${i} / ${pdf.numPages} 頁為圖片...`);
+                    const page = await pdf.getPage(i);
+                    const viewport = page.getViewport({ scale: 2.0 }); // 提高解析度
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+                    
+                    const imgDataUrl = canvas.toDataURL(`image/${format}`, 0.9);
+                    // 移除 data:image/png;base64, 前綴
+                    const base64Data = imgDataUrl.split(',')[1]; 
+                    zip.file(`page_${i}.${format}`, base64Data, {base64: true});
+                }
+                
+                showStatus('pdf2img', '正在打包 ZIP 檔案...');
+                const zipBlob = await zip.generateAsync({type: "blob"});
+                downloadBlob(zipBlob, file.name.replace('.pdf', '_圖片.zip'));
+                showStatus('pdf2img', '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>轉換並打包完成！</span>');
+            } catch (err) {
+                console.error(err);
+                showStatus('pdf2img', '轉換失敗。', true);
+            } finally { btn.disabled = false; }
+        });
+
+        document.getElementById('btn-rotate').addEventListener('click', async () => {
+            const file = window.rotateFile;
+            if (!file) return;
+            const angle = parseInt(document.getElementById('rotate-angle').value);
+            const btn = document.getElementById('btn-rotate');
+            btn.disabled = true;
+            showStatus('rotate', '正在處理...');
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                const pages = pdfDoc.getPages();
+                pages.forEach(page => {
+                    const currentRot = page.getRotation().angle;
+                    page.setRotation(PDFLib.degrees(currentRot + angle));
+                });
+                const pdfBytes = await pdfDoc.save();
+                downloadBlob(new Blob([pdfBytes], {type: 'application/pdf'}), file.name.replace('.pdf', '_已旋轉.pdf'));
+                showStatus('rotate', '<span class="text-green-600">處理完成！</span>');
+            } catch (err) { showStatus('rotate', '失敗。', true); } finally { btn.disabled = false; }
+        });
+
+        document.getElementById('btn-watermark').addEventListener('click', async () => {
+            const file = window.watermarkFile;
+            if (!file) return;
+            const text = document.getElementById('wm-text').value;
+            const size = parseInt(document.getElementById('wm-size').value);
+            const angle = parseInt(document.getElementById('wm-angle').value);
+            const btn = document.getElementById('btn-watermark');
+            btn.disabled = true;
+            showStatus('watermark', '正在加入浮水印...');
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                const pages = pdfDoc.getPages();
+                
+                for(const page of pages) {
+                    const { width, height } = page.getSize();
+                    page.drawText(text, {
+                        x: width / 2 - (text.length * size / 4), // 粗略置中
+                        y: height / 2,
+                        size: size,
+                        color: PDFLib.rgb(0.75, 0.75, 0.75),
+                        opacity: 0.5,
+                        rotate: PDFLib.degrees(angle)
+                    });
+                }
+                const pdfBytes = await pdfDoc.save();
+                downloadBlob(new Blob([pdfBytes], {type: 'application/pdf'}), file.name.replace('.pdf', '_浮水印.pdf'));
+                showStatus('watermark', '<span class="text-green-600">處理完成！</span>');
+            } catch (err) { showStatus('watermark', '失敗。', true); } finally { btn.disabled = false; }
+        });
+
+        document.getElementById('btn-encrypt').addEventListener('click', async () => {
+            const file = window.encryptFile;
+            const pwd = document.getElementById('encrypt-pwd').value;
+            if (!file || !pwd) { alert('請上傳檔案並輸入密碼'); return; }
+            const btn = document.getElementById('btn-encrypt');
+            btn.disabled = true;
+            showStatus('encrypt', '正在加密...');
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                const pdfBytes = await pdfDoc.save({ userPassword: pwd, ownerPassword: pwd });
+                downloadBlob(new Blob([pdfBytes], {type: 'application/pdf'}), file.name.replace('.pdf', '_已加密.pdf'));
+                showStatus('encrypt', '<span class="text-green-600">加密完成！</span>');
+            } catch (err) { showStatus('encrypt', '失敗。', true); } finally { btn.disabled = false; }
+        });
+
+        document.getElementById('btn-decrypt').addEventListener('click', async () => {
+            const file = window.decryptFile;
+            const pwd = document.getElementById('decrypt-pwd').value;
+            if (!file) return;
+            const btn = document.getElementById('btn-decrypt');
+            btn.disabled = true;
+            showStatus('decrypt', '正在解除密碼...');
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                // 嘗試使用提供的密碼載入
+                const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer, { password: pwd });
+                // 存檔時不提供密碼即為解除加密
+                const pdfBytes = await pdfDoc.save();
+                downloadBlob(new Blob([pdfBytes], {type: 'application/pdf'}), file.name.replace('.pdf', '_已解除密碼.pdf'));
+                showStatus('decrypt', '<span class="text-green-600">解除密碼完成！</span>');
+            } catch (err) { 
+                console.error(err);
+                if (err.message.includes('Password')) {
+                    showStatus('decrypt', '密碼錯誤或檔案無法解析。', true);
+                } else {
+                    showStatus('decrypt', '解除失敗。', true); 
+                }
+            } finally { btn.disabled = false; }
+        });
+
+    </script>
+</body>
+</html>
