@@ -1,5 +1,27 @@
 # PDF Tool 變更歷程
 
+## 2026-08-23 — V2.7 文件處理強化
+### 新增工具
+- **PDF → Markdown**：將可選取文字輸出為 Markdown，保留基本頁面標題與分頁結構。
+- **PDF 圖片擷取**：利用 PDF.js image objects 嘗試擷取內嵌影像並打包 ZIP；特殊影像無法擷取時明確提示改用「轉圖片」。
+- **Metadata 清除**：清除常見 PDF Info Dictionary 欄位，包括 Title、Author、Subject、Keywords、Creator、Producer。
+
+### 介面
+- 工具列加入「PDF → Markdown」、「圖片擷取」、「Metadata 清除」。
+- Hero 區與版本標示更新為 V2.7「文件處理強化」。
+- Tool registry 延伸至新的獨立模組。
+
+### 穩定性 / 維護
+- 新增工具全部採獨立 `js/` module，不直接把大型程式碼塞回 `index.html`。
+- `TEST_PLAN.md` 擴充 V2.7 回歸測試項目。
+- 維持瀏覽器本機處理，不上傳 PDF。
+
+### V2.7 明確限制
+- PDF → Markdown 主要處理 PDF.js 可取得的可選取文字，不做 OCR 與複雜版面重建。
+- 圖片擷取依 PDF.js 可取得的影像物件為準；掃描頁面等特殊情況不保證可直接取得原始圖片。
+- PDF 密碼保護暫不實作：目前使用的 pdf-lib 1.17.1 沒有可靠的公開 PDF 加密 API；避免提供實際沒有加密效果的假功能。
+- Bookmark 延續 V2.6 暫緩狀態。
+
 ## 2026-08-23 — V2.6 Architecture & Quality
 ### 架構
 - 將原本單一 `index.html` 內的大型 JavaScript 拆成 `js/` 模組。
