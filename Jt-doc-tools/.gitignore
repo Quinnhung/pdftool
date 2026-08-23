@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+*.egg-info/
+
+# Runtime / user data — never publish
+data/
+temp/
+temp_pdfs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Original / backup screenshots — local-only, not for publish
+docs/screenshots-backup/
+
+# NSIS installer build output (CI rebuilds it; winsw.exe/nssm.exe stay tracked)
+packaging/windows/jt-doc-tools-*-setup.exe
+
+# Maintainer-internal code-signing application notes (not for public repo)
+packaging/windows/SIGNPATH-APPLICATION.md
