@@ -1,5 +1,16 @@
 # PDF Tool 變更歷程
 
+## 2026-08-23 — Repository Cleanup / Pre-V2.6
+### Roadmap
+- 新增 `Roadmap.md`，固定後續 V2.6～V3.x 開發優先順序、產品定位與不推薦功能。
+
+### Repository Cleanup
+- 移除誤放入 `main` 的 `JT-doc-tools` / `Jt-doc-tools` 參考資料。
+- 移除不再作為正式入口的舊 `index.HTML`。
+- 移除多餘的舊 `README.md`。
+- 保留 `OLD/` 作為原始 V1 `index.html` 歷史封存，避免破壞既有版本追溯。
+- 保留目前正式入口 `index.html`、`history.md` 與 `Roadmap.md`。
+
 ## 2026-08-23 — V2.5.2 Stability Fix
 ### 核心修正
 - 找出 V2.5.1 按鈕全部無回應的真正原因：`renderText()` 內的字串換行在 HTML / JavaScript 內容中被寫成非法的單引號跨行字串，造成整支 `<script>` 無法解析。
