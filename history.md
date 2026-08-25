@@ -1,5 +1,28 @@
 # PDF Tool 變更歷程
 
+## 2026-08-25 — V2.7.x Watermark Preview — 第二次 Bug Fix / 待驗收
+### 問題
+- 工具初始化問題修正後，按「套用浮水印」仍出現 `Cannot read properties of null (reading 'value')`。
+- 原因是輸出處理流程中仍有一處 `$('wmRotate')` 未使用 `#wmRotate`，因此讀取旋轉值時仍得到 `null`。
+
+### 修正
+- 將輸出流程所有浮水印欄位讀取統一透過安全的 `val(id)` helper，避免選擇器遺漏 `#` 再次造成 null。
+- 修正浮水印文字水平置中：改用實際字型寬度計算，不再使用固定字元倍率。
+- 預覽與輸出共用相同欄位值來源。
+
+### Commit
+- `3cb32273e59ef1cc67eb57a546476100faeae7e9`
+
+### 驗收狀態
+- [ ] 工具可正常初始化
+- [ ] 選擇 PDF 後可顯示第一頁比例預覽
+- [ ] 修改文字 / 位置 / 大小 / 透明度 / 旋轉時預覽即時更新
+- [ ] 套用浮水印不再出現 null value 錯誤
+- [ ] 套用後 PDF 可正常開啟
+- [ ] 實際輸出與預覽設定一致或差異可接受
+
+> 尚未視為 V2.7.x 浮水印驗收通過。
+
 ## 2026-08-25 — V2.7.x Watermark Preview — Bug Fix / 待驗收
 ### 問題
 - 浮水印工具初始化時出現 `Cannot read properties of null (reading 'value')`。
