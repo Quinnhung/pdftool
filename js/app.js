@@ -10,8 +10,9 @@ import {renderSize} from './size.js';
 import {renderMarkdown} from './markdown.js';
 import {renderMetadata} from './metadata.js';
 import {renderExtractImages} from './extract-images.js';
+import {renderCrop} from './crop.js';
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-const tools={organize:renderOrganize,split:renderSplit,compress:renderCompress,size:renderSize,image:renderImage,text:renderText,watermark:renderWatermark,pagenum:renderPageNum,markdown:renderMarkdown,metadata:renderMetadata,extractImages:renderExtractImages};
+const tools={organize:renderOrganize,split:renderSplit,compress:renderCompress,size:renderSize,image:renderImage,text:renderText,watermark:renderWatermark,pagenum:renderPageNum,markdown:renderMarkdown,metadata:renderMetadata,extractImages:renderExtractImages,crop:renderCrop};
 export function render(){
  $$('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===state.tool));
  const fn=tools[state.tool];
