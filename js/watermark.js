@@ -13,28 +13,23 @@ export function renderWatermark(){
   $('#wmDrop').onclick=()=>pick(false,'application/pdf',async f=>{file=f[0];$('#wmDrop').textContent=file?.name||'';try{const pdf=await PDFLib.PDFDocument.load(await file.arrayBuffer());inspect(pdf);}catch(e){toast('預覽載入失敗：'+e.message)}});
   ['wmPos','wmSize','wmOpacity','wmRotate'].forEach(id=>$('#'+id)?.addEventListener('input',draw));
 
-  // 將文字 / 日期章先繪製成 PNG，再嵌入 PDF。這避開 StandardFonts Helvetica 的 WinAnsi 編碼限制，
-  // 因此可正常處理中文（例如「發」），同時讓旋轉後的預覽與輸出使用完全相同的影像座標。
+  // 文字 / 日期章使用瀏覽器 Canvas 先轉成 PNG，再嵌入 PDF。
+  // 這避開 StandardFonts Helvetica 的 WinAnsi 編碼限制，因此可正常輸出中文。
   function makeWatermarkCanvas(s){
-    const dpr=4, pad=24*dpr, base=Math.max(8,s.size)*dpr;
-    const c=document.createElement('canvas'),x=c.getContext('2d');
-    if(s.type==='image') return null;
+    const dpr=4,pad=24*dpr,base=Math.max(8,s.size)*dpr,c=document.createElement('canvas'),x=c.getContext('2d');
+    if(s.type==='image')return null;
     if(s.type==='date'){
-      x.font=`bold ${Math.max(10,s.size*.42)*dpr}px sans-serif`;
-      const tw=Math.max(x.measureText(s.stamp).width,x.measureText(s.date).width)+28*dpr;
-      const th=s.size*1.45*dpr;c.width=Math.ceil(tw+pad*2);c.height=Math.ceil(th+pad*2);x.font=`bold ${Math.max(10,s.size*.42)*dpr}px sans-serif`;x.textAlign='center';x.textBaseline='middle';x.strokeStyle='#334155';x.lineWidth=s.border*dpr;x.strokeRect(pad,pad,tw,th);x.fillStyle='#334155';x.fillText(s.stamp,c.width/2,pad+th*.30);x.font=`${Math.max(8,s.size*.32)*dpr}px sans-serif`;x.fillText(s.date,c.width/2,pad+th*.72);
-    }else{
-      x.font=`${base}px sans-serif`;const tw=Math.max(1,x.measureText(s.text).width);const th=base*1.5;c.width=Math.ceil(tw+pad*2);c.height=Math.ceil(th+pad*2);x.font=`${base}px sans-serif`;x.fillStyle='#475569';x.textAlign='center';x.textBaseline='middle';x.fillText(s.text,c.width/2,c.height/2);
-    }
+      x.font=`bold ${Math.max(10,s.size*.42)*dpr}px sans-serif`;const tw=Math.max(x.measureText(s.stamp).width,x.measureText(s.date).width)+28*dpr,th=s.size*1.45*dpr;c.width=Math.ceil(tw+pad*2);c.height=Math.ceil(th+pad*2);x.font=`bold ${Math.max(10,s.size*.42)*dpr}px sans-serif`;x.textAlign='center';x.textBaseline='middle';x.strokeStyle='#334155';x.lineWidth=s.border*dpr;x.strokeRect(pad,pad,tw,th);x.fillStyle='#334155';x.fillText(s.stamp,c.width/2,pad+th*.30);x.font=`${Math.max(8,s.size*.32)*dpr}px sans-serif`;x.fillText(s.date,c.width/2,pad+th*.72);
+    }else{x.font=`${base}px sans-serif`;const tw=Math.max(1,x.measureText(s.text).width),th=base*1.5;c.width=Math.ceil(tw+pad*2);c.height=Math.ceil(th+pad*2);x.font=`${base}px sans-serif`;x.fillStyle='#475569';x.textAlign='center';x.textBaseline='middle';x.fillText(s.text,c.width/2,c.height/2);}
     return c;
   }
   async function canvasPng(c){return new Uint8Array(await new Promise((resolve,reject)=>c.toBlob(b=>b?b.arrayBuffer().then(resolve).catch(reject):reject(new Error('PNG 產生失敗')),'image/png')));}
-  async function makeRotatedImageBytes(s,img){
+  async function makeRotatedImageBytes(s){
     let src;
     if(s.type==='image'){
-      src=document.createElement('canvas');const blob=new Blob([imageData]);const url=URL.createObjectURL(blob);try{const im=await new Promise((res,rej)=>{const z=new Image();z.onload=()=>res(z);z.onerror=rej;z.src=url});const z=s.size/Math.max(im.width,im.height);src.width=Math.max(1,Math.round(im.width*z*4));src.height=Math.max(1,Math.round(im.height*z*4));const q=src.getContext('2d');q.drawImage(im,0,0,src.width,src.height);}finally{URL.revokeObjectURL(url);}
+      src=document.createElement('canvas');const blob=new Blob([imageData]);const url=URL.createObjectURL(blob);try{const im=await new Promise((res,rej)=>{const z=new Image();z.onload=()=>res(z);z.onerror=rej;z.src=url});const z=s.size/Math.max(im.width,im.height);src.width=Math.max(1,Math.round(im.width*z*4));src.height=Math.max(1,Math.round(im.height*z*4));src.getContext('2d').drawImage(im,0,0,src.width,src.height);}finally{URL.revokeObjectURL(url);}
     }else src=makeWatermarkCanvas(s);
-    const angle=s.rotate*Math.PI/180,sw=src.width,sh=src.height,bbW=Math.ceil(Math.abs(sw*Math.cos(angle))+Math.abs(sh*Math.sin(angle))),bbH=Math.ceil(Math.abs(sw*Math.sin(angle))+Math.abs(sh*Math.cos(angle)));const out=document.createElement('canvas');out.width=Math.max(1,bbW+8);out.height=Math.max(1,bbH+8);const q=out.getContext('2d');q.translate(out.width/2,out.height/2);q.rotate(-angle);q.drawImage(src,-sw/2,-sh/2);return {bytes:await canvasPng(out),width:out.width/4,height:out.height/4};
+    const angle=s.rotate*Math.PI/180,sw=src.width,sh=src.height,bbW=Math.ceil(Math.abs(sw*Math.cos(angle))+Math.abs(sh*Math.sin(angle))),bbH=Math.ceil(Math.abs(sw*Math.sin(angle))+Math.abs(sh*Math.cos(angle))),out=document.createElement('canvas');out.width=Math.max(1,bbW+8);out.height=Math.max(1,bbH+8);const q=out.getContext('2d');q.translate(out.width/2,out.height/2);q.rotate(-angle);q.drawImage(src,-sw/2,-sh/2);return {bytes:await canvasPng(out),width:out.width/4,height:out.height/4};
   }
-  $('#wmGo').onclick=async()=>{if(!file)return toast('請先選擇 PDF');const s=settings();try{const pdf=await PDFLib.PDFDocument.load(await file.arrayBuffer());if(s.type==='image'&&!imageData)return toast('請先選擇圖片');const rotated=await makeRotatedImageBytes(s);const img=await pdf.embedPng(rotated.bytes);pdf.getPages().forEach(p=>{const {width,height}=p.getSize(),c=position(width,height,s.pos),w=rotated.width,h=rotated.height;p.setRotation(PDFLib.degrees(0));p.drawImage(img,{x:c.x-w/2,y:c.y-h/2,width:w,height:h,opacity:s.opacity});});download(new Blob([await pdf.save()],{type:'application/pdf'}),file.name.replace(/\.pdf$/i,'')+'_watermark.pdf');toast('浮水印完成');}catch(e){toast('處理失敗：'+e.message)}};
+  $('#wmGo').onclick=async()=>{if(!file)return toast('請先選擇 PDF');const s=settings();try{const pdf=await PDFLib.PDFDocument.load(await file.arrayBuffer());if(s.type==='image'&&!imageData)return toast('請先選擇圖片');const rotated=await makeRotatedImageBytes(s),img=await pdf.embedPng(rotated.bytes);pdf.getPages().forEach(p=>{const {width,height}=p.getSize(),c=position(width,height,s.pos),w=rotated.width,h=rotated.height;p.drawImage(img,{x:c.x-w/2,y:c.y-h/2,width:w,height:h,opacity:s.opacity});});download(new Blob([await pdf.save()],{type:'application/pdf'}),file.name.replace(/\.pdf$/i,'')+'_watermark.pdf');toast('浮水印完成');}catch(e){toast('處理失敗：'+e.message)}};
 }
