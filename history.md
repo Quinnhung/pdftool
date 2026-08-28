@@ -1,5 +1,11 @@
 # PDF Tool 變更歷程
 
+## 2026-08-28 — V2.8.4 修正 — 浮水印旋轉方向一致性
+- 修正浮水印「預覽 45°、實際輸出 -45°」的方向相反問題。
+- 預覽仍以使用者設定的角度順時針顯示；PDF 輸出改以 `rot(page) - watermarkAngle` 換算，抵銷 PDF 座標系與 Canvas 旋轉方向差異。
+- 同步以修正後角度計算旋轉 Bounding Box，避免方向修正後中心位置再次偏移。
+- 本次屬 V2.8.4 Bug Fix，待使用者驗收。
+
 ## 2026-08-28 — V2.8.4 修正 — 浮水印預覽競態、方向與日期章外框
 - 修正 PDF.js 在滑鼠拖曳與快速調整設定時重複使用同一 Canvas 造成的 `Cannot use the same canvas during multiple render()`。
 - 預覽 render 增加取消與序號保護，避免舊 render 覆蓋新狀態。
