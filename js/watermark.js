@@ -60,9 +60,11 @@ function makeStamp(s){
   g.font=`bold ${f}px sans-serif`;const w1=g.measureText(s.stamp).width;
   g.font=`${n}px sans-serif`;const w2=g.measureText(s.date).width;
   g.font=`${a}px sans-serif`;const w3=s.after?g.measureText(s.after).width:0;
-  const gap1=Math.max(0,s.g1*d),gap2=Math.max(0,s.g2*d);
-  const w=Math.ceil(Math.max(w1,w2,w3)+p*2),h=Math.ceil(f+n+(s.after?a+gap2:0)+gap1+p*2);
-  c.width=w;c.height=h;const x=c.getContext('2d'),cx=w/2;x.lineWidth=Math.max(2,s.border*d);x.strokeStyle=s.bc;
+  const gap1=Math.max(0,Number(s.g1)||0)*d,gap2=Math.max(0,Number(s.g2)||0)*d;
+  const rows=s.after?a+gap2:0;
+  const w=Math.ceil(Math.max(w1,w2,w3)+p*2),h=Math.ceil(f+n+rows+gap1+p*2);
+  c.width=Math.max(1,w);c.height=Math.max(1,h);
+  const x=c.getContext('2d'),cx=w/2;x.lineWidth=Math.max(2,s.border*d);x.strokeStyle=s.bc;
   drawShape(x,cx,h/2,w-p,h-p,s.shape);if(s.shape==='dashed')x.setLineDash([8*d,5*d]);x.stroke();x.setLineDash([]);
   x.fillStyle=s.tc;x.textAlign='center';x.textBaseline='middle';let y=p+f/2;
   x.font=`bold ${f}px sans-serif`;x.fillText(s.stamp,cx,y);y+=f/2+gap1+n/2;
@@ -91,8 +93,8 @@ export function renderWatermark(){
   <label class="block mt-2 text-sm">位置<select id="wmPos" class="mt-1 w-full rounded border p-2"><option value="center">中央</option><option value="top">上方</option><option value="bottom">下方</option><option value="custom">自訂</option></select></label>
   <button id="wmGo" class="mt-4 rounded bg-blue-600 px-4 py-2 text-white">套用浮水印</button>
   </div><div><div class="mb-2 text-sm">預覽（拖曳浮水印）</div>
-  <div id="wmPreview" class="rounded-xl border bg-slate-100 p-4 flex justify-center overflow-auto"><canvas id="wmC" class="max-w-full max-h-[500px] touch-none cursor-move bg-white shadow"></canvas></div>
-  </div></div>`;
+  <div id="wmPreview" class="rounded-xl border bg-slate-100 p-4 flex justify-center overflow-auto"><canvas id="wmC" class="max-w-full max-h-[500px] touch-none cursor-move bg-white shadow"></canvas>
+  </div></div></div>`;
 
   let file=null,pdf=null,pdfjs=null,srcPage=null,img=null,imgUrl=null,current=0;
   let renderTask=null,renderSeq=0,baseC=null,previewScale=1;
@@ -103,7 +105,7 @@ export function renderWatermark(){
   const pageInfo=i=>{const p=pdf?.getPages?.()[i];return p?viewSize(p):{w:595,h:842}};
   function state(){
     const v=pageInfo(current);
-    return{type:val('wmType'),text:val('wmText')||'CONFIDENTIAL',stamp:val('wmStamp')||'收件章',date:val('wmDate')||new Date().toISOString().slice(0,10),after:val('wmAfter'),size:clamp(num('wmSize',36),8,2000,36),opacity:opacity(),rotate:num('wmRotate',45),x:clamp(num('wmX',v.w/2),0,v.w,v.w/2),y:clamp(num('wmY',v.h/2),0,v.h,v.h/2),shape:val('wmShape')||'round',tc:val('wmTC')||'#334155',bc:val('wmBC')||'#334155',border:clamp(num('wmBorder',2),0,50,2),g1:clamp(num('wmG1',8),0,200,8)};
+    return{type:val('wmType'),text:val('wmText')||'CONFIDENTIAL',stamp:val('wmStamp')||'收件章',date:val('wmDate')||new Date().toISOString().slice(0,10),after:val('wmAfter'),size:clamp(num('wmSize',36),8,2000,36),opacity:opacity(),rotate:num('wmRotate',45),x:clamp(num('wmX',v.w/2),0,v.w,v.w/2),y:clamp(num('wmY',v.h/2),0,v.h,v.h/2),shape:val('wmShape')||'round',tc:val('wmTC')||'#334155',bc:val('wmBC')||'#334155',border:clamp(num('wmBorder',2),0,50,2),g1:clamp(num('wmG1',8),0,200,8),g2:clamp(num('wmG2',8),0,200,8)};
   }
   function position(){const v=pageInfo(current);return{x:clamp(num('wmX',v.w/2),0,v.w,v.w/2),y:clamp(num('wmY',v.h/2),0,v.h,v.h/2)}}
   function overlayAsset(s){
@@ -181,7 +183,7 @@ export function renderWatermark(){
         p.drawImage(c,{x:b.x,y:b.y,width:iw,height:ih,rotate:PDFLib.degrees(pdfAngle),opacity:s0.opacity});
       }
       download(new Blob([await out.save()],{type:'application/pdf'}),file.name.replace(/\.pdf$/i,'')+'_watermark.pdf');toast('浮水印完成');
-    }catch(e){console.error(e);toast('處理失敗：'+e.message)}
+    }catch(e){console.error(e);toast('處理失敗：'+(e?.message||String(e)||'未知錯誤'))}
   };
   fields();
 }
