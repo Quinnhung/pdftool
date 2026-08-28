@@ -1,5 +1,12 @@
 # PDF Tool 變更歷程
 
+## 2026-08-28 — V2.8.4 修正 — 日期章「後文字」預覽與輸出
+- 修正日期章加入「日期後文字」後，`g2` 未完整納入 state，導致 Canvas 高度計算成 `NaN`、預覽無法繪製及輸出出現 `處理失敗：undefined`。
+- `g2` 現在與 `g1` 一樣進行數值化與安全限制，日期後文字的高度與間距會正確計算。
+- 加入 Canvas 寬高的最小值防護，避免異常數值破壞預覽。
+- 同時強化輸出錯誤訊息，在例外沒有 `message` 時不再只顯示 `undefined`。
+- 本次屬 V2.8.4 Bug Fix，待使用者驗收。
+
 ## 2026-08-28 — V2.8.4 修正 — 浮水印預覽 Canvas 隔離
 - 修正拖曳浮水印時持續出現 `Cannot use the same canvas during multiple render()` 的問題。
 - PDF.js 頁面預覽改使用獨立的離屏 Canvas (`baseC`) 進行 render，不再與浮水印拖曳使用的顯示 Canvas 共用。
