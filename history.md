@@ -8,7 +8,8 @@
 - 建立 Vite + npm 建置基礎、固定第三方版本、Tailwind 本地建置流程與瀏覽器相容橋接。
 - PDF.js worker 改由本地建置資源提供，避免正式 V3 runtime 依賴 CDN。
 - 首頁加入基礎 CSP，限制腳本、Worker、資源與連線來源。
-- 新增 CI build workflow，後續可用於自動驗證正式建置。
+- 新增 CI build workflow。
+- **修正 V3 首次部署問題：** GitHub Pages 不應直接服務 Vite 原始碼，新增 Pages workflow，正式網站改由 `dist` 建置產物部署；因此原始碼入口不再被當成可直接執行的 production bundle。
 
 ## V2.x 關鍵里程碑摘要
 
