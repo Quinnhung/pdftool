@@ -1,1 +1,55 @@
-<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qu's PDF 工作台 V2.8.5</title><script src="https://cdn.tailwindcss.com"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script><script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script><style>*{box-sizing:border-box}body{margin:0;font-family:Inter,"Noto Sans TC",system-ui,sans-serif;background:#f6f8fb;color:#172033}.dark body{background:#020617;color:#e2e8f0}.surface{background:#fff}.dark .surface{background:#0f172a;border-color:#334155}.tool{border:1px solid #dbe2ea;background:#fff}.tool.active{background:#2563eb;color:#fff;border-color:#2563eb;box-shadow:0 4px 12px #2563eb33}.dark .tool{background:#0f172a;color:#e2e8f0;border-color:#334155}.dark .tool.active{background:#2563eb;color:#fff}.drop{border:2px dashed #cbd5e1;background:#fff}.drop.drag{border-color:#2563eb;background:#eff6ff}.dark .drop{background:#0f172a;border-color:#475569}.page{transition:.15s;user-select:none;cursor:grab}.page:active{cursor:grabbing}.page:hover{transform:translateY(-2px)}.page.selected{outline:3px solid #2563eb;box-shadow:0 8px 18px #2563eb33}.page.excluded{opacity:.45}.mini{font-size:12px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}.dark .mini{background:#0f172a;color:#e2e8f0;border-color:#475569}.sortable-ghost{opacity:.25}</style></head><body><header class="sticky top-0 z-40 border-b bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95"><div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3"><div><h1 class="font-bold">Qu's PDF 工作台</h1><p class="text-xs text-slate-500">V2.8.5 · 頁面裁切 / 浮水印 / 印章</p></div><div class="flex items-center gap-2"><a href="./test-plan.html" class="rounded-lg border px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">✓ 測試驗收</a><span class="hidden rounded-full bg-emerald-50 px-3 py-2 text-xs text-emerald-700 sm:inline">🔒 本機處理・不需上傳</span><button id="theme" class="rounded-lg border px-3 py-2" type="button">☾</button></div></div></header><main class="mx-auto max-w-7xl px-4 py-5 sm:px-6"><section class="mb-5 rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 p-6 text-white shadow-lg sm:p-8"><p class="text-sm text-blue-300">PDF Workspace V2.8.5</p><h2 class="mt-2 text-3xl font-bold sm:text-4xl">頁面處理，更精準完成工作</h2><p class="mt-3 max-w-3xl text-sm leading-6 text-slate-300">可視化頁面裁切與浮水印 / 印章，延續 V2.7 的統一座標與本機處理架構。</p></section><nav class="mb-5 flex flex-wrap gap-2" aria-label="PDF 工具"><button class="tool active rounded-full px-4 py-2 text-sm font-medium" data-tool="organize" type="button">整理 / 合併</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="split" type="button">快速分割</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="compress" type="button">PDF 壓縮</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="size" type="button">頁面尺寸</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="crop" type="button">頁面裁切</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="image" type="button">轉圖片</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="text" type="button">文字提取</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="markdown" type="button">PDF → Markdown</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="extractImages" type="button">圖片擷取</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="metadata" type="button">Metadata 清除</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="watermark" type="button">浮水印 / 印章</button><button class="tool rounded-full px-4 py-2 text-sm" data-tool="pagenum" type="button">頁碼</button></nav><section id="panel" class="surface min-h-[240px] rounded-2xl border p-4 shadow-sm sm:p-6"></section><div id="status" class="fixed bottom-5 left-1/2 z-50 hidden w-[min(92vw,460px)] -translate-x-1/2 rounded-xl bg-slate-900 p-4 text-sm text-white shadow-2xl"><div id="statusText"></div></div></main><footer class="px-4 py-8 text-center text-xs text-slate-500">Qu's PDF 工作台 V2.8.5 · 瀏覽器本機處理</footer><script type="module" src="./js/app.js"></script></body></html>
+<!doctype html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Qu's PDF 工作台：瀏覽器本機處理 PDF，不需上傳伺服器。">
+  <title>Qu's PDF 工作台 V3.0.0</title>
+</head>
+<body>
+  <header class="sticky top-0 z-40 border-b bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
+      <div>
+        <h1 class="font-bold">Qu's PDF 工作台</h1>
+        <p class="text-xs text-slate-500">V3.0.0 · 本機 PDF Workspace</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="./test-plan.html" class="rounded-lg border px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">✓ 測試驗收</a>
+        <span class="hidden rounded-full bg-emerald-50 px-3 py-2 text-xs text-emerald-700 sm:inline">🔒 本機處理・不需上傳</span>
+        <button id="theme" class="rounded-lg border px-3 py-2" type="button" aria-label="切換深色模式">☾</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6">
+    <section class="mb-5 rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 p-6 text-white shadow-lg sm:p-8">
+      <p class="text-sm text-blue-300">PDF Workspace V3.0.0</p>
+      <h2 class="mt-2 text-3xl font-bold sm:text-4xl">頁面處理，更精準完成工作</h2>
+      <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-300">架構升級：固定依賴、本機建置、模組化載入，延續 PDF 本機處理與已驗收功能。</p>
+    </section>
+
+    <nav class="mb-5 flex flex-wrap gap-2" aria-label="PDF 工具">
+      <button class="tool active rounded-full px-4 py-2 text-sm font-medium" data-tool="organize" type="button">整理 / 合併</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="split" type="button">快速分割</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="compress" type="button">PDF 壓縮</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="size" type="button">頁面尺寸</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="crop" type="button">頁面裁切</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="image" type="button">轉圖片</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="text" type="button">文字提取</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="markdown" type="button">PDF → Markdown</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="extractImages" type="button">圖片擷取</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="metadata" type="button">Metadata 清除</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="watermark" type="button">浮水印 / 印章</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="pagenum" type="button">頁碼</button>
+    </nav>
+
+    <section id="panel" class="surface min-h-[240px] rounded-2xl border p-4 shadow-sm sm:p-6" aria-live="polite"></section>
+    <div id="status" class="fixed bottom-5 left-1/2 z-50 hidden w-[min(92vw,460px)] -translate-x-1/2 rounded-xl bg-slate-900 p-4 text-sm text-white shadow-2xl" role="status">
+      <div id="statusText"></div>
+    </div>
+  </main>
+
+  <footer class="px-4 py-8 text-center text-xs text-slate-500">Qu's PDF 工作台 V3.0.0 · 瀏覽器本機處理</footer>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
