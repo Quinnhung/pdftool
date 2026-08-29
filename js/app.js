@@ -16,7 +16,7 @@ let watermarkLoading=null;
 async function getTool(name){
   if(name!=='watermark') return tools[name];
   if(tools.watermark) return tools.watermark;
-  if(!watermarkLoading) watermarkLoading=import('./watermark.js').then(m=>{tools.watermark=m.renderWatermark;return m.renderWatermark}).catch(e=>{watermarkLoading=null;throw e});
+  if(!watermarkLoading) watermarkLoading=import('./watermark-v285.js').then(m=>{tools.watermark=m.renderWatermark;return m.renderWatermark}).catch(e=>{watermarkLoading=null;throw e});
   return watermarkLoading;
 }
 export async function render(){
