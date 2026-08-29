@@ -25,13 +25,20 @@
 
 目標：由目前可直接執行的瀏覽器模組架構，升級為可維護、可重現建置的前端專案。
 
-### 建置架構
+### 本版已完成
 - 導入 **Vite + npm**。
-- 建立 `package.json` 與 `package-lock.json`，鎖定第三方套件版本。
-- PDF.js、pdf-lib、JSZip、SortableJS 改由專案依賴管理，不再以 runtime CDN 作為核心依賴。
+- 建立 `package.json`，固定核心第三方套件版本。
+- PDF.js、pdf-lib、JSZip、SortableJS 改由專案依賴管理，不再以 runtime CDN 作為 V3 正式入口的核心依賴。
 - Tailwind 改由建置流程產生，移除 runtime Tailwind CDN 依賴。
+- 建立本地 PDF.js worker bridge。
+- 建立基礎 CSP。
 - 保留現有 `js/` 模組與功能，採漸進式遷移，不一次重寫全部工具。
-- GitHub Pages / Cloudflare Pages 可透過 `npm run build` 產生正式網站。
+- 新增 CI build workflow，後續用於自動驗證正式建置。
+
+### V3.0.1 必須補齊
+- 提交 `package-lock.json`，讓正式建置完全可重現。
+- CI 改用 `npm ci`。
+- 完成一次正式 `npm run build` 的 CI 驗證後，才視為 Build Foundation 完整通過。
 
 ### 目前先不做
 - 不一次改寫所有工具。
@@ -40,8 +47,10 @@
 
 ---
 
-## V3.0.1 — Lazy Load 全面化 ★★★★★
+## V3.0.1 — Dependency Lock & Lazy Load 全面化 ★★★★★
 
+- `package-lock.json` 固定依賴樹。
+- CI 改用 `npm ci`。
 - 所有非核心工具改為按需載入。
 - 首頁只載入 Core 與目前選擇的工具。
 - 大型工具模組不在首次開啟時全部下載。
