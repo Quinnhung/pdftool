@@ -10,7 +10,11 @@ import {renderMarkdown} from './markdown.js';
 import {renderMetadata} from './metadata.js';
 import {renderExtractImages} from './extract-images.js';
 import {renderCrop} from './crop.js';
-if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+// V3.0: workerSrc is configured by src/main.js from the pinned local pdfjs-dist package.
+// Keep the legacy CDN fallback only for direct loading of js/app.js outside the Vite build.
+if(window.pdfjsLib && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
 const tools={organize:renderOrganize,split:renderSplit,compress:renderCompress,size:renderSize,image:renderImage,text:renderText,watermark:null,pagenum:renderPageNum,markdown:renderMarkdown,metadata:renderMetadata,extractImages:renderExtractImages,crop:renderCrop};
 let watermarkLoading=null;
 async function getTool(name){
