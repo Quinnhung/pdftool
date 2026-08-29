@@ -1,99 +1,185 @@
-# PDF Tool 開發 Roadmap
+# Qu's PDF 工作台｜開發 Roadmap
 
-> 目標：打造「快速、免上傳、以頁面整理為核心」的 PDF 工作台，而不是功能數量最多的 PDF 工具箱。
+> 產品目標：打造「快速、免上傳、以頁面整理為核心」的 PDF 工作台，而不是功能數量最多的 PDF 工具箱。
+>
+> **V3.0 起進入架構升級階段。** 後續版本號以 V3.x 為主，優先改善穩定性、效能、維護性與資訊安全，再擴充中高複雜度功能。
 
-## 產品定位
+## 一、產品定位與長期原則
 
 **Qu's PDF 工作台：最少步驟完成 PDF 工作。**
 
 核心原則：
-- 瀏覽器本機處理，PDF 不需上傳伺服器。
-- 以「整理 / 合併」Workspace 為核心。
-- 「快速分割」專門處理已知頁碼的快速分割。
-- 功能以高頻、實用、低維護成本為優先。
-- 每次版本更新前先通過既有功能測試，避免單一工具錯誤造成整站 JavaScript 失效。
+- PDF 以瀏覽器本機處理為核心，不需上傳伺服器。
+- 「整理 / 合併」是主要 Workspace；「快速分割」專門處理已知頁碼與奇偶頁等快速需求。
+- 高頻、實用、低維護成本優先。
+- 預覽與實際輸出必須一致；PDF Rotate / 座標問題集中由共用核心處理。
+- 新工具採模組化、隔離與按需載入，避免單一工具錯誤拖垮整站。
+- 每次正式更新都要同步更新 `history.md`，並通過既有回歸驗收。
+- 不為了「功能數量」而增加低頻、高風險功能。
 
-## V2.7 — 文件處理強化 / Workspace 穩定化 ✅
+---
 
-V2.7 已完成並整合 V2.7.1～V2.7.5 的過渡版本成果。
+# 二、V3.0 架構升級（目前階段）
 
-## V2.8 — 頁面工具 🧪 進行中
+## V3.0.0 — Build System & Dependency Foundation ★★★★★
 
-### V2.8.1 — 頁面裁切 ✅
-- 可視化裁切框。
-- 自由框選 / 固定比例（A4、1:1、16:9、4:3）。
-- 拖曳移動、邊界 / 角點調整。
-- 多頁逐頁預覽與獨立裁切。
-- 目前頁輸出單頁 PDF / JPG / PNG。
-- 全部頁面套用相同裁切區域。
-- 修正 PDF.js 多重 render、Overlay、座標轉換與初始化問題。
-- **使用者驗收：目前功能正常。**
+目標：由目前可直接執行的瀏覽器模組架構，升級為可維護、可重現建置的前端專案。
 
-### V2.8.2 — 浮水印 / 印章擴充 🧪 待驗收
-- 建立文字、圖片、日期章三種模式。
-- PNG / JPG 圖片預覽與輸出。
-- Canvas 產生中文文字與日期章，避開 WinAnsi 編碼限制。
-- 保留 Rotate 醒目提醒，不在此工具強制改變原頁面 Rotate。
+### 建置架構
+- 導入 **Vite + npm**。
+- 建立 `package.json` 與 `package-lock.json`，鎖定第三方套件版本。
+- PDF.js、pdf-lib、JSZip、SortableJS 改由專案依賴管理，不再以 runtime CDN 作為核心依賴。
+- Tailwind 改由建置流程產生，移除 runtime Tailwind CDN 依賴。
+- 保留現有 `js/` 模組與功能，採漸進式遷移，不一次重寫全部工具。
+- GitHub Pages / Cloudflare Pages 可透過 `npm run build` 產生正式網站。
 
-### V2.8.3 — 日期章樣式精修 🧪 待驗收
-- 精簡實用外框。
-- 加入日期後文字與兩組內容間距。
-- 修正文字顏色預覽 / 輸出一致性。
+### 目前先不做
+- 不一次改寫所有工具。
+- 不改變已驗收的 PDF 操作邏輯。
+- 不引入 React / Vue 等大型 UI framework。
 
-### V2.8.4 — 浮水印定位與對角圓角修正 🧪 待驗收
+---
 
-#### 對角圓角
-- 對角圓角矩形分為兩種：**左上／右下圓角**、**右上／左下圓角**。
-- 另外兩角保持直角，符合文件章外框需求。
+## V3.0.1 — Lazy Load 全面化 ★★★★★
 
-#### 定位 UX
-- 預覽中的文字、圖片、日期章均可直接滑鼠拖曳定位。
-- 新增 X / Y 數值欄位供精確微調。
-- X / Y 以目前預覽頁左下角為原點。
-- 位置 preset（中央 / 上方 / 下方）仍保留。
+- 所有非核心工具改為按需載入。
+- 首頁只載入 Core 與目前選擇的工具。
+- 大型工具模組不在首次開啟時全部下載。
+- 保留 V2.8.5 已驗證的浮水印 lazy-load 隔離策略。
 
-#### Rotate 座標
-- 預覽依 PDF 頁面的 Rotate 呈現實際視覺方向。
-- 拖曳位置會換算回 PDF 頁面座標。
-- 匯出時依各頁 Rotate 將視覺位置換算到各頁座標，避免旋轉頁偏移。
-- 保留醒目提醒，不強制修改原 PDF Rotate。
+## V3.0.2 — PDF Core Service ★★★★★
 
-### 後續建置順序
-1. **V2.8.5 頁面鏡像** ★★★☆☆
-2. **V2.8.6 N-up / 2-up / 4-up 排版** ★★★★☆
-3. **V2.8.7 頁面工具整合 UX** ★★★★★
+建立共用 PDF 核心層，集中：
+- PDF 載入與文件快取。
+- PDF.js 文件 / 頁面存取。
+- pdf-lib 匯出。
+- 頁面 Rotate 與視覺座標轉換。
+- 頁面尺寸與方向。
+- Blob / Object URL 生命週期。
+- 統一錯誤處理。
 
-### V2.8 驗收原則
-- 每項均須實際操作與實際輸出 PDF 驗收。
-- 不以「程式碼完成」視為通過。
-- 新功能不得破壞既有已通過功能。
-- 任何頁面座標處理優先使用既有 Rotate 初始化策略。
+目的：避免 Crop、Watermark、Page Number、Organize 等工具各自重複處理 Rotate / 座標。
 
-## V2.9 — 進階比較
+## V3.0.3 — Render Manager ★★★★★
 
-1. PDF Compare：文字差異、頁面視覺差異、變更頁面快速定位。
+建立共用 Render Manager：
+- PDF.js render queue。
+- render cancellation / sequence protection。
+- 預覽 Canvas 與 Overlay Canvas 分離。
+- 避免同一 Canvas 重複 render。
+- 預覽快取與換頁最佳化。
+- 拖曳 / 滑鼠移動等高頻事件不得重複啟動 PDF render。
 
-## V3.x — 架構升級後再評估
+## V3.0.4 — Memory & Large PDF ★★★★★
 
-### OCR
-需求高，但瀏覽器端中文 OCR 涉及 WASM、模型下載、記憶體與效能；若要做，建議另行規劃 WASM / Server 架構。
+- PDF.js document cache eviction。
+- Canvas / ImageBitmap / Blob URL 釋放。
+- 大檔案 / 高頁數提示。
+- 限制不必要的同時 render 數量。
+- Undo / Redo 記憶體使用量盤點。
+- 避免長時間使用後記憶體持續成長。
 
-### Server API
-如未來需要批次處理、大型檔案或 OCR / Office 轉換，再考慮後端服務。
+## V3.0.5 — Security Hardening ★★★★☆
 
-## 明確暫不推薦
+- 建立 Content Security Policy（CSP）。
+- 第三方套件版本固定。
+- 優先使用本地依賴，降低 CDN / supply-chain 風險。
+- 檢查 `innerHTML`、使用者輸入、localStorage 樣式資料的 XSS 風險。
+- 檔案類型與大小驗證。
+- 不建立不必要的網路 API / 上傳端點。
+- 安全錯誤訊息與使用者可見錯誤分離。
+
+## V3.0.6 — Automated Regression Test ★★★★★
+
+逐步將既有 `TEST_PLAN.md` 轉為可執行測試：
+- Core load / export。
+- 多 PDF / 跨檔案整理。
+- 快速分割：頁碼、範圍、奇數、偶數。
+- Crop：自由比例、固定比例、逐頁與全部套用。
+- Watermark / Stamp：文字、圖片、日期章、Rotate、45°、位置。
+- Page Number。
+- Undo / Redo。
+- Metadata / Size / Image 等既有工具回歸。
+
+目標：重要變更先跑自動化測試，再進人工驗收。
+
+---
+
+# 三、V3.1 效能與離線體驗
+
+## V3.1.0 — Performance Pass ★★★★☆
+- 首次載入速度。
+- Chunk / bundle 大小。
+- Thumbnail render 最佳化。
+- 大量頁面 Workspace 處理最佳化。
+- Render 與 export 的 progress UX。
+
+## V3.1.1 — PWA / Offline ★★★★☆
+- Service Worker。
+- 核心程式離線快取。
+- 可在無網路狀態使用已安裝版本。
+- 版本更新與 cache invalidation 策略。
+
+> PWA 在 V3.0 架構穩定後才做，避免 Service Worker 增加除錯複雜度。
+
+---
+
+# 四、V3.2 頁面工具擴充
+
+依效益與難度排序：
+
+1. **頁面鏡像** ★★★☆☆
+2. **N-up / 2-up / 4-up 排版** ★★★★☆
+3. **頁面工具整合 UX** ★★★★★
+4. 視需要加入更多高頻頁面操作，但須維持低維護成本。
+
+這些功能必須共用 V3.0 PDF Core / Coordinate / Render 架構，不各自建立新的座標邏輯。
+
+---
+
+# 五、V3.3 文件比較與品質工具
+
+- PDF Compare：文字差異。
+- PDF Compare：頁面視覺差異。
+- 變更頁面快速定位。
+- PDF 基本結構 / Metadata 檢查。
+
+---
+
+# 六、後續可評估但不急於建置
+
+## OCR
+需求高，但瀏覽器端中文 OCR 涉及 WASM、模型下載、記憶體與效能。若需求確定，再另行規劃模型與離線架構。
+
+## Server API
+只有在大型檔案、批次處理、OCR 或 Office 轉換成為明確需求時才考慮。
+
+---
+
+# 七、明確不推薦
 
 ### Acrobat 等級 PDF Editor
-原因：文字物件、字型、圖片、向量、Annotation、Redact、Form、座標系統與 Undo / Redo 會造成極高開發與維護成本。
+文字物件、字型、圖片、向量、Annotation、Redact、Form、座標與 Undo / Redo 的複雜度過高，不符合目前產品的投入效益。
 
 ### PDF → Word
-原因：需要處理 PDF layout reconstruction、文字位置、字型、表格、圖片、欄位與中文排版，單純 PDF.js / pdf-lib 不適合做到高品質轉換。
+高品質轉換需要 layout reconstruction、文字位置、字型、表格、圖片與中文排版處理；單純 PDF.js / pdf-lib 不適合承擔這個目標。
 
 ### Office → PDF
-原因：需要 LibreOffice / OnlyOffice / Office 等轉換引擎，與目前 GitHub Pages 純瀏覽器架構不符。
+需要 LibreOffice / OnlyOffice / Microsoft Office 等轉換引擎，與目前純瀏覽器本機處理定位不符。
 
 ### AI 摘要 / 翻譯 / AI OCR 校正
-原因：會引入 API、成本、隱私與第三方服務依賴，與本機處理核心定位衝突。
+會引入 API、成本、隱私與第三方服務依賴，與「免上傳、本機處理」核心定位衝突。
 
-### 追求 40～50 個 PDF 工具
-原因：功能數量會顯著增加測試與維護成本，降低產品操作清晰度；優先把高頻工作流做深。
+### 追求大量零散 PDF 工具
+功能數量會增加測試、UI 與維護成本。優先把「加入 → 預覽 → 整理 → 處理 → 輸出」工作流做深。
+
+---
+
+# 八、版本與驗收規則
+
+- **V3.0 起為架構升級主線。** V2.x 視為已完成的歷史版本，不再繼續沿用舊 Roadmap 編號。
+- 每個小版本只處理一個主要主題，避免同時改動過多底層系統。
+- 新版必須保留既有已通過功能。
+- 程式碼完成 ≠ 驗收完成；必須實際操作與實際輸出。
+- 發版前至少執行核心回歸測試。
+- 每次正式修改 `main` 均在 `history.md` 留下精簡摘要。
