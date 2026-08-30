@@ -2,10 +2,14 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
-## 2026-08-30 — V3.0.0 建置相容性修正
+## 2026-08-30 — V3.0.0 建置與部署架構修正
 - 修正 Vite production build 因 `src/main.js` 使用 top-level `await import()` 而無法以 ES2020 完成建置的問題。
-- 改為一般 dynamic import，保留既有模組化與按需載入方向，同時避免核心入口因模組載入錯誤而無回應。
-- GitHub Pages 以 Vite `dist` 建置產物部署，待 CI 完成後再進行網站驗收。
+- 改為一般 dynamic import，保留既有模組化與按需載入方向。
+- 確認 Vite production build 可成功產生 `dist/`。
+- **正式部署環境確認為 Cloudflare Pages，而非 GitHub Pages。**
+- 新增 `wrangler.toml`，指定 Cloudflare Pages 建置輸出目錄為 `./dist`。
+- 移除不適用的 GitHub Pages deployment workflow，GitHub Actions 僅保留 CI Build 驗證用途。
+- Cloudflare Pages 正式建置設定：Build command `npm run build`、Build output directory `dist`。
 
 ## 2026-08-29 — V3.0.0 架構升級啟動
 - Roadmap 主線由 V2.x 轉為 V3.x，優先處理建置、依賴管理、模組化、效能、記憶體、安全與自動化測試。
@@ -14,7 +18,6 @@
 - PDF.js worker 改由本地建置資源提供，避免正式 V3 runtime 依賴 CDN。
 - 首頁加入基礎 CSP，限制腳本、Worker、資源與連線來源。
 - 新增 CI build workflow。
-- 修正 V3 首次部署問題：GitHub Pages 不應直接服務 Vite 原始碼，正式網站改由 `dist` 建置產物部署。
 
 ## V2.x 關鍵里程碑摘要
 
