@@ -13,9 +13,9 @@ window.JSZip = JSZip;
 window.Sortable = Sortable;
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
-// Do not use top-level await here. GitHub Pages serves the Vite production
-// bundle to browsers targeting ES2020; dynamic import keeps the existing
-// feature app lazy-loaded without forcing top-level await into the bundle.
+// Keep the V3 entry compatible with the Cloudflare Pages/Vite production build.
+// The feature application remains dynamically imported so existing tools can
+// continue their gradual migration without forcing top-level await into the bundle.
 import('../js/app.js').catch(error => {
   console.error('PDF 工作台初始化失敗：', error);
   const panel = document.querySelector('#panel');
