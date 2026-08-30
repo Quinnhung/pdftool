@@ -2,6 +2,13 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
+## 2026-08-30 — V3.0.1（進行中）
+- `package.json` 版本更新至 V3.0.1，維持目前已驗收的第三方依賴版本，避免無關升級造成回歸。
+- 建立 PDF 核心與 utility 的 lazy-loader 基礎，準備將大型 PDF 引擎與輔助套件由首次載入改為按需載入。
+- `src/pdf-engine.js`：提供 PDF.js / pdf-lib 單例載入介面。
+- `src/utility-vendor.js`：提供 JSZip / SortableJS 單例載入介面。
+- 本階段尚未宣稱全面 Lazy Load 或 `package-lock.json` / `npm ci` 已完成；待正式 npm 依賴解析與既有工具逐步接入後再驗收。
+
 ## 2026-08-30 — V3.0.0 建置與部署架構修正
 - 修正 Vite production build 因 `src/main.js` 使用 top-level `await import()` 而無法以 ES2020 完成建置的問題。
 - 改為一般 dynamic import，保留既有模組化與按需載入方向。
@@ -10,6 +17,8 @@
 - 新增 `wrangler.toml`，指定 Cloudflare Pages 建置輸出目錄為 `./dist`。
 - 移除不適用的 GitHub Pages deployment workflow，GitHub Actions 僅保留 CI Build 驗證用途。
 - Cloudflare Pages 正式建置設定：Build command `npm run build`、Build output directory `dist`。
+- 移除 HTML meta CSP 中無法有效透過 meta 設定的 `frame-ancestors`，避免瀏覽器 Console 警告。
+- Cloudflare Production 實際部署後，既有 1～5 項核心功能驗收正常。
 
 ## 2026-08-29 — V3.0.0 架構升級啟動
 - Roadmap 主線由 V2.x 轉為 V3.x，優先處理建置、依賴管理、模組化、效能、記憶體、安全與自動化測試。
