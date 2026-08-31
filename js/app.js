@@ -1,22 +1,13 @@
 import {$,$$,state,toast,undo,redo,readFiles,esc,getPDF} from './core.js';
+import {loadPdfEngine,loadSortable} from '../src/pdf-engine.js';
 
 // V3.0.1: feature modules are loaded only when the corresponding tool is opened.
 const toolLoaders={
  organize:()=>import('./organize.js').then(m=>m.renderOrganize), split:()=>import('./split.js').then(m=>m.renderSplit), image:()=>import('./image.js').then(m=>m.renderImage), text:()=>import('./text.js').then(m=>m.renderText), pagenum:()=>import('./pagenum.js').then(m=>m.renderPageNum), compress:()=>import('./compress.js').then(m=>m.renderCompress), size:()=>import('./size.js').then(m=>m.renderSize), markdown:()=>import('./markdown.js').then(m=>m.renderMarkdown), metadata:()=>import('./metadata.js').then(m=>m.renderMetadata), extractImages:()=>import('./extract-images.js').then(m=>m.renderExtractImages), crop:()=>import('./crop.js').then(m=>m.renderCrop), watermark:()=>import('./watermark-v285.js').then(m=>m.renderWatermark)
 };
-const toolCache=new Map(), toolLoading=new Map();
-async function getTool(name){
- if(toolCache.has(name)) return toolCache.get(name);
- const loader=toolLoaders[name]; if(!loader) return null;
- if(!toolLoading.has(name)) toolLoading.set(name,loader().then(fn=>{toolCache.set(name,fn);toolLoading.delete(name);return fn}).catch(e=>{toolLoading.delete(name);throw e}));
- return toolLoading.get(name);
-}
-export async function render(){
- const toolName=state.tool; $$('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===toolName));
- let fn; try{fn=await getTool(toolName)}catch(e){console.error(e);$('#panel').innerHTML=`<div class="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700"><b>此工具載入失敗</b><p class="mt-2 text-sm">${esc(e.message)}</p><p class="mt-2 text-xs">其他 PDF 工具仍可繼續使用。</p></div>`;return}
- if(state.tool!==toolName)return;
- if(!fn){$('#panel').innerHTML='<div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-800">找不到此工具，請重新整理頁面。</div>';return}
- try{fn({render,addFiles,undo:()=>undo(render),redo:()=>redo(render),toast,esc,getPDF})}catch(e){console.error(e);$('#panel').innerHTML=`<div class="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700"><b>工具初始化失敗</b><p class="mt-2 text-sm">${esc(e.message)}</p><button id="reload" class="mt-3 rounded-lg bg-red-600 px-4 py-2 text-white" type="button">重新整理</button></div>`;$('#reload').onclick=()=>location.reload()}
-}
+const toolCache=new Map(),toolLoading=new Map();
+async function prepareTool(name){await loadPdfEngine();if(name==='organize')await loadSortable()}
+async function getTool(name){if(toolCache.has(name))return toolCache.get(name);const loader=toolLoaders[name];if(!loader)return null;if(!toolLoading.has(name))toolLoading.set(name,loader().then(fn=>{toolCache.set(name,fn);toolLoading.delete(name);return fn}).catch(e=>{toolLoading.delete(name);throw e}));return toolLoading.get(name)}
+export async function render(){const toolName=state.tool;$$('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===toolName));let fn;try{await prepareTool(toolName);fn=await getTool(toolName)}catch(e){console.error(e);$('#panel').innerHTML=`<div class="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700"><b>此工具載入失敗</b><p class="mt-2 text-sm">${esc(e.message)}</p><p class="mt-2 text-xs">其他 PDF 工具仍可繼續使用。</p></div>`;return}if(state.tool!==toolName)return;if(!fn){$('#panel').innerHTML='<div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-800">找不到此工具，請重新整理頁面。</div>';return}try{fn({render,addFiles,undo:()=>undo(render),redo:()=>redo(render),toast,esc,getPDF})}catch(e){console.error(e);$('#panel').innerHTML=`<div class="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700"><b>工具初始化失敗</b><p class="mt-2 text-sm">${esc(e.message)}</p><button id="reload" class="mt-3 rounded-lg bg-red-600 px-4 py-2 text-white" type="button">重新整理</button></div>`;$('#reload').onclick=()=>location.reload()}}
 async function addFiles(files){try{const docs=await readFiles(files);state.undo.push(state.docs.map(d=>({file:d.file,name:d.name,pages:d.pages.map(p=>({...p}))})));state.redo=[];state.docs.push(...docs);render();toast('已加入 '+docs.length+' 個檔案')}catch(e){toast('讀取失敗：'+e.message)}}
-$$('.tool').forEach(b=>b.addEventListener('click',()=>{state.tool=b.dataset.tool;state.selected.clear();render()})); $('#theme').onclick=()=>document.documentElement.classList.toggle('dark'); render();
+$$('.tool').forEach(b=>b.addEventListener('click',()=>{state.tool=b.dataset.tool;state.selected.clear();render()}));$('#theme').onclick=()=>document.documentElement.classList.toggle('dark');render();
