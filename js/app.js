@@ -1,5 +1,6 @@
 import {$,$$,state,toast,undo,redo,readFiles,esc,getPDF} from './core.js';
-import {loadPdfEngine,loadSortable} from '../src/pdf-engine.js';
+import {loadPdfEngine} from '../src/pdf-engine.js';
+import {loadSortable} from '../src/utility-vendor.js';
 
 // V3.0.1: feature modules are loaded only when the corresponding tool is opened.
 const toolLoaders={
