@@ -1,13 +1,7 @@
 import './styles.css';
 
 // V3.0.1: keep the initial entry lightweight. Heavy PDF dependencies are
-// loaded only when the existing application actually needs them.
-const enginePromise = import('./pdf-engine.js').then(({ loadPdfEngine }) => loadPdfEngine());
-const utilityPromise = import('./utility-vendor.js');
-
-window.pdfEngineReady = () => enginePromise;
-window.pdfUtilitiesReady = () => utilityPromise;
-
+// loaded only when a PDF file/tool actually needs them.
 import('../js/app.js').catch(error => {
   console.error('PDF 工作台初始化失敗：', error);
   const panel = document.querySelector('#panel');
