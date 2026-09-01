@@ -21,3 +21,10 @@ jobs:
         run: npm install
       - name: Production build
         run: npm run build
+      - name: Verify production output
+        shell: bash
+        run: |
+          test -f dist/index.html
+          test -d dist/assets
+          test "$(find dist/assets -type f | wc -l)" -gt 0
+          echo "Production output verified."
