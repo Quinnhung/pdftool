@@ -34,3 +34,9 @@ jobs:
           test -f src/pdf-engine.js
           test -f src/utility-vendor.js
           echo "Lazy-loading entry verified."
+      - name: Verify lazy-loading chunks
+        shell: bash
+        run: |
+          find dist/assets -type f -name '*pdf-engine*' | grep -q .
+          find dist/assets -type f -name '*utility-vendor*' | grep -q .
+          echo "Expected vendor chunks verified."
