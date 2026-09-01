@@ -1,21 +1,13 @@
-import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.js';
-import * as PDFLib from 'pdf-lib';
-import JSZip from 'jszip';
-import Sortable from 'sortablejs';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.js?url';
 import './styles.css';
 
-// Compatibility bridge: existing feature modules continue to use their stable
-// browser-global contracts during the gradual V3 migration.
-window.pdfjsLib = pdfjsLib;
-window.PDFLib = PDFLib;
-window.JSZip = JSZip;
-window.Sortable = Sortable;
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+// V3.0.1: keep the initial entry lightweight. Heavy PDF dependencies are
+// loaded only when the existing application actually needs them.
+const enginePromise = import('./pdf-engine.js').then(({ loadPdfEngine }) => loadPdfEngine());
+const utilityPromise = import('./utility-vendor.js');
 
-// Keep the V3 entry compatible with the Cloudflare Pages/Vite production build.
-// The feature application remains dynamically imported so existing tools can
-// continue their gradual migration without forcing top-level await into the bundle.
+window.pdfEngineReady = () => enginePromise;
+window.pdfUtilitiesReady = () => utilityPromise;
+
 import('../js/app.js').catch(error => {
   console.error('PDF 工作台初始化失敗：', error);
   const panel = document.querySelector('#panel');
