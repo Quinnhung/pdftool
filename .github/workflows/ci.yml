@@ -16,7 +16,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Install dependencies
         run: npm install
       - name: Production build
@@ -28,3 +27,10 @@ jobs:
           test -d dist/assets
           test "$(find dist/assets -type f | wc -l)" -gt 0
           echo "Production output verified."
+      - name: Verify lazy-loading entry
+        shell: bash
+        run: |
+          ! grep -E "from ['\"](pdfjs-dist|pdf-lib|jszip|sortablejs)" src/main.js
+          test -f src/pdf-engine.js
+          test -f src/utility-vendor.js
+          echo "Lazy-loading entry verified."
