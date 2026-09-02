@@ -1,8 +1,16 @@
 import {$,$$,state,toast,undo,redo,readFiles,esc,getPDF} from './core.js';
-import {loadPdfEngine} from '../src/pdf-engine.js';
-import {loadSortable} from '../src/utility-vendor.js';
 
-// V3.0.1: feature modules are loaded only when the corresponding tool is opened.
+// V3.0.4: keep the application shell lightweight. Vendor engines are loaded
+// only when a tool actually needs them; feature modules remain dynamic imports.
+let pdfEnginePromise;
+let sortablePromise;
+async function loadPdfEngine(){
+  return (pdfEnginePromise ??= import('../src/pdf-engine.js').then(({loadPdfEngine})=>loadPdfEngine()));
+}
+async function loadSortable(){
+  return (sortablePromise ??= import('../src/utility-vendor.js').then(({loadSortable})=>loadSortable()));
+}
+
 const toolLoaders={
  organize:()=>import('./organize.js').then(m=>m.renderOrganize), split:()=>import('./split.js').then(m=>m.renderSplit), image:()=>import('./image.js').then(m=>m.renderImage), text:()=>import('./text.js').then(m=>m.renderText), pagenum:()=>import('./pagenum.js').then(m=>m.renderPageNum), compress:()=>import('./compress.js').then(m=>m.renderCompress), size:()=>import('./size.js').then(m=>m.renderSize), markdown:()=>import('./markdown.js').then(m=>m.renderMarkdown), metadata:()=>import('./metadata.js').then(m=>m.renderMetadata), extractImages:()=>import('./extract-images.js').then(m=>m.renderExtractImages), crop:()=>import('./crop.js').then(m=>m.renderCrop), watermark:()=>import('./watermark-v285.js').then(m=>m.renderWatermark)
 };
