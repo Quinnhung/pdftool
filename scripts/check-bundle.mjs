@@ -6,8 +6,10 @@ const manifestPath = path.join(distDir, '.vite', 'manifest.json');
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const entries = Object.entries(manifest);
 
-const mainEntry = entries.find(([key, item]) => item.isEntry && /src\/main\.js$/.test(key))
-  ?? entries.find(([key, item]) => item.isEntry && /main/i.test(key));
+// Vite's manifest does not necessarily mark the HTML module entry with
+// isEntry. Identify the source entry by path first, then fall back to name.
+const mainEntry = entries.find(([key]) => /(?:^|\/)src\/main\.js$/.test(key))
+  ?? entries.find(([key]) => /(?:^|\/)main\.js$/.test(key));
 if (!mainEntry) throw new Error('Main entry not found in Vite manifest');
 
 const [, main] = mainEntry;
