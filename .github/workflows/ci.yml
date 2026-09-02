@@ -51,6 +51,8 @@ jobs:
           if (!hasPdfChunk) throw new Error('PDF engine chunk not found in Vite manifest');
           console.log(`Manifest verified: ${dynamicImports.length} dynamic imports, PDF engine chunk present.`);
           NODE
+      - name: Check bundle performance budget
+        run: node scripts/check-bundle.mjs
       - name: Verify security headers source and build copy
         shell: bash
         run: |
