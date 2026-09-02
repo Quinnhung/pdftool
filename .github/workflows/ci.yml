@@ -26,6 +26,7 @@ jobs:
           test -f dist/index.html
           test -d dist/assets
           test "$(find dist/assets -type f | wc -l)" -gt 0
+          test -f dist/.vite/manifest.json
           echo "Production output verified."
       - name: Verify lazy-loading entry
         shell: bash
@@ -34,9 +35,17 @@ jobs:
           test -f src/pdf-engine.js
           test -f src/utility-vendor.js
           echo "Lazy-loading entry verified."
-      - name: Verify lazy-loading chunks
+      - name: Verify lazy-loading manifest
         shell: bash
         run: |
-          test "$(find dist/assets -type f | wc -l)" -gt 0
-          grep -R -E "pdf-engine|utility-vendor" dist/assets >/dev/null || true
-          echo "Lazy-loading build verification completed."
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const manifest = JSON.parse(fs.readFileSync('dist/.vite/manifest.json', 'utf8'));
+          const entries = Object.values(manifest);
+          const dynamicImports = entries.flatMap(item => item.dynamicImports ?? []);
+          const hasDynamicTools = dynamicImports.some(name => /js\/.*\.js$/.test(name));
+          const hasPdfChunk = entries.some(item => /pdf-engine/i.test(item.file) || (item.imports ?? []).some(x => /pdf-engine/i.test(x)));
+          if (!hasDynamicTools) throw new Error('No dynamic tool imports found in Vite manifest');
+          if (!hasPdfChunk) throw new Error('PDF engine chunk not found in Vite manifest');
+          console.log(`Manifest verified: ${dynamicImports.length} dynamic imports, PDF engine chunk present.`);
+          NODE
