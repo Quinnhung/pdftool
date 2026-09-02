@@ -5,6 +5,8 @@
 ## 2026-09-02 — V3.0.4
 - **首次載入最佳化：** `app.js` 不再於初始載入時靜態引用 PDF engine / utility vendor。
 - PDF.js、pdf-lib、SortableJS 及相關工具依實際操作以 dynamic import 載入，並保留載入後快取。
+- **Cloudflare Pages 修正：** `_headers` 移至 Vite `public/`，確保 production build 會產生 `dist/_headers`。
+- CI 同時驗證 `public/_headers` 與 `dist/_headers` 內容一致，避免安全標頭只存在於原始碼而未部署。
 - 保留既有工具隔離與錯誤處理，不因單一工具載入失敗而影響整個工作台。
 
 ## 2026-09-02 — V3.0.3
@@ -12,10 +14,10 @@
 - CI 加入 security headers 與 lazy-loading 回歸驗證。
 
 ## 2026-09-02 — V3.0.2
-- **安全性強化：** 新增 Cloudflare Pages `_headers`，將 CSP 正式移至 HTTP Response Header。
+- **安全性強化：** Cloudflare Pages CSP 正式移至 HTTP Response Header。
 - CSP 加入 `frame-ancestors 'none'`、`form-action 'self'`，並補上 `X-Content-Type-Options`、`Referrer-Policy`、`Permissions-Policy`。
 - 靜態 `/assets/*` 啟用長效 immutable cache，降低重複下載。
-- 移除 `index.html` 的 meta CSP，避免與 HTTP CSP 重複及消除 meta CSP 無法完整支援的限制。
+- 移除 `index.html` 的 meta CSP，避免與 HTTP CSP 重複。
 
 ## 2026-09-02 — V3.0.1
 - `package.json` 維持 V3.0.1 與目前已驗收的第三方依賴版本。
