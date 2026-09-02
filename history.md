@@ -2,12 +2,13 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
-## 2026-09-01 — V3.0.1（進行中）
-- `package.json` 更新至 V3.0.1，維持目前已驗收的第三方依賴版本。
+## 2026-09-02 — V3.0.1（進行中）
+- `package.json` 維持 V3.0.1 與目前已驗收的第三方依賴版本。
 - PDF 工具改為依使用者選擇 dynamic import；工具載入失敗時只影響該工具，不讓整個工作台失效。
 - PDF.js / pdf-lib 延後至實際加入檔案時載入；SortableJS 僅在「整理 / 合併」需要時載入。
 - **頁面裁切座標修正：** 預覽與實際 PDF 輸出座標統一，已由使用者驗收正常。
-- GitHub Actions 加入 production output 與 lazy-loading entry 防回歸檢查；CI 暫採 `npm install`，尚未宣稱 `package-lock.json` / `npm ci` 完成。
+- Vite production build 開啟 manifest，GitHub Actions 改以 manifest 實際驗證 dynamic import 與 PDF engine chunk，避免僅檢查字串造成假通過。
+- GitHub Actions 加入 production output 與 lazy-loading 防回歸檢查；CI 暫採 `npm install`，尚未宣稱 `package-lock.json` / `npm ci` 完成。
 
 ## 2026-08-30 — V3.0.0 建置與部署架構修正
 - 修正 Vite production build 與 Cloudflare Pages 部署問題。
