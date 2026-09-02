@@ -2,6 +2,12 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
+## 2026-09-02 — V3.0.2
+- **安全性強化：** 新增 Cloudflare Pages `_headers`，將 CSP 正式移至 HTTP Response Header。
+- CSP 加入 `frame-ancestors 'none'`、`form-action 'self'`，並補上 `X-Content-Type-Options`、`Referrer-Policy`、`Permissions-Policy`。
+- 靜態 `/assets/*` 啟用長效 immutable cache，降低重複下載。
+- 移除 `index.html` 的 meta CSP，避免與 HTTP CSP 重複及消除 meta CSP 無法完整支援的限制。
+
 ## 2026-09-02 — V3.0.1（進行中）
 - `package.json` 維持 V3.0.1 與目前已驗收的第三方依賴版本。
 - PDF 工具改為依使用者選擇 dynamic import；工具載入失敗時只影響該工具，不讓整個工作台失效。
