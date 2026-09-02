@@ -27,6 +27,7 @@ jobs:
           test -d dist/assets
           test "$(find dist/assets -type f | wc -l)" -gt 0
           test -f dist/.vite/manifest.json
+          test -f dist/_headers
           echo "Production output verified."
       - name: Verify lazy-loading entry
         shell: bash
@@ -49,3 +50,11 @@ jobs:
           if (!hasPdfChunk) throw new Error('PDF engine chunk not found in Vite manifest');
           console.log(`Manifest verified: ${dynamicImports.length} dynamic imports, PDF engine chunk present.`);
           NODE
+      - name: Verify security headers source
+        shell: bash
+        run: |
+          grep -F "Content-Security-Policy:" _headers >/dev/null
+          grep -F "frame-ancestors 'none'" _headers >/dev/null
+          grep -F "X-Content-Type-Options: nosniff" _headers >/dev/null
+          grep -F "Cache-Control: public, max-age=31536000, immutable" _headers >/dev/null
+          echo "Security headers verified."
