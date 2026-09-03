@@ -2,6 +2,12 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
+## 2026-09-03 — V3.0.6
+- **PDF.js 記憶體生命週期強化：** 新增 `prunePDFCache()`，依目前工作區仍使用的 PDF 檔案清理已不再需要的 PDF.js document cache。
+- 清理時呼叫 PDF.js `document.destroy()`，避免移除檔案或 Undo / Redo 還原後長期保留不必要的 PDF document / worker 資源。
+- **V3.0.5 CI 阻塞修正：** bundle checker 支援 Vite 7 manifest 的 HTML / hashed entry 形式，並在 entry 找不到時輸出可診斷的 manifest 清單。
+- `package.json`、網站標題與頁首版本同步至 **V3.0.6**。
+
 ## 2026-09-02 — V3.0.5
 - **Bundle 效能回歸檢查：** production build 後由 `scripts/check-bundle.mjs` 解析 Vite manifest。
 - 驗證初始 JS 不會靜態帶入 PDF engine / PDF.js / pdf-lib / JSZip / SortableJS 等重型 chunk。
@@ -15,12 +21,3 @@
 - **Cloudflare Pages 修正：** `_headers` 移至 Vite `public/`，確保 production build 會產生 `dist/_headers`。
 - CI 同時驗證 `public/_headers` 與 `dist/_headers` 內容一致，避免安全標頭只存在於原始碼而未部署。
 - 保留既有工具隔離與錯誤處理，不因單一工具載入失敗而影響整個工作台。
-
-## 2026-09-02 — V3.0.3
-- PDF.js / pdf-lib 改為真正的「使用時才載入」，PDF.js Worker 也跟隨延遲載入。
-- CI 加入 security headers 與 lazy-loading 回歸驗證。
-
-## 2026-09-02 — V3.0.2
-- **安全性強化：** Cloudflare Pages CSP 正式移至 HTTP Response Header。
-- CSP 加入 `frame-ancestors 'none'`、`form-action 'self'`，並補上 `X-Content-Type-Options`、`Referrer-Policy`、`Permissions-Policy`。
-
