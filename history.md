@@ -2,6 +2,12 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
+## 2026-09-03 — V3.0.7
+- **Automated Regression Test 基礎建設：** 新增 Node.js `node:test` 核心回歸測試，覆蓋 HTML escaping、頁面展平順序、Undo / Redo、PDF cache pruning，以及 PDF / JPG / PNG 檔案讀取與篩選。
+- `package.json` 新增 `npm test` 指令。
+- GitHub Actions CI 在 production build 前自動執行 regression tests；測試失敗時直接阻止後續 build 驗證。
+- 網站標題與頁首版本同步至 **V3.0.7**。
+
 ## 2026-09-03 — V3.0.6
 - **PDF.js 記憶體生命週期強化：** 新增 `prunePDFCache()`，依目前工作區仍使用的 PDF 檔案清理已不再需要的 PDF.js document cache。
 - 清理時呼叫 PDF.js `document.destroy()`，避免移除檔案或 Undo / Redo 還原後長期保留不必要的 PDF document / worker 資源。
