@@ -4,6 +4,7 @@
 
 ## 2026-09-03 — V3.0.7
 - **Automated Regression Test 基礎建設：** 新增 Node.js `node:test` 核心回歸測試，覆蓋 HTML escaping、頁面展平順序、Undo / Redo、PDF cache pruning，以及 PDF / JPG / PNG 檔案讀取與篩選。
+- **PDF 功能回歸測試擴充：** 新增 Split 頁碼解析（單頁、逗號列表、範圍、去重、反向範圍、錯誤頁碼）及 Organizer Rotate 角度正規化 / 頁面尺寸配置測試。
 - `package.json` 新增 `npm test` 指令。
 - GitHub Actions CI 在 production build 前自動執行 regression tests；測試失敗時直接阻止後續 build 驗證。
 - 網站標題與頁首版本同步至 **V3.0.7**。
