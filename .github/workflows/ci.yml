@@ -18,6 +18,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Automated regression tests
+        run: npm test
       - name: Production build
         run: npm run build
       - name: Verify production output
