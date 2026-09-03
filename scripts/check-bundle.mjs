@@ -6,13 +6,21 @@ const manifestPath = path.join(distDir, '.vite', 'manifest.json');
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const entries = Object.entries(manifest);
 
-// Vite 7 may use the HTML entry (e.g. index.html) as the manifest key while
-// recording the actual module entry in the item's src field. Support both
-// shapes so the check remains stable across Vite manifest formats.
-const mainEntry = entries.find(([key, item]) => item.src === 'src/main.js')
+// Vite 7 can expose the HTML entry as index.html while the actual source
+// module remains discoverable through src, so support both manifest shapes.
+const mainEntry = entries.find(([, item]) => item.src === 'src/main.js')
   ?? entries.find(([key]) => /(?:^|\/)src\/main\.js$/.test(key))
-  ?? entries.find(([key]) => /(?:^|\/)main\.js$/.test(key));
-if (!mainEntry) throw new Error('Main entry not found in Vite manifest');
+  ?? entries.find(([key]) => /(?:^|\/)main\.js$/.test(key))
+  ?? entries.find(([key]) => key === 'index.html')
+  // Fallback for Vite builds where the manifest only retains hashed HTML JS.
+  ?? entries.find(([, item]) => /^assets\/index-[^/]+\.js$/.test(item.file ?? ''));
+
+if (!mainEntry) {
+  const available = entries
+    .map(([key, item]) => `${key} -> ${item.file ?? '(no file)'}`)
+    .join('\n');
+  throw new Error(`Main entry not found in Vite manifest. Available entries:\n${available}`);
+}
 
 const [, main] = mainEntry;
 const initialFiles = new Set();
