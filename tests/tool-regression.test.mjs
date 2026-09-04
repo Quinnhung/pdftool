@@ -57,3 +57,20 @@ test('organizer prunes PDF cache after destructive file removal', async () => {
   assert.match(source, /state\.docs=\[\];state\.selected\.clear\(\);prunePDFCache\(\)/);
   assert.match(source, /state\.docs\.splice\(di,1\);state\.selected\.clear\(\);prunePDFCache\(\)/);
 });
+
+test('organizer renders thumbnails only near the viewport and cleans rendered PDF pages', async () => {
+  const source = await readTool('organize.js');
+  assert.match(source, /IntersectionObserver/);
+  assert.match(source, /rootMargin:'500px 0px'/);
+  assert.match(source, /previewObserver\.observe\(c\)/);
+  assert.match(source, /previewObserver\.unobserve\(c\)/);
+  assert.match(source, /page\.cleanup\?\.\(\)/);
+});
+
+test('organizer export releases source PDF cache at last use', async () => {
+  const source = await readTool('organize.js');
+  assert.match(source, /const lastUse=new Map\(\)/);
+  assert.match(source, /lastUse\.set\(x\.p\.file\.name\+'\|'+x\.p\.file\.size\+'\|'+x\.p\.file\.lastModified,i\)/);
+  assert.match(source, /if\(lastUse\.get\(k\)===i\)srcCache\.delete\(k\)/);
+  assert.match(source, /srcCache\.clear\(\);download\(/);
+});
