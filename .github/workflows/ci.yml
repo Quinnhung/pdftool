@@ -65,3 +65,7 @@ jobs:
           grep -F "Cache-Control: public, max-age=31536000, immutable" public/_headers >/dev/null
           cmp public/_headers dist/_headers
           echo "Security headers source and dist copy verified."
+      - name: Install Chromium for E2E
+        run: npx playwright install --with-deps chromium
+      - name: Browser E2E smoke tests
+        run: npm run test:e2e
