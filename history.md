@@ -2,6 +2,14 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
+## 2026-09-04 — V3.1.1
+- **大型 PDF / Organizer 預覽效能：** 頁面縮圖改採 `IntersectionObserver`，只優先渲染視窗附近的頁面，避免長文件一次建立大量 PDF.js render task 與 Canvas。
+- 預覽區使用 `500px` root margin，讓使用者接近頁面時提前準備縮圖，同時維持滾動體驗。
+- PDF 頁面預覽完成後主動 `cleanup()`，降低長文件瀏覽的資源累積。
+- Organizer 匯出時依各來源 PDF 的「最後使用頁」即時移除 `srcCache` 項目，降低多檔案合併時長時間持有來源 PDF document 的記憶體峰值。
+- 新增回歸測試，保護 viewport rendering、PDF page cleanup 與 export source-cache release。
+- `package.json`、網站標題與頁首版本同步至 **V3.1.1**。
+
 ## 2026-09-04 — V3.1.0
 - **效能 / 記憶體生命週期：** Organizer 在「移除檔案」與「清空工作區」後主動呼叫 `prunePDFCache()`，即時釋放已不再使用的 PDF.js document / worker 資源。
 - **大型 PDF / 圖片轉換：** PDF → JPG 逐頁完成後釋放 PDF Page 與 Canvas，降低長時間轉換的累積負載。
