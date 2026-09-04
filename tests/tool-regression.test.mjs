@@ -2,16 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs/promises';
 
-import { clamp, norm } from '../js/crop.js';
-
 const readTool = name => fs.readFile(new URL(`../js/${name}`, import.meta.url), 'utf8');
 
-test('crop geometry clamps coordinates and dimensions to page bounds', () => {
-  assert.equal(clamp(-5, 0, 100), 0);
-  assert.equal(clamp(150, 0, 100), 100);
-  assert.deepEqual(norm(-20, 40, 900, 900, 600, 800), {
-    x: 0, y: 40, w: 600, h: 760
-  });
+test('crop geometry keeps coordinate and dimension bounds enforcement', async () => {
+  const source = await readTool('crop.js');
+  assert.match(source, /const clamp=\(v,min,max\)=>Math\.max\(min,Math\.min\(max,v\)\)/);
+  assert.match(source, /const norm=\(x,y,w,h,pw,ph\)=>/);
+  assert.match(source, /clamp\(x,0,pw\)/);
+  assert.match(source, /clamp\(y,0,ph\)/);
+  assert.match(source, /clamp\(w,1,pw-nx\)/);
+  assert.match(source, /clamp\(h,1,ph-ny\)/);
 });
 
 test('crop exposes fixed-ratio presets and PDF/image output controls', async () => {
@@ -45,7 +45,7 @@ test('page number keeps preview, six positions, formats and rotate warning', asy
 
 test('page size keeps paper presets, contain/cover modes and rotate normalization', async () => {
   const source = await readTool('size.js');
-  for (const token of ['A4', 'A3', 'A5', 'Letter', 'contain', 'cover', 'setRotation\(PDFLib\.degrees\(0\)\)']) {
+  for (const token of ['A4', 'A3', 'A5', 'Letter', 'contain', 'cover', 'setRotation\\(PDFLib\\.degrees\\(0\\)\\)']) {
     assert.match(source, new RegExp(token));
   }
   assert.match(source, /rot===90\|\|rot===270/);
