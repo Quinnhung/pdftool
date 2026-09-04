@@ -50,3 +50,10 @@ test('page size keeps paper presets, contain/cover modes and rotate normalizatio
   }
   assert.match(source, /rot===90\|\|rot===270/);
 });
+
+test('organizer prunes PDF cache after destructive file removal', async () => {
+  const source = await readTool('organize.js');
+  assert.match(source, /import .*prunePDFCache/);
+  assert.match(source, /state\.docs=\[\];state\.selected\.clear\(\);prunePDFCache\(\)/);
+  assert.match(source, /state\.docs\.splice\(di,1\);state\.selected\.clear\(\);prunePDFCache\(\)/);
+});
