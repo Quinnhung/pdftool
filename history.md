@@ -3,10 +3,11 @@
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
 ## 2026-09-04 — V3.1.0
-- **效能 / 記憶體生命週期第一階段：** Organizer 在「移除檔案」與「清空工作區」後主動呼叫 `prunePDFCache()`，即時釋放已不再使用的 PDF.js document / worker 資源。
-- 新增工具回歸測試，保護上述 PDF cache cleanup 行為，避免後續重構回歸。
+- **效能 / 記憶體生命週期：** Organizer 在「移除檔案」與「清空工作區」後主動呼叫 `prunePDFCache()`，即時釋放已不再使用的 PDF.js document / worker 資源。
+- **大型 PDF / 圖片轉換：** PDF → JPG 逐頁完成後釋放 PDF Page 與 Canvas，降低長時間轉換的累積負載。
+- 建立並強化工具回歸測試，保護上述資源生命週期行為。
 - `package.json`、網站標題與頁首版本同步至 **V3.1.0**。
-- V3.1 將以「記憶體生命週期 → 大型 PDF 渲染 → 匯出峰值 → 行動裝置負載」順序進行效能優化；先保守改善資源釋放，不改變既有 PDF 輸出行為。
+- V3.1 效能階段已完成第一輪資源釋放優化，進入整體 CI / E2E 驗收。
 
 ## 2026-09-04 — V3.0.9
 - **Browser E2E 測試基礎建設：** 導入 Playwright，建立 Chromium 桌面與行動版 smoke tests。
@@ -24,7 +25,6 @@
 - **PDF 功能回歸測試擴充：** 新增 Split 頁碼解析（單頁、逗號列表、範圍、去重、反向範圍、錯誤頁碼）及 Organizer Rotate 角度正規化 / 頁面尺寸配置測試。
 - `package.json` 新增 `npm test` 指令。
 - GitHub Actions CI 在 production build 前自動執行 regression tests；測試失敗時直接阻止後續 build 驗證。
-- 網站標題與頁首版本同步至 **V3.0.7**。
 
 ## 2026-09-03 — V3.0.6
 - **PDF.js 記憶體生命週期強化：** 新增 `prunePDFCache()`，依目前工作區仍使用的 PDF 檔案清理已不再需要的 PDF.js document cache。
