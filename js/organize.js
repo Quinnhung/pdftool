@@ -1,4 +1,4 @@
-import {$,$$,state,toast,pick,bindDrop,flat,checkpoint,esc,download,prunePDFCache} from './core.js';
+import {$,$$,state,toast,pick,bindDrop,flat,checkpoint,esc,download,prunePDFCache}from './core.js';
 
 // V3.0.6: cancel obsolete thumbnail renders when the workspace is re-rendered.
 const previewTasks=new Map();
