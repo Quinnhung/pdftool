@@ -33,3 +33,17 @@
       <button class="tool rounded-full px-4 py-2 text-sm" data-tool="size" type="button">頁面尺寸</button>
       <button class="tool rounded-full px-4 py-2 text-sm" data-tool="crop" type="button">頁面裁切</button>
       <button class="tool rounded-full px-4 py-2 text-sm" data-tool="image" type="button">轉圖片</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="text" type="button">文字提取</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="markdown" type="button">PDF → Markdown</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="extractImages" type="button">圖片擷取</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="metadata" type="button">Metadata 清除</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="watermark" type="button">浮水印 / 印章</button>
+      <button class="tool rounded-full px-4 py-2 text-sm" data-tool="pagenum" type="button">頁碼</button>
+    </nav>
+    <section id="panel" class="surface min-h-[240px] rounded-2xl border p-4 shadow-sm sm:p-6" aria-live="polite"></section>
+    <div id="status" class="fixed bottom-5 left-1/2 z-50 hidden w-[min(92vw,460px)] -translate-x-1/2 rounded-xl bg-slate-900 p-4 text-sm text-white shadow-2xl" role="status"><div id="statusText"></div></div>
+  </main>
+  <footer class="px-4 py-8 text-center text-xs text-slate-500">Qu's PDF 工作台 V3.1.2 · 瀏覽器本機處理</footer>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
