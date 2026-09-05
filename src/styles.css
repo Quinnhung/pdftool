@@ -14,7 +14,7 @@ body{margin:0;font-family:Inter,"Noto Sans TC",system-ui,sans-serif;background:#
 .drop{border:2px dashed #cbd5e1;background:#fff}
 .drop.drag{border-color:#2563eb;background:#eff6ff}
 .dark .drop{background:#0f172a;border-color:#475569}
-.page{transition:.15s;user-select:none;cursor:grab}
+.page{transition:.15s;user-select:none;cursor:grab;content-visibility:auto;contain-intrinsic-size:320px 420px}
 .page:active{cursor:grabbing}
 .page:hover{transform:translateY(-2px)}
 .page.selected{outline:3px solid #2563eb;box-shadow:0 8px 18px #2563eb33}
