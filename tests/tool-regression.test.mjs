@@ -70,7 +70,7 @@ test('organizer renders thumbnails only near the viewport and cleans rendered PD
 test('organizer export releases source PDF cache at last use', async () => {
   const source = await readTool('organize.js');
   assert.match(source, /const lastUse=new Map\(\)/);
-  assert.match(source, /lastUse\.set\(x\.p\.file\.name\+'\|'+x\.p\.file\.size\+'\|'+x\.p\.file\.lastModified,i\)/);
+  assert.ok(source.includes("lastUse.set(x.p.file.name+'|'+x.p.file.size+'|'+x.p.file.lastModified,i)"));
   assert.match(source, /if\(lastUse\.get\(k\)===i\)srcCache\.delete\(k\)/);
   assert.match(source, /srcCache\.clear\(\);download\(/);
 });
