@@ -2,6 +2,13 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
+## 2026-09-05 — V3.1.2
+- **Organizer 長文件 DOM / layout 效能：** 頁面卡片加入 CSS `content-visibility:auto`，讓視窗外頁面延後 layout / paint 工作，降低長文件初始渲染負擔。
+- 加入 `contain-intrinsic-size:320px 420px` 作為離屏頁面保留的估算尺寸，避免因延後渲染造成版面高度劇烈變動。
+- 保留既有 DOM 結構、SortableJS 跨檔拖曳、選取與 IntersectionObserver 預覽機制，不採用高風險的完整虛擬化。
+- 新增回歸測試，保護 Organizer 離屏 layout optimization CSS。
+- `package.json`、網站標題與頁首版本同步至 **V3.1.2**。
+
 ## 2026-09-04 — V3.1.1
 - **大型 PDF / Organizer 預覽效能：** 頁面縮圖改採 `IntersectionObserver`，只優先渲染視窗附近的頁面，避免長文件一次建立大量 PDF.js render task 與 Canvas。
 - 預覽區使用 `500px` root margin，讓使用者接近頁面時提前準備縮圖，同時維持滾動體驗。
@@ -38,15 +45,3 @@
 - **PDF.js 記憶體生命週期強化：** 新增 `prunePDFCache()`，依目前工作區仍使用的 PDF 檔案清理已不再需要的 PDF.js document cache。
 - 清理時呼叫 PDF.js `document.destroy()`，避免移除檔案或 Undo / Redo 還原後長期保留不必要的 PDF document / worker 資源。
 - **V3.0.5 CI 阻塞修正：** bundle checker 支援 Vite 7 manifest 的 HTML / hashed entry 形式，並在 entry 找不到時輸出可診斷的 manifest 清單。
-- `package.json`、網站標題與頁首版本同步至 **V3.0.6**。
-
-## 2026-09-02 — V3.0.5
-- **Bundle 效能回歸檢查：** production build 後由 `scripts/check-bundle.mjs` 解析 Vite manifest。
-- 驗證初始 JS 不會靜態帶入 PDF engine / PDF.js / pdf-lib / JSZip / SortableJS 等重型 chunk。
-- 驗證 12 個工具模組維持 lazy chunk，並新增 300 KB initial JS budget。
-- `package.json`、網站標題與頁首版本同步至 V3.0.5。
-
-## 2026-09-02 — V3.0.4
-- **首次載入最佳化：** `app.js` 不再於初始載入時靜態引用 PDF engine / utility vendor。
-- PDF.js、pdf-lib、SortableJS 及相關工具依實際操作以 dynamic import 載入，並保留載入後快取。
-- **Cloudflare Pages 修正：** `_headers` 移至 Vite `public/`，確保 production build 會產生 `dist/_headers`。
