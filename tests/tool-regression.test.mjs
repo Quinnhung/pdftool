@@ -81,3 +81,18 @@ test('organizer page cards defer offscreen layout work', async () => {
   assert.match(source, /\.page\{[^}]*content-visibility:auto/);
   assert.match(source, /contain-intrinsic-size:320px 420px/);
 });
+
+test('shared file drop supports tool-specific accept types and single-file mode', async () => {
+  const source = await readTool('core.js');
+  assert.match(source, /export function bindDrop\(id,cb,accept='application\/pdf,image\/jpeg,image\/png',multiple=true\)/);
+  assert.match(source, /cb\(multiple\?files:files\.slice\(0,1\)\)/);
+  assert.match(source, /pick\(multiple,accept,cb\)/);
+});
+
+test('file-driven tools use the shared drop helper', async () => {
+  for (const [name,id] of [['split.js','splitDrop'],['compress.js','cpDrop'],['size.js','szDrop']]) {
+    const source = await readTool(name);
+    assert.match(source, /bindDrop/);
+    assert.match(source, new RegExp(`bindDrop\\('${id}'`));
+  }
+});
