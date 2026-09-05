@@ -3,6 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs/promises';
 
 const readTool = name => fs.readFile(new URL(`../js/${name}`, import.meta.url), 'utf8');
+const readSource = name => fs.readFile(new URL(`../${name}`, import.meta.url), 'utf8');
 
 test('crop geometry keeps coordinate and dimension bounds enforcement', async () => {
   const source = await readTool('crop.js');
@@ -73,4 +74,10 @@ test('organizer export releases source PDF cache at last use', async () => {
   assert.ok(source.includes("lastUse.set(x.p.file.name+'|'+x.p.file.size+'|'+x.p.file.lastModified,i)"));
   assert.match(source, /if\(lastUse\.get\(k\)===i\)srcCache\.delete\(k\)/);
   assert.match(source, /srcCache\.clear\(\);download\(/);
+});
+
+test('organizer page cards defer offscreen layout work', async () => {
+  const source = await readSource('src/styles.css');
+  assert.match(source, /\.page\{[^}]*content-visibility:auto/);
+  assert.match(source, /contain-intrinsic-size:320px 420px/);
 });
