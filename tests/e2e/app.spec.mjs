@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const tools = ['organize','split','compress','size','crop','image','text','markdown','extractImages','metadata','watermark','pagenum'];
+const dropZones = { organize:'drop', split:'splitDrop', compress:'cpDrop', size:'szDrop', crop:'cropDrop', image:'imgDrop', text:'textDrop', markdown:'mdDrop', extractImages:'exDrop', metadata:'metaDrop', watermark:'wmDrop', pagenum:'pnDrop' };
 
 test('homepage boots and exposes all PDF tools', async ({ page }) => {
   const errors = [];
@@ -22,6 +23,18 @@ test('every tool can be opened without a page error', async ({ page }) => {
     await button.click();
     await expect(button).toHaveClass(/active/);
     await expect(page.locator('#panel')).not.toBeEmpty();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('every PDF tool exposes its unified drop zone and loads the PDF engine', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error));
+  await page.goto('/');
+  for (const tool of tools) {
+    await page.locator(`[data-tool="${tool}"]`).click();
+    await expect(page.locator(`#${dropZones[tool]}`)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => Boolean(window.pdfjsLib && window.PDFLib))).toBe(true);
   }
   expect(errors).toEqual([]);
 });
