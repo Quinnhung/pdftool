@@ -12,7 +12,7 @@ async function loadSortable(){
 }
 
 const toolLoaders={
- organize:()=>import('./organize.js').then(m=>m.renderOrganize), split:()=>import('./split.js').then(m=>m.renderSplit), image:()=>import('./image.js').then(m=>m.renderImage), text:()=>import('./text.js').then(m=>m.renderText), pagenum:()=>import('./pagenum.js').then(m=>m.renderPageNum), compress:()=>import('./compress.js').then(m=>m.renderCompress), size:()=>import('./size.js').then(m=>m.renderSize), markdown:()=>import('./markdown.js').then(m=>m.renderMarkdown), metadata:()=>import('./metadata.js').then(m=>m.renderMetadata), extractImages:()=>import('./extract-images.js').then(m=>m.renderExtractImages), crop:()=>import('./crop.js').then(m=>m.renderCrop), watermark:()=>import('./watermark-v285.js').then(m=>m.renderWatermark)
+ organize:()=>Promise.all([import('./organize.js'),import('./organize-export-fix.js')]).then(([base,fix])=>fix.wrapOrganize(base.renderOrganize)), split:()=>import('./split.js').then(m=>m.renderSplit), image:()=>import('./image.js').then(m=>m.renderImage), text:()=>import('./text.js').then(m=>m.renderText), pagenum:()=>import('./pagenum.js').then(m=>m.renderPageNum), compress:()=>import('./compress.js').then(m=>m.renderCompress), size:()=>import('./size.js').then(m=>m.renderSize), markdown:()=>import('./markdown.js').then(m=>m.renderMarkdown), metadata:()=>import('./metadata.js').then(m=>m.renderMetadata), extractImages:()=>import('./extract-images.js').then(m=>m.renderExtractImages), crop:()=>import('./crop.js').then(m=>m.renderCrop), watermark:()=>import('./watermark-v285.js').then(m=>m.renderWatermark)
 };
 const toolCache=new Map(),toolLoading=new Map();
 async function prepareTool(name){
