@@ -1,4 +1,4 @@
-import { $, toast, pick, download } from './core.js';
+import { $, toast, bindDrop, download } from './core.js';
 
 const SHAPES=[
   ['rect','矩形'],['round','圓角矩形'],
@@ -49,7 +49,6 @@ function makeText(s){
 }
 function makeStamp(s){
   const d=2,c=document.createElement('canvas');
-  // 章面文字與日期後文字採相同字級；日期稍小，符合日期章視覺層級。
   const f=Math.max(8,s.size*.28)*d,n=Math.max(8,s.size*.30)*d,a=s.after?Math.max(8,s.size*.28)*d:0,p=44*d;
   const g=c.getContext('2d');
   g.font=`bold ${f}px sans-serif`;const w1=g.measureText(s.stamp).width;
@@ -108,7 +107,7 @@ export function renderWatermark(){
   async function loadFile(f){file=f;try{pdf=await window.PDFLib.PDFDocument.load(await f.arrayBuffer());pdfjs=await window.pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;srcPage=await pdfjs.getPage(1);current=0;$('#wmFile').textContent=`📄 ${f.name} · ${pdf.getPageCount()} 頁`;$('#wmPage').innerHTML=Array.from({length:pdf.getPageCount()},(_,i)=>`<option value="${i}">第 ${i+1} 頁</option>`).join('');const hasRotate=pdf.getPages().some(p=>rot(p)!==0);$('#wmWarn').classList.toggle('hidden',!hasRotate);fields();await preview()}catch(e){toast('讀取失敗：'+(e?.message||e))}}
   async function output(){if(!file||!pdf)return toast('請先選擇 PDF');try{const out=await PDFLib.PDFDocument.load(await file.arrayBuffer());let pages=out.getPages();const scope=val('wmScope'),positionsByPage=new Map(positions);let embedded=null;for(let i=0;i<pages.length;i++){if(scope==='each'&&i!==current&&positionsByPage.has(i)){ }const p=pages[i],v=viewSize(p),s=state();let x=s.x,y=s.y;if(scope==='each'&&positionsByPage.has(i)){({x,y}=positionsByPage.get(i))}if(scope==='all'){x=clamp(x,0,v.w,v.w/2);y=clamp(y,0,v.h,v.h/2)}if(s.type==='image'&&!img)throw Error('請先選擇圖片');let c=s.type==='date'?makeStamp(s):s.type==='text'?makeText(s):null;if(c){const bytes=dataUrlToBytes(dataUrl(c));embedded=embedded||await out.embedPng(bytes)}else{const bytes=dataUrlToBytes(dataUrl(img));embedded=embedded||await out.embedPng(bytes)}const a=s.type==='image'?{w:s.size,h:s.size*(img.naturalHeight/img.naturalWidth)}:{w:c.width/2,h:c.height/2};const vp=visualToPdf(x,y,p),xy=centeredBox(vp.x,vp.y,a.w,a.h,-s.rotate);p.drawImage(embedded,{x:xy.x,y:xy.y,width:a.w,height:a.h,rotate:PDFLib.degrees(-s.rotate),opacity:s.opacity})}download(new Blob([await out.save()],{type:'application/pdf'}),file.name.replace(/\.pdf$/i,'')+'_watermark.pdf');toast('浮水印完成')}catch(e){toast('處理失敗：'+(e?.message||String(e)))} }
 
-  $('#wmDrop').onclick=()=>pick(false,'application/pdf',fs=>fs[0]&&loadFile(fs[0]));
+  bindDrop('wmDrop',fs=>fs[0]&&loadFile(fs[0]),'application/pdf',false);
   $('#wmType').onchange=()=>fields();
   $('#wmScope').onchange=()=>{$('#wmPageBox').classList.toggle('hidden',val('wmScope')!=='each');};
   $('#wmPage').onchange=async()=>{current=Number(val('wmPage'))||0;const p=pdfjs&&await pdfjs.getPage(current+1);srcPage=p;const q=positions.get(current);if(q){$('#wmX').value=q.x;$('#wmY').value=q.y}else{const v=pageInfo(current);$('#wmX').value=Math.round(v.w/2);$('#wmY').value=Math.round(v.h/2)}await preview()};
