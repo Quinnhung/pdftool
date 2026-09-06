@@ -115,31 +115,27 @@ test('all PDF file-driven tools use the shared drop helper', async () => {
   }
 });
 
-test('app prepares the PDF engine before opening every PDF tool', async () => {
+test('organizer integrates page mirror controls and vector transforms', async () => {
+  const source = await readTool('organize.js');
+  for (const token of ['mirrorH','mirrorV','mirrorB','mirrorReset','horizontal','vertical','both','xScale','yScale','target.drawPage','mirrorTransform','mirrorCss']) {
+    assert.match(source, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  assert.match(source, /state\.selected\.size/);
+  assert.match(source, /p\.mirror='none'/);
+});
+
+test('app keeps mirror out of the top-level lazy tool registry', async () => {
   const source = await readTool('app.js');
-  assert.match(source, /async function prepareTool\(name\)\{\s*await loadPdfEngine\(\);/);
-  assert.match(source, /if\(name==='organize'\)await loadSortable\(\);/);
+  assert.doesNotMatch(source, /mirror:\(\)=>import\('\.\/mirror\.js'\)/);
+  assert.match(source, /organize:\(\)=>import\('\.\/organize\.js'\)/);
 });
 
-test('page mirror exposes all three modes and uses PDF content transforms', async () => {
-  const source = await readTool('mirror.js');
-  assert.match(source, /horizontal/);
-  assert.match(source, /vertical/);
-  assert.match(source, /both/);
-  assert.match(source, /xScale:-1/);
-  assert.match(source, /yScale:-1/);
-  assert.match(source, /target\.drawPage\(embedded,mirrorPageTransform/);
-  assert.match(source, /target\.setRotation\(src\.getRotation\(\)\)/);
-  assert.match(source, /bindDrop\('mirrorDrop'/);
-});
-
-test('app registers page mirror as a lazy-loaded tool', async () => {
-  const source = await readTool('app.js');
-  assert.match(source, /mirror:\(\)=>import\('\.\/mirror\.js'\)\.then\(m=>m\.renderMirror\)/);
-});
-
-test('page mirror is visible in the main tool navigation', async () => {
-  const source = await readSource('index.html');
-  assert.match(source, /data-tool="mirror"/);
-  assert.match(source, />頁面鏡像<\/button>/);
+test('page mirror is integrated into the organizer rather than main navigation', async () => {
+  const index = await readSource('index.html');
+  const organize = await readTool('organize.js');
+  assert.doesNotMatch(index, /data-tool="mirror"/);
+  assert.match(index, /data-tool="organize"[^>]*>整理 \/ 合併<\/button>/);
+  assert.match(organize, /水平鏡像/);
+  assert.match(organize, /垂直鏡像/);
+  assert.match(organize, /雙向鏡像/);
 });
