@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-const tools = ['organize','split','mirror','compress','size','crop','image','text','markdown','extractImages','metadata','watermark','pagenum'];
-const dropZones = { organize:'drop', split:'splitDrop', mirror:'mirrorDrop', compress:'cpDrop', size:'szDrop', crop:'cropDrop', image:'imgDrop', text:'textDrop', markdown:'mdDrop', extractImages:'exDrop', metadata:'metaDrop', watermark:'wmDrop', pagenum:'pnDrop' };
+const tools = ['organize','split','compress','size','crop','image','text','markdown','extractImages','metadata','watermark','pagenum'];
+const dropZones = { organize:'drop', split:'splitDrop', compress:'cpDrop', size:'szDrop', crop:'cropDrop', image:'imgDrop', text:'textDrop', markdown:'mdDrop', extractImages:'exDrop', metadata:'metaDrop', watermark:'wmDrop', pagenum:'pnDrop' };
 
 test('homepage boots and exposes all PDF tools', async ({ page }) => {
   const errors = [];
@@ -39,13 +39,13 @@ test('every PDF tool exposes its unified drop zone and loads the PDF engine', as
   expect(errors).toEqual([]);
 });
 
-test('page mirror exposes horizontal, vertical and both modes', async ({ page }) => {
+test('organizer exposes page mirror controls', async ({ page }) => {
   await page.goto('/');
-  await page.locator('[data-tool="mirror"]').click();
   await expect(page.getByRole('button', { name: /水平鏡像/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /垂直鏡像/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /雙向鏡像/ })).toBeVisible();
-  await expect(page.locator('#mirrorDrop b')).toHaveText('拖放 PDF 到這裡');
+  await expect(page.getByRole('button', { name: /鏡像歸 0/ })).toBeVisible();
+  await expect(page.locator('#panel')).toContainText('旋轉、鏡像、排除、複製與合併');
 });
 
 test('theme toggle changes the document theme', async ({ page }) => {
