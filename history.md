@@ -1,3 +1,7 @@
+# Qu's PDF 工作台｜變更歷程
+
+> V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
+
 ## 2026-09-06 — V3.1.3
 - **PWA / Offline：** 新增 Web App Manifest，支援以獨立 Web App 形式啟動工作台。
 - 新增 Service Worker，建立 App Shell 離線快取；首次線上使用後，可在無網路狀態重新開啟工作台。
@@ -6,10 +10,6 @@
 - **隱私原則：** Service Worker 不快取使用者的 PDF / 圖片檔案，仍維持「免上傳、本機處理」定位。
 - 新增 Node regression 與 Playwright E2E 驗證 Manifest / Service Worker wiring。
 - `package.json`、網站標題與頁首版本同步至 **V3.1.3**。
-
-# Qu's PDF 工作台｜變更歷程
-
-> V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
 ## 2026-09-05 — V3.1.2
 - **Organizer 長文件 DOM / layout 效能：** 頁面卡片加入 CSS `content-visibility:auto`，讓視窗外頁面延後 layout / paint 工作，降低長文件初始渲染負擔。
