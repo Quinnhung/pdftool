@@ -1,5 +1,12 @@
 import './styles.css';
 
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(error => {
+    console.warn('PWA Service Worker 註冊失敗：', error);
+  });
+}
+
 // V3.0.1: keep the initial entry lightweight. Heavy PDF dependencies are
 // loaded only when a PDF file/tool actually needs them.
 import('../js/app.js').catch(error => {
@@ -10,3 +17,9 @@ import('../js/app.js').catch(error => {
     document.querySelector('#boot-reload')?.addEventListener('click', () => location.reload());
   }
 });
+
+if (document.readyState === 'loading') {
+  window.addEventListener('load', registerServiceWorker, { once: true });
+} else {
+  registerServiceWorker();
+}
