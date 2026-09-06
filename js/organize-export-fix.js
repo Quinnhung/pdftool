@@ -1,4 +1,4 @@
-import {state,flat,download} from './core.js';
+import {state,flat,download,toast} from './core.js';
 
 const norm=a=>((a%360)+360)%360;
 const mirrorSigns=(rotation,mode)=>{const swap=rotation===90||rotation===270,h=mode==='horizontal'||mode==='both',v=mode==='vertical'||mode==='both';return {x:swap?(v?-1:1):(h?-1:1),y:swap?(h?-1:1):(v?-1:1)}};
@@ -17,7 +17,7 @@ function preservedMirrorMatrix(width,height,rotation,mode){
 
 async function exportOrganizer(){
   const pages=flat().filter(x=>x.p.keep);
-  if(!pages.length)return window.toast?.('沒有可匯出的頁面');
+  if(!pages.length)return toast('沒有可匯出的頁面');
   try{
     const out=await PDFLib.PDFDocument.create();
     const normalize=document.querySelector('#normalizeRotate')?.checked!==false;
@@ -52,8 +52,8 @@ async function exportOrganizer(){
       }
     }
     download(new Blob([await out.save()],{type:'application/pdf'}),'merged.pdf');
-    window.toast?.(normalize?'PDF 匯出完成（Rotate 已歸 0）':'PDF 匯出完成（保留 Rotate 記錄）');
-  }catch(e){window.toast?.('匯出失敗：'+e.message);console.error(e)}
+    toast(normalize?'PDF 匯出完成（Rotate 已歸 0）':'PDF 匯出完成（保留 Rotate 記錄）');
+  }catch(e){toast('匯出失敗：'+e.message);console.error(e)}
 }
 
 export function wrapOrganize(renderOrganize){
