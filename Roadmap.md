@@ -84,7 +84,7 @@
 - Organizer 維持多檔案 Workspace 拖放流程。
 
 ## V3.1.3 — PWA / Offline ★★★★☆
-**目前階段**
+**已實作，待 CI / 實測驗收**
 - Web App Manifest。
 - Service Worker。
 - App Shell 離線快取。
