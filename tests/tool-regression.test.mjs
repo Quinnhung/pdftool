@@ -114,3 +114,9 @@ test('all PDF file-driven tools use the shared drop helper', async () => {
     assert.doesNotMatch(source, new RegExp(`#${id}.*\\.onclick\\s*=`));
   }
 });
+
+test('app prepares the PDF engine before opening every PDF tool', async () => {
+  const source = await readTool('app.js');
+  assert.match(source, /async function prepareTool\(name\)\{\s*await loadPdfEngine\(\);/);
+  assert.match(source, /if\(name==='organize'\)await loadSortable\(\);/);
+});
