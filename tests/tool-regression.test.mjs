@@ -85,8 +85,12 @@ test('organizer page cards defer offscreen layout work', async () => {
 test('shared file drop supports tool-specific accept types and single-file mode', async () => {
   const source = await readTool('core.js');
   assert.match(source, /export function bindDrop\(id,cb,accept='application\/pdf,image\/jpeg,image\/png',multiple=true\)/);
-  assert.match(source, /cb\(multiple\?files:files\.slice\(0,1\)\)/);
-  assert.match(source, /pick\(multiple,accept,cb\)/);
+  assert.match(source, /const accepted=String\(accept\)\.split\(','\)/);
+  assert.match(source, /const valid=f=>accepted\.some/);
+  assert.match(source, /const good=files\.filter\(valid\)/);
+  assert.match(source, /檔案格式不符合此工具需求/);
+  assert.match(source, /cb\(multiple\?good:good\.slice\(0,1\)\)/);
+  assert.match(source, /pick\(multiple,accept,handleFiles\)/);
 });
 
 test('all PDF file-driven tools use the shared drop helper', async () => {
