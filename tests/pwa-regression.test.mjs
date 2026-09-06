@@ -12,12 +12,12 @@ test('PWA manifest and service worker wiring are present', async () => {
 
   assert.match(main, /navigator\.serviceWorker\.register\('\.\/sw\.js'/);
   assert.match(main, /scope: '\.\/'/);
-  assert.match(index, /rel="manifest" href="\.\/manifest\.webmanifest"/);
+  assert.match(index, /rel="manifest" href="\.\/manifest.webmanifest"/);
   assert.match(index, /theme-color/);
   assert.match(manifest, /"display": "standalone"/);
   assert.match(manifest, /"start_url": "\.\/?"/);
   assert.match(manifest, /"icons"/);
-  assert.match(sw, /CACHE_NAME = 'qu-pdf-workspace-v3\.1\.3'/);
+  assert.match(sw, /CACHE_NAME = 'qu-pdf-workspace-v3\.2\.1'/);
   assert.match(sw, /request\.mode === 'navigate'/);
   assert.match(sw, /caches\.match\(request\)/);
   assert.match(sw, /\(pdf\|jpe\?g\|png\)/);
