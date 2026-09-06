@@ -100,25 +100,32 @@
 # 四、V3.2 頁面工具擴充（目前階段）
 
 ## V3.2.0 — 頁面鏡像 ★★★☆☆
-**已實作，待 CI / 實測驗收**
-- 水平鏡像：左右翻轉。
-- 垂直鏡像：上下翻轉。
-- 雙向鏡像：左右＋上下翻轉。
-- 使用 pdf-lib page content transform，避免整份 PDF rasterize。
-- 保留原頁面尺寸與 Rotate 記錄。
-- 單一 PDF 拖放 / 點擊選檔。
-- 獨立輸出鏡像 PDF。
-- 若來源 PDF 有 Rotate，介面提示先透過 Organizer「Rotate 歸 0」。
-- 建立 lazy-load 與 regression coverage。
+**功能已建立，後續改為整合至 Organizer**
+- 水平、垂直、雙向鏡像能力已建立。
+- 使用 pdf-lib page content transform，不以整頁 rasterize。
+- 保留既有頁面尺寸與 Rotate 處理策略。
+- 初版曾以獨立工具呈現，已在 V3.2.1 改為 Organizer 內的頁面操作。
 
-## V3.2.1 — N-up / 2-up / 4-up 排版 ★★★★☆
+## V3.2.1 — Organizer Page Mirror Integration ★★★★☆
+**已實作，待 CI / 實測驗收**
+- 「頁面鏡像」不再佔用主工具列獨立入口。
+- 直接整合於「整理 / 合併」Workspace。
+- 可選取一頁或多頁後執行：水平鏡像、垂直鏡像、雙向鏡像、鏡像歸 0。
+- 鏡像狀態跟隨頁面一起排序、複製、Undo / Redo。
+- 預覽直接反映鏡像狀態。
+- 匯出時以 PDF 向量內容 transform 處理，不轉成截圖。
+- 與 Organizer 既有 Rotate 歸 0 / 保留 Rotate 選項共用。
+- 移除獨立 `mirror.js` 工具與 lazy-load 入口，降低工具數量與維護成本。
+
+## V3.2.2 — N-up / 2-up / 4-up 排版 ★★★★☆
 **下一項**
 - 2-up、4-up 頁面排列。
 - 自動計算版面與間距。
 - 支援直向 / 橫向輸出。
 - 維持 PDF 向量內容，不以截圖方式重製。
+- 優先與 Organizer Workspace 整合，而非再建立獨立頁面排列工具。
 
-## V3.2.2 — Page Tools UX Integration ★★★★★
+## V3.2.3 — Page Tools UX Integration ★★★★★
 **後續**
 - 將鏡像、尺寸、裁切、旋轉、頁碼等高頻頁面操作建立更一致的操作體驗。
 - 優先整合共用預覽、設定與輸出流程，而非增加更多零散工具。
