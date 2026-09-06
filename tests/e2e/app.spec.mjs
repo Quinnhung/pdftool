@@ -51,3 +51,12 @@ test('test-plan navigation remains reachable', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('link', { name: /測試驗收/ })).toHaveAttribute('href', './test-plan.html');
 });
+
+test('PWA manifest and service worker are available', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', './manifest.webmanifest');
+  await expect.poll(async () => page.evaluate(async () => {
+    const registration = await navigator.serviceWorker?.getRegistration();
+    return registration?.active?.scriptURL || '';
+  })).toContain('/sw.js');
+});
