@@ -19,36 +19,19 @@
 
 ---
 
-# 二、V3.0 架構升級（目前階段）
+# 二、V3.0 架構升級（已完成）
 
 ## V3.0.0 — Build System & Dependency Foundation ★★★★★
-
-目標：由目前可直接執行的瀏覽器模組架構，升級為可維護、可重現建置的前端專案。
-
-### 本版已完成
-- 導入 **Vite + npm**。
+- 導入 Vite + npm。
 - 建立 `package.json`，固定核心第三方套件版本。
-- PDF.js、pdf-lib、JSZip、SortableJS 改由專案依賴管理，不再以 runtime CDN 作為 V3 正式入口的核心依賴。
-- Tailwind 改由建置流程產生，移除 runtime Tailwind CDN 依賴。
+- PDF.js、pdf-lib、JSZip、SortableJS 改由專案依賴管理。
+- Tailwind 改由建置流程產生。
 - 建立本地 PDF.js worker bridge。
 - 建立基礎 CSP。
-- 保留現有 `js/` 模組與功能，採漸進式遷移，不一次重寫全部工具。
-- 新增 CI build workflow，後續用於自動驗證正式建置。
-
-### V3.0.1 必須補齊
-- 提交 `package-lock.json`，讓正式建置完全可重現。
-- CI 改用 `npm ci`。
-- 完成一次正式 `npm run build` 的 CI 驗證後，才視為 Build Foundation 完整通過。
-
-### 目前先不做
-- 不一次改寫所有工具。
-- 不改變已驗收的 PDF 操作邏輯。
-- 不引入 React / Vue 等大型 UI framework。
-
----
+- 保留現有 `js/` 模組與功能，採漸進式遷移。
+- 建立 CI build workflow。
 
 ## V3.0.1 — Dependency Lock & Lazy Load 全面化 ★★★★★
-
 - `package-lock.json` 固定依賴樹。
 - CI 改用 `npm ci`。
 - 所有非核心工具改為按需載入。
@@ -57,79 +40,61 @@
 - 保留 V2.8.5 已驗證的浮水印 lazy-load 隔離策略。
 
 ## V3.0.2 — PDF Core Service ★★★★★
-
-建立共用 PDF 核心層，集中：
-- PDF 載入與文件快取。
-- PDF.js 文件 / 頁面存取。
-- pdf-lib 匯出。
-- 頁面 Rotate 與視覺座標轉換。
-- 頁面尺寸與方向。
-- Blob / Object URL 生命週期。
-- 統一錯誤處理。
-
-目的：避免 Crop、Watermark、Page Number、Organize 等工具各自重複處理 Rotate / 座標。
+建立共用 PDF 核心層，集中 PDF 載入、快取、PDF.js / pdf-lib、Rotate、座標、尺寸方向、Blob URL 與錯誤處理。
 
 ## V3.0.3 — Render Manager ★★★★★
-
-建立共用 Render Manager：
-- PDF.js render queue。
-- render cancellation / sequence protection。
-- 預覽 Canvas 與 Overlay Canvas 分離。
-- 避免同一 Canvas 重複 render。
-- 預覽快取與換頁最佳化。
-- 拖曳 / 滑鼠移動等高頻事件不得重複啟動 PDF render。
+建立共用 render queue、cancellation / sequence protection、預覽快取與高頻事件保護。
 
 ## V3.0.4 — Memory & Large PDF ★★★★★
-
-- PDF.js document cache eviction。
-- Canvas / ImageBitmap / Blob URL 釋放。
-- 大檔案 / 高頁數提示。
-- 限制不必要的同時 render 數量。
-- Undo / Redo 記憶體使用量盤點。
-- 避免長時間使用後記憶體持續成長。
+完成 PDF.js cache eviction、Canvas / ImageBitmap / Blob URL 釋放、大檔案與高頁數處理及 Undo / Redo 記憶體盤點。
 
 ## V3.0.5 — Security Hardening ★★★★☆
-
-- 建立 Content Security Policy（CSP）。
-- 第三方套件版本固定。
-- 優先使用本地依賴，降低 CDN / supply-chain 風險。
-- 檢查 `innerHTML`、使用者輸入、localStorage 樣式資料的 XSS 風險。
-- 檔案類型與大小驗證。
-- 不建立不必要的網路 API / 上傳端點。
-- 安全錯誤訊息與使用者可見錯誤分離。
+完成 CSP、版本固定、本地依賴、輸入 / localStorage / innerHTML 安全檢查、檔案驗證與錯誤訊息分離。
 
 ## V3.0.6 — Automated Regression Test ★★★★★
-
-逐步將既有 `TEST_PLAN.md` 轉為可執行測試：
-- Core load / export。
-- 多 PDF / 跨檔案整理。
-- 快速分割：頁碼、範圍、奇數、偶數。
-- Crop：自由比例、固定比例、逐頁與全部套用。
-- Watermark / Stamp：文字、圖片、日期章、Rotate、45°、位置。
-- Page Number。
-- Undo / Redo。
-- Metadata / Size / Image 等既有工具回歸。
-
-目標：重要變更先跑自動化測試，再進人工驗收。
+逐步將既有 `TEST_PLAN.md` 轉為可執行測試，並納入 CI。
 
 ---
 
 # 三、V3.1 效能與離線體驗
 
 ## V3.1.0 — Performance Pass ★★★★☆
-- 首次載入速度。
-- Chunk / bundle 大小。
-- Thumbnail render 最佳化。
-- 大量頁面 Workspace 處理最佳化。
-- Render 與 export 的 progress UX。
+**已完成第一輪效能優化**
+- PDF cache pruning。
+- PDF → JPG 轉換資源釋放。
+- 大型 PDF / Organizer 預覽最佳化。
+- `IntersectionObserver` + PDF page cleanup。
+- Organizer export source-cache release。
+- 長文件 page card 使用 `content-visibility:auto`。
 
-## V3.1.1 — PWA / Offline ★★★★☆
+## V3.1.1 — Large PDF / Organizer Optimization ★★★★☆
+**已完成**
+- 視窗附近頁面優先 render。
+- 500px root margin。
+- 長文件預覽資源生命週期管理。
+- 避免完整虛擬化帶來的互動與拖曳風險。
+
+## V3.1.2 — Unified File Input UX ★★★★☆
+**已完成**
+- PDF 工具統一支援拖放與點擊選檔。
+- 共用 `bindDrop()`。
+- 工具指定檔案格式與單檔模式。
+- drag-over 視覺回饋。
+- 檔案格式驗證。
+- Organizer 維持多檔案 Workspace 拖放流程。
+
+## V3.1.3 — PWA / Offline ★★★★☆
+**目前階段**
+- Web App Manifest。
 - Service Worker。
-- 核心程式離線快取。
-- 可在無網路狀態使用已安裝版本。
-- 版本更新與 cache invalidation 策略。
+- App Shell 離線快取。
+- 首次線上使用後，可在無網路狀態重新開啟工作台。
+- 已載入的 JS / CSS / dynamic chunks 採 runtime cache，支援工具按需載入後離線使用。
+- Cache version / invalidation，避免新版長期使用舊資源。
+- 不快取使用者的 PDF / 圖片檔案，避免離線快取造成隱私與容量問題。
+- CI / E2E 驗證 Service Worker 與 Manifest wiring。
 
-> PWA 在 V3.0 架構穩定後才做，避免 Service Worker 增加除錯複雜度。
+> PWA 只負責「工作台程式本身」的離線能力；PDF 檔案仍維持瀏覽器本機處理，不上傳、不自動持久化。
 
 ---
 
