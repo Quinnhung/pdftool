@@ -56,7 +56,7 @@
 
 ---
 
-# 三、V3.1 效能與離線體驗
+# 三、V3.1 效能與離線體驗（已完成）
 
 ## V3.1.0 — Performance Pass ★★★★☆
 **已完成第一輪效能優化**
@@ -84,30 +84,46 @@
 - Organizer 維持多檔案 Workspace 拖放流程。
 
 ## V3.1.3 — PWA / Offline ★★★★☆
-**已實作，待 CI / 實測驗收**
+**已進入完成階段**
 - Web App Manifest。
 - Service Worker。
 - App Shell 離線快取。
-- 首次線上使用後，可在無網路狀態重新開啟工作台。
-- 已載入的 JS / CSS / dynamic chunks 採 runtime cache，支援工具按需載入後離線使用。
-- Cache version / invalidation，避免新版長期使用舊資源。
-- 不快取使用者的 PDF / 圖片檔案，避免離線快取造成隱私與容量問題。
-- CI / E2E 驗證 Service Worker 與 Manifest wiring。
+- 已載入的 JS / CSS / dynamic chunks runtime cache。
+- Cache version / invalidation。
+- 不快取使用者 PDF / 圖片檔案。
+- Manifest / Service Worker regression + E2E。
 
 > PWA 只負責「工作台程式本身」的離線能力；PDF 檔案仍維持瀏覽器本機處理，不上傳、不自動持久化。
 
 ---
 
-# 四、V3.2 頁面工具擴充
+# 四、V3.2 頁面工具擴充（目前階段）
 
-依效益與難度排序：
+## V3.2.0 — 頁面鏡像 ★★★☆☆
+**已實作，待 CI / 實測驗收**
+- 水平鏡像：左右翻轉。
+- 垂直鏡像：上下翻轉。
+- 雙向鏡像：左右＋上下翻轉。
+- 使用 pdf-lib page content transform，避免整份 PDF rasterize。
+- 保留原頁面尺寸與 Rotate 記錄。
+- 單一 PDF 拖放 / 點擊選檔。
+- 獨立輸出鏡像 PDF。
+- 若來源 PDF 有 Rotate，介面提示先透過 Organizer「Rotate 歸 0」。
+- 建立 lazy-load 與 regression coverage。
 
-1. **頁面鏡像** ★★★☆☆
-2. **N-up / 2-up / 4-up 排版** ★★★★☆
-3. **頁面工具整合 UX** ★★★★★
-4. 視需要加入更多高頻頁面操作，但須維持低維護成本。
+## V3.2.1 — N-up / 2-up / 4-up 排版 ★★★★☆
+**下一項**
+- 2-up、4-up 頁面排列。
+- 自動計算版面與間距。
+- 支援直向 / 橫向輸出。
+- 維持 PDF 向量內容，不以截圖方式重製。
 
-這些功能必須共用 V3.0 PDF Core / Coordinate / Render 架構，不各自建立新的座標邏輯。
+## V3.2.2 — Page Tools UX Integration ★★★★★
+**後續**
+- 將鏡像、尺寸、裁切、旋轉、頁碼等高頻頁面操作建立更一致的操作體驗。
+- 優先整合共用預覽、設定與輸出流程，而非增加更多零散工具。
+
+> 所有 V3.2 頁面工具必須共用 V3.0 PDF Core / Coordinate / Render 架構，不各自建立新的座標邏輯。
 
 ---
 
