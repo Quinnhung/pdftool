@@ -12,7 +12,6 @@ const mainEntry = entries.find(([, item]) => item.src === 'src/main.js')
   ?? entries.find(([key]) => /(?:^|\/)src\/main\.js$/.test(key))
   ?? entries.find(([key]) => /(?:^|\/)main\.js$/.test(key))
   ?? entries.find(([key]) => key === 'index.html')
-  // Fallback for Vite builds where the manifest only retains hashed HTML JS.
   ?? entries.find(([, item]) => /^assets\/index-[^/]+\.js$/.test(item.file ?? ''));
 
 if (!mainEntry) {
@@ -57,7 +56,7 @@ if (initialBytes > MAX_INITIAL_JS) {
   throw new Error(`Initial JS budget exceeded: ${initialBytes} bytes > ${MAX_INITIAL_JS} bytes`);
 }
 
-const expectedTools = ['organize', 'split', 'image', 'text', 'pagenum', 'compress', 'size', 'markdown', 'metadata', 'extract-images', 'crop', 'watermark-v285'];
+const expectedTools = ['organize', 'split', 'mirror', 'image', 'text', 'pagenum', 'compress', 'size', 'markdown', 'metadata', 'extract-images', 'crop', 'watermark-v285'];
 const missingTools = expectedTools.filter((name) => !entries.some(([key, item]) => key.includes(`js/${name}.js`) || item.file.includes(`js/${name}.`)));
 if (missingTools.length) throw new Error(`Missing lazy tool chunks: ${missingTools.join(', ')}`);
 
