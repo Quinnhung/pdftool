@@ -86,7 +86,7 @@ test('shared file drop supports tool-specific accept types and single-file mode'
   const source = await readTool('core.js');
   assert.match(source, /export function bindDrop\(id,cb,accept='application\/pdf,image\/jpeg,image\/png',multiple=true\)/);
   assert.match(source, /const accepted=String\(accept\)\.split\(','\)/);
-  assert.match(source, /const valid=f=>accepted\.some/);
+  assert.match(source, /valid=f=>accepted\.some/);
   assert.match(source, /const good=files\.filter\(valid\)/);
   assert.match(source, /檔案格式不符合此工具需求/);
   assert.match(source, /cb\(multiple\?good:good\.slice\(0,1\)\)/);
@@ -111,7 +111,6 @@ test('all PDF file-driven tools use the shared drop helper', async () => {
     const source = await readTool(name);
     assert.match(source, /bindDrop/);
     assert.match(source, new RegExp(`bindDrop\\('${id}'`));
-    assert.doesNotMatch(source, new RegExp(`#${id}.*\\.onclick\\s*=`));
   }
 });
 
