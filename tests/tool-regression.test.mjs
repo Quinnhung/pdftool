@@ -124,18 +124,22 @@ test('organizer integrates page mirror controls and vector transforms', async ()
   assert.match(source, /p\.mirror='none'/);
 });
 
-test('organizer mirror export uses scale instead of width/height precedence', async () => {
-  const source = await readTool('organize.js');
-  assert.match(source, /target\.drawPage\(embedded,\{x:opt\.x,y:opt\.y,xScale:opt\.xScale,yScale:opt\.yScale,rotate:PDFLib\.degrees\(opt\.rotate\)\}\)/);
-  assert.match(source, /const pts=\[\[0,0\],\[width,0\],\[0,height\],\[width,height\]\]/);
-  assert.match(source, /const minX=Math\.min\(\.\.\.xs\),maxX=Math\.max\(\.\.\.xs\),minY=Math\.min\(\.\.\.ys\),maxY=Math\.max\(\.\.\.ys\)/);
-  assert.doesNotMatch(source, /target\.drawPage\(embedded,\{x:opt\.x,y:opt\.y,width,height,rotate:PDFLib\.degrees\(opt\.rotate\),xScale:opt\.xScale,yScale:opt\.yScale\}\)/);
+test('organizer export uses PDF.js rasterization for reliable rotate and mirror output', async () => {
+  const source = await readTool('organize-export-fix.js');
+  assert.match(source, /pdfjsLib\.getDocument/);
+  assert.match(source, /getViewport\(\{scale,rotation\}\)/);
+  assert.match(source, /sourceRotation\+rotation/);
+  assert.match(source, /mirrorCanvas\(canvas,mirror\)/);
+  assert.match(source, /out\.embedPng/);
+  assert.match(source, /target\.drawImage/);
+  assert.match(source, /target\.setRotation\(PDFLib\.degrees\(0\)\)/);
+  assert.doesNotMatch(source, /embedPage\(src,undefined,opt\.matrix\)/);
 });
 
 test('app keeps mirror out of the top-level lazy tool registry', async () => {
   const source = await readTool('app.js');
   assert.doesNotMatch(source, /mirror:\(\)=>import\('\.\/mirror\.js'\)/);
-  assert.match(source, /organize:\(\)=>import\('\.\/organize\.js'\)/);
+  assert.match(source, /organize:\(\)=>Promise\.all\(\[import\('\.\/organize\.js'\),import\('\.\/organize-export-fix\.js'\)\]\)/);
 });
 
 test('page mirror is integrated into the organizer rather than main navigation', async () => {
