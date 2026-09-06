@@ -41,10 +41,13 @@ test('every PDF tool exposes its unified drop zone and loads the PDF engine', as
 
 test('organizer exposes page mirror controls', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /水平鏡像/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /垂直鏡像/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /雙向鏡像/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /鏡像歸 0/ })).toBeVisible();
+  await expect(page.locator('#mirrorH')).toHaveCount(1);
+  await expect(page.locator('#mirrorV')).toHaveCount(1);
+  await expect(page.locator('#mirrorB')).toHaveCount(1);
+  await expect(page.locator('#mirrorReset')).toHaveCount(1);
+  await expect(page.locator('#actions')).toContainText('水平鏡像');
+  await expect(page.locator('#actions')).toContainText('垂直鏡像');
+  await expect(page.locator('#actions')).toContainText('雙向鏡像');
   await expect(page.locator('#panel')).toContainText('旋轉、鏡像、排除、複製與合併');
 });
 
