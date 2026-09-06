@@ -89,10 +89,24 @@ test('shared file drop supports tool-specific accept types and single-file mode'
   assert.match(source, /pick\(multiple,accept,cb\)/);
 });
 
-test('file-driven tools use the shared drop helper', async () => {
-  for (const [name,id] of [['split.js','splitDrop'],['compress.js','cpDrop'],['size.js','szDrop']]) {
+test('all PDF file-driven tools use the shared drop helper', async () => {
+  const tools = [
+    ['split.js','splitDrop'],
+    ['compress.js','cpDrop'],
+    ['size.js','szDrop'],
+    ['image.js','imgDrop'],
+    ['text.js','textDrop'],
+    ['pagenum.js','pnDrop'],
+    ['markdown.js','mdDrop'],
+    ['metadata.js','metaDrop'],
+    ['extract-images.js','exDrop'],
+    ['crop.js','cropDrop'],
+    ['watermark-v285.js','wmDrop']
+  ];
+  for (const [name,id] of tools) {
     const source = await readTool(name);
     assert.match(source, /bindDrop/);
     assert.match(source, new RegExp(`bindDrop\\('${id}'`));
+    assert.doesNotMatch(source, new RegExp(`#${id}.*\\.onclick\\s*=`));
   }
 });
