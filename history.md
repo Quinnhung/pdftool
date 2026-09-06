@@ -6,8 +6,11 @@
 - **Organizer 長文件 DOM / layout 效能：** 頁面卡片加入 CSS `content-visibility:auto`，讓視窗外頁面延後 layout / paint 工作，降低長文件初始渲染負擔。
 - 加入 `contain-intrinsic-size:320px 420px` 作為離屏頁面保留的估算尺寸，避免因延後渲染造成版面高度劇烈變動。
 - 保留既有 DOM 結構、SortableJS 跨檔拖曳、選取與 IntersectionObserver 預覽機制，不採用高風險的完整虛擬化。
-- 新增回歸測試，保護 Organizer 離屏 layout optimization CSS。
-- `package.json`、網站標題與頁首版本同步至 **V3.1.2**。
+- **統一 PDF 工具檔案加入 UX：** Split、Compress、Page Size、PDF → 圖片、文字提取、Page Number、PDF → Markdown、Metadata、圖片擷取、Crop、Watermark / Stamp 全部改用共用 `bindDrop()`，支援拖放與點擊選檔。
+- `bindDrop()` 統一提供 drag-over 視覺回饋、工具指定檔案類型、單檔模式，以及拖放檔案格式驗證。
+- Organizer 原有檔案拖放流程維持不變，與單檔 PDF 工具的加入體驗形成一致操作模式。
+- 新增回歸測試，保護 shared file drop、各 PDF 工具綁定與檔案格式驗證。
+- `package.json`、網站標題與頁首版本維持 **V3.1.2**。
 
 ## 2026-09-04 — V3.1.1
 - **大型 PDF / Organizer 預覽效能：** 頁面縮圖改採 `IntersectionObserver`，只優先渲染視窗附近的頁面，避免長文件一次建立大量 PDF.js render task 與 Canvas。
