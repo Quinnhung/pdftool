@@ -120,3 +120,26 @@ test('app prepares the PDF engine before opening every PDF tool', async () => {
   assert.match(source, /async function prepareTool\(name\)\{\s*await loadPdfEngine\(\);/);
   assert.match(source, /if\(name==='organize'\)await loadSortable\(\);/);
 });
+
+test('page mirror exposes all three modes and uses PDF content transforms', async () => {
+  const source = await readTool('mirror.js');
+  assert.match(source, /horizontal/);
+  assert.match(source, /vertical/);
+  assert.match(source, /both/);
+  assert.match(source, /xScale:-1/);
+  assert.match(source, /yScale:-1/);
+  assert.match(source, /target\.drawPage\(embedded,mirrorPageTransform/);
+  assert.match(source, /target\.setRotation\(src\.getRotation\(\)\)/);
+  assert.match(source, /bindDrop\('mirrorDrop'/);
+});
+
+test('app registers page mirror as a lazy-loaded tool', async () => {
+  const source = await readTool('app.js');
+  assert.match(source, /mirror:\(\)=>import\('\.\/mirror\.js'\)\.then\(m=>m\.renderMirror\)/);
+});
+
+test('page mirror is visible in the main tool navigation', async () => {
+  const source = await readSource('index.html');
+  assert.match(source, /data-tool="mirror"/);
+  assert.match(source, />頁面鏡像<\/button>/);
+});
