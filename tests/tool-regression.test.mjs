@@ -124,6 +124,14 @@ test('organizer integrates page mirror controls and vector transforms', async ()
   assert.match(source, /p\.mirror='none'/);
 });
 
+test('organizer mirror export uses scale instead of width/height precedence', async () => {
+  const source = await readTool('organize.js');
+  assert.match(source, /target\.drawPage\(embedded,\{x:opt\.x,y:opt\.y,xScale:opt\.xScale,yScale:opt\.yScale,rotate:PDFLib\.degrees\(opt\.rotate\)\}\)/);
+  assert.match(source, /const pts=\[\[0,0\],\[width,0\],\[0,height\],\[width,height\]\]/);
+  assert.match(source, /const minX=Math\.min\(\.\.\.xs\),maxX=Math\.max\(\.\.\.xs\),minY=Math\.min\(\.\.\.ys\),maxY=Math\.max\(\.\.\.ys\)/);
+  assert.doesNotMatch(source, /target\.drawPage\(embedded,\{x:opt\.x,y:opt\.y,width,height,rotate:PDFLib\.degrees\(opt\.rotate\),xScale:opt\.xScale,yScale:opt\.yScale\}\)/);
+});
+
 test('app keeps mirror out of the top-level lazy tool registry', async () => {
   const source = await readTool('app.js');
   assert.doesNotMatch(source, /mirror:\(\)=>import\('\.\/mirror\.js'\)/);
