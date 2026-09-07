@@ -17,14 +17,15 @@
 - V3.2.3 第三階段：Page Number / Page Size / Metadata 也改用共用選檔後狀態。
 - V3.2.3 第四階段：建立 `setToolBusy()` 共用處理狀態，並先套用至 PDF 圖片擷取工具，形成五狀態 UX 第一個完整案例。
 - V3.2.3 第五階段：`bindDrop()` 在單檔模式自動同步 selected-file 狀態，並由 App Shell 統一主要輸出操作的 busy / aria-busy 行為。
+- V3.2.3 第六階段：建立 `UI_STATE_MATRIX.md`，正式定義五狀態驗收規格與四種 viewport 回歸矩陣；完成 Watermark / Stamp 靜態盤點。
 
 ### 現在優先做什麼
-1. **完成五狀態 UI 一致性**：未加入 → 已加入 → 處理中 → 完成／無結果 → 失敗。
-2. **繼續檢查複雜工具**：Watermark / Stamp 等特殊流程，必要時再做工具專屬處理，不破壞既有預覽與輸出。
-3. **建立工具 UI 驗收矩陣**：逐工具確認檔案、處理、完成、失敗與重試行為。
-4. **統一輸出與主要按鈕語意**：避免不同工具各自使用不同的執行中呈現。
-5. **Responsive 回歸**：桌面寬螢幕、筆電、手機直向、手機橫向。
-6. **Organizer 驗收**：頁面編輯、排序、Rotate、Mirror、N-up、Undo / Redo、Export 均需回歸。
+1. **進行四種 viewport 實機回歸**：桌面寬螢幕、筆電、手機直向、手機橫向。
+2. **完成 Watermark / Stamp 實機驗收**：特別確認 selected-file、處理中鎖定、成功／失敗與重試。
+3. **完成所有工具五狀態驗收矩陣**，把「程式已具備」與「瀏覽器實測」分開記錄。
+4. **完成 Organizer 全流程回歸**：加入 → 排序 → Rotate → Mirror → N-up → Undo / Redo → Export。
+5. **補上 Playwright responsive smoke coverage**，優先覆蓋主要入口與高風險操作。
+6. **完成輸出／結果區一致性檢查**，不為了統一而破壞工具專屬工作區。
 7. **完成 V3.2.3 驗收後才決定是否拆 V3.2.4；不要提前進入 V3.3。**
 
 ### 未來方向
@@ -167,10 +168,12 @@
 - `bindDrop()` 單檔模式自動同步 selected-file 狀態。
 - App Shell 新增 `bindActionState()`，統一主要輸出操作的 busy / `aria-busy` 與自動恢復。
 - Crop 的目前頁／全部頁輸出操作納入共用處理鎖定。
+- Watermark / Stamp 完成靜態盤點，確認其 PDF Drop Zone 可直接繼承共用 selected-file 狀態，既有預覽與輸出邏輯不需重寫。
+- 建立 `UI_STATE_MATRIX.md`，將五狀態、工具盤點、四種 viewport 與完成條件正式文件化。
 
 ### 尚待完成
-- Watermark / Stamp 等特殊工具的五狀態細節檢查。
-- 工具 UI 五狀態驗收矩陣。
+- Watermark / Stamp 瀏覽器實機驗收。
+- 工具 UI 五狀態「實機」驗收矩陣。
 - 完整輸出／結果區一致性檢查。
 - 桌面寬螢幕、筆電、手機直向、手機橫向回歸。
 - Organizer 全流程回歸。
@@ -184,6 +187,7 @@
 - 共用 Core 元件優先於各工具自行實作。
 - 處理中必須防止重複執行；失敗後保留可重試狀態。
 - 完成回饋要能明確告知輸出是否已產生，以及下一步如何取得結果。
+- 靜態盤點與實機驗收分開記錄，避免「程式碼看起來正確」被誤認為「UX 已驗收」。
 
 ## V3.2.4 — Organizer Mobile / Workspace 深度優化 ★★★★★
 **候補；只有 V3.2.3 驗收後確認必要才啟動。**
