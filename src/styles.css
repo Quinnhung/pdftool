@@ -19,6 +19,65 @@ body{margin:0;font-family:Inter,"Noto Sans TC",system-ui,sans-serif;background:#
 .page:hover{transform:translateY(-2px)}
 .page.selected{outline:3px solid #2563eb;box-shadow:0 8px 18px #2563eb33}
 .page.excluded{opacity:.45}
-.mini{font-size:12px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+.mini{font-size:12px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;white-space:nowrap}
+.mini:disabled{opacity:.4;cursor:not-allowed}
 .dark .mini{background:#0f172a;color:#e2e8f0;border-color:#475569}
 .sortable-ghost{opacity:.25}
+
+/* V3.2.3 — common responsive workspace language */
+.tool{min-height:40px}
+#panel>div:first-child h2{letter-spacing:-.01em}
+#actions{scroll-margin-top:76px}
+#actions>div{min-height:32px}
+#actions .mini{min-height:34px}
+#actions #count{font-variant-numeric:tabular-nums}
+#selectionHint{white-space:nowrap}
+#pages{min-width:0}
+
+/* The workspace is the primary surface; controls must never cover it. */
+@media (max-width:767px){
+  main{overflow-x:hidden}
+  nav[aria-label="PDF 工具"]{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:4px;scrollbar-width:thin}
+  nav[aria-label="PDF 工具"] .tool{flex:0 0 auto;min-height:42px}
+  #panel{padding:12px}
+  #actions{
+    position:static!important;
+    display:flex;
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    align-items:stretch;
+    gap:6px;
+    padding:6px;
+    margin-top:12px;
+    box-shadow:none;
+    border-radius:12px;
+    scrollbar-width:thin;
+  }
+  #actions>div{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+  }
+  #actions>span{flex:0 0 auto}
+  #selectionHint{order:20;padding:0 4px}
+  #actions .mini{min-height:38px;padding:7px 9px}
+  #actions .ml-auto{margin-left:0!important}
+  #pages .page-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #panel>div:first-child{gap:10px}
+  #panel>div:first-child .flex.gap-2{width:100%}
+  #panel>div:first-child .flex.gap-2 button{flex:1}
+  #panel .sticky.bottom-3{
+    position:static!important;
+    margin-top:14px;
+    box-shadow:none;
+    padding:8px;
+  }
+  #panel .sticky.bottom-3>div{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #panel .sticky.bottom-3 #export{grid-column:1/-1}
+  #panel .sticky.bottom-3 button{min-height:42px}
+}
+
+@media (min-width:768px){
+  /* Keep the desktop action row close to the workspace without creating a footer-like obstruction. */
+  #panel .sticky.bottom-3{position:sticky;bottom:12px}
+}
