@@ -146,10 +146,22 @@ test('organizer export supports 1-up, 2-up and 4-up A4 layouts', async () => {
   assert.match(source, /target\.drawImage\(image/);
 });
 
-test('app keeps mirror out of the top-level lazy tool registry', async () => {
+test('organizer UX groups page actions and disables selection-dependent actions', async () => {
+  const source = await readTool('organize-ux.js');
+  assert.match(source, /makeGroup\('選取'/);
+  assert.match(source, /makeGroup\('排序'/);
+  assert.match(source, /makeGroup\('頁面變形'/);
+  assert.match(source, /makeGroup\('頁面管理'/);
+  assert.match(source, /\['front','back','rot','mirrorH','mirrorV','mirrorB','mirrorReset','dup','exc'\]/);
+  assert.match(source, /button\.disabled=count===0/);
+  assert.match(source, /已選取，可直接套用頁面操作/);
+});
+
+test('app keeps mirror out of the top-level lazy tool registry and composes organizer UX layers', async () => {
   const source = await readTool('app.js');
   assert.doesNotMatch(source, /mirror:\(\)=>import\('\.\/mirror\.js'\)/);
-  assert.match(source, /organize:\(\)=>Promise\.all\(\[import\('\.\/organize\.js'\),import\('\.\/organize-export-fix\.js'\)\]\)/);
+  assert.match(source, /organize:\(\)=>Promise\.all\(\[import\('\.\/organize\.js'\),import\('\.\/organize-export-fix\.js'\),import\('\.\/organize-ux\.js'\)\]\)/);
+  assert.match(source, /ux\.wrapOrganize\(fix\.wrapOrganize\(base\.renderOrganize\)\)/);
 });
 
 test('page mirror is integrated into the organizer rather than main navigation', async () => {
