@@ -43,11 +43,25 @@ export function setToolBusy(button,busy,label='處理中…'){
     if(button.dataset.idleLabel)button.textContent=button.dataset.idleLabel;
   }
 }
+export function bindActionState(button,label='處理中…'){
+  if(!button||button.dataset.actionStateBound)return;
+  button.dataset.actionStateBound='1';
+  button.addEventListener('click',()=>{
+    if(button.disabled)return;
+    setToolBusy(button,true,label);
+    const status=$('#status');
+    let done=false;
+    const finish=()=>{if(done)return;done=true;setToolBusy(button,false);obs?.disconnect()};
+    const obs=status?new MutationObserver(finish):null;
+    obs?.observe(status,{attributes:true,childList:true,subtree:true,characterData:true});
+    setTimeout(finish,45000);
+  },true);
+}
 export function bindDrop(id,cb,accept='application/pdf,image/jpeg,image/png',multiple=true){
   const e=$('#'+id);if(!e)return;
   normalizeDropUI(e,accept);
   const accepted=String(accept).split(',').map(x=>x.trim()).filter(Boolean),valid=f=>accepted.some(a=>a.endsWith('/*')?f.type.startsWith(a.slice(0,-1)):a.startsWith('.')?f.name.toLowerCase().endsWith(a.toLowerCase()):f.type===a);
-  const handleFiles=files=>{const good=files.filter(valid);if(files.length&&!good.length)return toast('檔案格式不符合此工具需求');cb(multiple?good:good.slice(0,1))};
+  const handleFiles=files=>{const good=files.filter(valid);if(files.length&&!good.length)return toast('檔案格式不符合此工具需求');if(good.length&&!multiple)setDropFileState(id,good[0],accept);cb(multiple?good:good.slice(0,1))};
   ['dragenter','dragover'].forEach(t=>e.addEventListener(t,x=>{x.preventDefault();x.stopPropagation();e.classList.add('drag')}));
   ['dragleave','drop'].forEach(t=>e.addEventListener(t,x=>{x.preventDefault();x.stopPropagation();e.classList.remove('drag')}));
   e.addEventListener('drop',x=>handleFiles([...x.dataTransfer.files]));
