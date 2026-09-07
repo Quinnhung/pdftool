@@ -39,7 +39,7 @@ test('every PDF tool exposes its unified drop zone and loads the PDF engine', as
   expect(errors).toEqual([]);
 });
 
-test('organizer exposes page mirror and N-up export controls', async ({ page }) => {
+test('organizer exposes grouped page controls and N-up export controls', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#mirrorH')).toHaveCount(1);
   await expect(page.locator('#mirrorV')).toHaveCount(1);
@@ -56,6 +56,14 @@ test('organizer exposes page mirror and N-up export controls', async ({ page }) 
   await expect(page.locator('#actions')).toContainText('水平鏡像');
   await expect(page.locator('#actions')).toContainText('垂直鏡像');
   await expect(page.locator('#actions')).toContainText('雙向鏡像');
+  await expect(page.locator('#actions')).toContainText('選取');
+  await expect(page.locator('#actions')).toContainText('排序');
+  await expect(page.locator('#actions')).toContainText('頁面變形');
+  await expect(page.locator('#actions')).toContainText('頁面管理');
+  await expect(page.locator('#selectionHint')).toHaveText('請先點選頁面');
+  await expect(page.locator('#rot')).toBeDisabled();
+  await expect(page.locator('#mirrorH')).toBeDisabled();
+  await expect(page.locator('#dup')).toBeDisabled();
   await expect(page.locator('#panel')).toContainText('旋轉、鏡像、排除、複製與合併');
 });
 
