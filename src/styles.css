@@ -33,6 +33,12 @@ body{margin:0;font-family:Inter,"Noto Sans TC",system-ui,sans-serif;background:#
 #actions #count{font-variant-numeric:tabular-nums}
 #selectionHint{white-space:nowrap}
 #pages{min-width:0}
+.ux-output-bar{gap:8px!important}
+.ux-output-bar #export{font-weight:600}
+.ux-nup-panel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding:8px 10px;border:1px solid #dbe2ea;border-radius:12px;background:#fff}
+.ux-nup-toggle{display:none}
+.ux-nup-content{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dark .ux-nup-panel{border-color:#334155;background:#0f172a}
 
 /* The workspace is the primary surface; controls must never cover it. */
 @media (max-width:767px){
@@ -66,18 +72,27 @@ body{margin:0;font-family:Inter,"Noto Sans TC",system-ui,sans-serif;background:#
   #panel>div:first-child{gap:10px}
   #panel>div:first-child .flex.gap-2{width:100%}
   #panel>div:first-child .flex.gap-2 button{flex:1}
-  #panel .sticky.bottom-3{
+  #panel .ux-output-bar{
     position:static!important;
-    margin-top:14px;
+    margin-top:10px;
+    padding:6px;
     box-shadow:none;
-    padding:8px;
+    display:grid!important;
+    grid-template-columns:1fr 1fr;
   }
-  #panel .sticky.bottom-3>div{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  #panel .sticky.bottom-3 #export{grid-column:1/-1}
-  #panel .sticky.bottom-3 button{min-height:42px}
+  #panel .ux-output-bar>span{grid-column:1/-1}
+  #panel .ux-output-bar>div{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #panel .ux-output-bar #export{grid-column:1/-1}
+  #panel .ux-output-bar button{min-height:42px}
+  .ux-nup-panel{display:block;padding:6px 8px}
+  .ux-nup-toggle{display:block;width:100%;min-height:40px;text-align:left}
+  .ux-nup-content{margin-top:6px;padding:6px 0 2px;border-top:1px solid #e2e8f0}
+  .ux-nup-content[hidden]{display:none}
+  .ux-nup-content>span,.ux-nup-content>label,.ux-nup-content>select,.ux-nup-content>input{max-width:100%}
+  .ux-nup-content label{min-height:38px}
 }
 
 @media (min-width:768px){
   /* Keep the desktop action row close to the workspace without creating a footer-like obstruction. */
-  #panel .sticky.bottom-3{position:sticky;bottom:12px}
+  #panel .ux-output-bar{position:sticky;bottom:12px}
 }
