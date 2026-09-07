@@ -22,6 +22,14 @@ function normalizeDropUI(e,accept){
   e.dataset.accept=accept;
   e.innerHTML=`<div class="text-3xl" aria-hidden="true">📄</div><b class="drop-label">${copy.title}</b><div class="mt-1 text-xs text-slate-500">${copy.hint}</div>${copy.format?`<div class="mt-1 text-xs text-slate-400">${copy.format}</div>`:''}`;
 }
+export function setDropFileState(id,file,accept='application/pdf'){
+  const e=$('#'+id);if(!e)return;
+  const types=String(accept).split(',').map(x=>x.trim().toLowerCase());
+  const hasImage=types.some(x=>x==='image/*'||x==='image/jpeg'||x==='image/png'||x.endsWith('.jpg')||x.endsWith('.jpeg')||x.endsWith('.png'));
+  const isPdf=String(file?.type).toLowerCase()==='application/pdf';
+  e.classList.add('has-file');
+  e.innerHTML=`<div class="text-3xl" aria-hidden="true">${isPdf?'📄':'🖼️'}</div><b class="drop-file-name" title="${esc(file?.name||'')}">${esc(file?.name||'')}</b><div class="mt-1 text-xs text-slate-500">${isPdf?'已選擇 PDF':hasImage?'已選擇圖片':'已選擇檔案'}</div><div class="mt-1 text-xs text-blue-600">點擊可重新選擇</div>`;
+}
 export function bindDrop(id,cb,accept='application/pdf,image/jpeg,image/png',multiple=true){
   const e=$('#'+id);if(!e)return;
   normalizeDropUI(e,accept);
