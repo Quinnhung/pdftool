@@ -1,4 +1,4 @@
-import {$,toast,bindDrop,download} from './core.js';
+import {$,toast,bindDrop,setDropFileState,download} from './core.js';
 
 export function parseSplitGroup(text,total){
   if(!text.trim())return null;
@@ -17,9 +17,9 @@ export function parseSplitGroup(text,total){
 }
 
 export function renderSplit(ctx){
-  $('#panel').innerHTML=`<div class="tool-shell"><div class="tool-head"><h2 class="text-xl font-bold">快速分割</h2><p class="mt-1 text-sm text-slate-500">已知頁碼時快速產出 PDF。支援單頁、逗號列表、頁碼範圍；分號可一次產生多份。</p></div><div class="tool-section"><div id="splitDrop" class="drop cursor-pointer rounded-2xl p-8 text-center"><div class="text-3xl">✂️</div><b class="drop-label">拖放 PDF 到這裡</b><div id="splitName" class="mt-1 text-xs text-slate-500">或點擊選擇檔案</div></div></div><div class="tool-section grid gap-4 sm:grid-cols-2"><label class="text-sm font-medium">分割規則<input id="ranges" class="mt-2 w-full rounded-lg border p-3" placeholder="例如：1-3;4-6;8,10-12 或 1,3,5"></label><div class="flex flex-wrap items-end gap-2"><button class="mini rule" data-v="odd">奇數頁</button><button class="mini rule" data-v="even">偶數頁</button><button class="mini rule" data-v="half1">前半段</button><button class="mini rule" data-v="half2">後半段</button></div></div><div class="tool-note rounded-lg bg-slate-50 p-3 text-xs text-slate-600">規則說明：<b>1,3,5</b>＝同一份 PDF 的第 1、3、5 頁；<b>1-3</b>＝第 1～3 頁；<b>1-3;4-6</b>＝產生兩份 PDF。</div><div class="tool-output"><button id="doSplit" class="tool-primary rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white">快速分割</button></div></div>`;
+  $('#panel').innerHTML=`<div class="tool-shell"><div class="tool-head"><h2 class="text-xl font-bold">快速分割</h2><p class="mt-1 text-sm text-slate-500">已知頁碼時快速產出 PDF。支援單頁、逗號列表、頁碼範圍；分號可一次產生多份。</p></div><div class="tool-section"><div id="splitDrop" class="drop cursor-pointer rounded-2xl p-8 text-center"></div></div><div class="tool-section grid gap-4 sm:grid-cols-2"><label class="text-sm font-medium">分割規則<input id="ranges" class="mt-2 w-full rounded-lg border p-3" placeholder="例如：1-3;4-6;8,10-12 或 1,3,5"></label><div class="flex flex-wrap items-end gap-2"><button class="mini rule" data-v="odd">奇數頁</button><button class="mini rule" data-v="even">偶數頁</button><button class="mini rule" data-v="half1">前半段</button><button class="mini rule" data-v="half2">後半段</button></div></div><div class="tool-note rounded-lg bg-slate-50 p-3 text-xs text-slate-600">規則說明：<b>1,3,5</b>＝同一份 PDF 的第 1、3、5 頁；<b>1-3</b>＝第 1～3 頁；<b>1-3;4-6</b>＝產生兩份 PDF。</div><div class="tool-output"><button id="doSplit" class="tool-primary rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white">快速分割</button></div></div>`;
   let file=null;
-  bindDrop('splitDrop',f=>{file=f[0];$('#splitName').textContent=file?.name||''},'application/pdf',false);
+  bindDrop('splitDrop',f=>{file=f[0];setDropFileState('splitDrop',file,'application/pdf')},'application/pdf',false);
   document.querySelectorAll('.rule').forEach(b=>b.onclick=async()=>{
     if(!file)return toast('請先選擇 PDF');
     const n=(await ctx.getPDF(file)).numPages;
