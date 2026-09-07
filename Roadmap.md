@@ -15,14 +15,16 @@
 - V3.2.3 第一階段：Responsive Workspace 基礎調整、Mobile 工具列、Organizer 固定區域降低遮擋。
 - V3.2.3 第二階段：建立 `setDropFileState()` 共用選檔後狀態，並套用至 Split / Compress / Image / Text / Markdown 等單檔工具。
 - V3.2.3 第三階段：Page Number / Page Size / Metadata 也改用共用選檔後狀態。
+- V3.2.3 第四階段：建立 `setToolBusy()` 共用處理狀態，並先套用至 PDF 圖片擷取工具，形成五狀態 UX 第一個完整案例。
 
 ### 現在優先做什麼
-1. **完成 V3.2.3 全站 UI / UX 一致性掃描**：逐工具檢查標題、說明、檔案區、設定、主要按鈕、輸出、Toast / 錯誤狀態。
-2. **清理剩餘各工具的手寫 UI**：凡能由 Core 共用元件處理者，優先共用，不再各自維護。
-3. **建立工具 UI 驗收矩陣**：記錄每個工具在檔案未加入、已加入、處理中、完成、失敗五種狀態的預期行為。
-4. **Responsive 回歸**：桌面寬螢幕、筆電、手機直向、手機橫向。
-5. **Organizer 驗收**：頁面編輯、排序、Rotate、Mirror、N-up、Undo / Redo、Export 均需回歸。
-6. **完成後才決定是否拆 V3.2.4**；不要在 V3.2.3 未驗收前新增 V3.3 功能。
+1. **繼續完成五狀態 UI 一致性**：未加入 → 已加入 → 處理中 → 完成／無結果 → 失敗。
+2. **優先清理複雜工具**：Crop / Watermark / Stamp，檢查選檔、處理鎖定、完成與失敗回饋。
+3. **統一輸出與主要按鈕語意**：避免不同工具各自使用不同的執行中、完成與錯誤呈現。
+4. **建立工具 UI 驗收矩陣**，明確記錄各工具五種狀態的預期行為。
+5. **Responsive 回歸**：桌面寬螢幕、筆電、手機直向、手機橫向。
+6. **Organizer 驗收**：頁面編輯、排序、Rotate、Mirror、N-up、Undo / Redo、Export 均需回歸。
+7. **完成 V3.2.3 驗收後才決定是否拆 V3.2.4；不要提前進入 V3.3。**
 
 ### 未來方向
 - **V3.2.4（候補）**：Organizer Mobile / Workspace 深度優化；只有驗收證明仍有空間問題才啟動。
@@ -66,7 +68,7 @@
 - 所有非核心工具改為按需載入。
 - 首頁只載入 Core 與目前選擇的工具。
 - 大型工具模組不在首次開啟時全部下載。
-- 保留 V2.8.5 已驗證的浮水印 lazy-load 隔離策略。
+- 保留浮水印 lazy-load 隔離策略。
 
 ## V3.0.2 — PDF Core Service ★★★★★
 建立共用 PDF 核心層，集中 PDF 載入、快取、PDF.js / pdf-lib、Rotate、座標、尺寸方向、Blob URL 與錯誤處理。
@@ -88,7 +90,6 @@
 # 三、V3.1 效能與離線體驗（已完成）
 
 ## V3.1.0 — Performance Pass ★★★★☆
-**已完成第一輪效能優化**
 - PDF cache pruning。
 - PDF → JPG 轉換資源釋放。
 - 大型 PDF / Organizer 預覽最佳化。
@@ -97,14 +98,12 @@
 - 長文件 page card 使用 `content-visibility:auto`。
 
 ## V3.1.1 — Large PDF / Organizer Optimization ★★★★☆
-**已完成**
 - 視窗附近頁面優先 render。
 - 500px root margin。
 - 長文件預覽資源生命週期管理。
 - 避免完整虛擬化帶來的互動與拖曳風險。
 
 ## V3.1.2 — Unified File Input UX ★★★★☆
-**已完成**
 - PDF 工具統一支援拖放與點擊選檔。
 - 共用 `bindDrop()`。
 - 工具指定檔案格式與單檔模式。
@@ -113,7 +112,6 @@
 - Organizer 維持多檔案 Workspace 拖放流程。
 
 ## V3.1.3 — PWA / Offline ★★★★☆
-**已完成**
 - Web App Manifest。
 - Service Worker。
 - App Shell 離線快取。
@@ -164,12 +162,13 @@
 - 共用 selected-file 狀態 `setDropFileState()`。
 - Split / Compress / Image / Text / Markdown 已採用共用 selected-file 狀態。
 - Page Number / Page Size / Metadata 已採用共用 selected-file 狀態。
+- Core 新增 `setToolBusy()`，先於 PDF 圖片擷取工具落地「處理中」鎖定與狀態回饋。
 
 ### 尚待完成
-- 逐工具 UI / UX consistency sweep。
-- 清理剩餘手寫檔案選擇狀態，尤其是複雜工具（如 Crop / Watermark）需個別判斷。
+- 逐工具五狀態 consistency sweep：未加入／已加入／處理中／完成／失敗。
+- 清理剩餘手寫檔案選擇狀態，尤其 Crop / Watermark / Stamp 等複雜工具。
 - 統一設定區、主要操作、輸出區與回饋狀態。
-- 建立五狀態 UI 驗收矩陣：未加入／已加入／處理中／完成／失敗。
+- 建立工具 UI 驗收矩陣。
 - 完成桌面寬螢幕、筆電、手機直向、手機橫向回歸。
 - Organizer 全流程回歸。
 - Playwright responsive smoke coverage。
@@ -180,6 +179,8 @@
 - 低頻設定不長時間佔據 Workspace。
 - Mobile-first，而非 desktop 縮小版。
 - 共用 Core 元件優先於各工具自行實作。
+- 處理中必須防止重複執行；失敗後保留可重試狀態。
+- 完成回饋要能明確告知輸出是否已產生，以及下一步如何取得結果。
 
 ## V3.2.4 — Organizer Mobile / Workspace 深度優化 ★★★★★
 **候補；只有 V3.2.3 驗收後確認必要才啟動。**
@@ -195,10 +196,25 @@
 # 五、V3.3+ 中長期功能（暫緩）
 
 ## 文件比較 / 差異檢視
-**暫緩，等待 V3.2.3 UI / UX 與回歸基礎完成。**
-- PDF 頁面視覺比較。
-- 文字層差異。
-- 差異頁面摘要。
-- 適合桌面大螢幕的雙欄比較 Workspace。
+**暫緩，等待 V3.2.3 UI / UX 與回歸基礎完成後再評估。**
 
-> 新功能進入條件：高實用性、可維護、能沿用既有 Core / UI 架構，且不犧牲本機處理與效能定位。
+候選方向：
+- PDF A / PDF B 並排比較。
+- 頁面差異快速定位。
+- 文字差異與視覺差異摘要。
+- 差異頁輸出。
+
+此功能複雜度較高，必須先確認現有工具的狀態模型、預覽與輸出架構足以支撐，再進入規劃。
+
+---
+
+# 六、開發順序與維護規則
+
+1. **先修穩定性，再修 UX，再加功能。**
+2. 優先建立 Core 共用能力，避免各工具複製相同邏輯。
+3. 不改動已驗證的 PDF 核心輸出流程，除非有明確 bug 或驗收需求。
+4. 每個工具至少考慮：未加入、已加入、處理中、完成、失敗五種狀態。
+5. 任何 UI 改動都必須檢查桌面與手機，不把 desktop layout 直接縮小當成 Responsive。
+6. Organizer 是全站 UX 的主要驗證場域。
+7. **每次正式實作都必須同步更新 `history.md` 與 `Roadmap.md`**，讓後續接手者能立即知道「已完成什麼、現在做什麼、下一步做什麼」。
+8. V3.2.3 驗收完成前，不啟動新的大型功能支線。
