@@ -16,12 +16,13 @@
 - V3.2.3 第二階段：建立 `setDropFileState()` 共用選檔後狀態，並套用至 Split / Compress / Image / Text / Markdown 等單檔工具。
 - V3.2.3 第三階段：Page Number / Page Size / Metadata 也改用共用選檔後狀態。
 - V3.2.3 第四階段：建立 `setToolBusy()` 共用處理狀態，並先套用至 PDF 圖片擷取工具，形成五狀態 UX 第一個完整案例。
+- V3.2.3 第五階段：`bindDrop()` 在單檔模式自動同步 selected-file 狀態，並由 App Shell 統一主要輸出操作的 busy / aria-busy 行為。
 
 ### 現在優先做什麼
-1. **繼續完成五狀態 UI 一致性**：未加入 → 已加入 → 處理中 → 完成／無結果 → 失敗。
-2. **優先清理複雜工具**：Crop / Watermark / Stamp，檢查選檔、處理鎖定、完成與失敗回饋。
-3. **統一輸出與主要按鈕語意**：避免不同工具各自使用不同的執行中、完成與錯誤呈現。
-4. **建立工具 UI 驗收矩陣**，明確記錄各工具五種狀態的預期行為。
+1. **完成五狀態 UI 一致性**：未加入 → 已加入 → 處理中 → 完成／無結果 → 失敗。
+2. **繼續檢查複雜工具**：Watermark / Stamp 等特殊流程，必要時再做工具專屬處理，不破壞既有預覽與輸出。
+3. **建立工具 UI 驗收矩陣**：逐工具確認檔案、處理、完成、失敗與重試行為。
+4. **統一輸出與主要按鈕語意**：避免不同工具各自使用不同的執行中呈現。
 5. **Responsive 回歸**：桌面寬螢幕、筆電、手機直向、手機橫向。
 6. **Organizer 驗收**：頁面編輯、排序、Rotate、Mirror、N-up、Undo / Redo、Export 均需回歸。
 7. **完成 V3.2.3 驗收後才決定是否拆 V3.2.4；不要提前進入 V3.3。**
@@ -163,13 +164,15 @@
 - Split / Compress / Image / Text / Markdown 已採用共用 selected-file 狀態。
 - Page Number / Page Size / Metadata 已採用共用 selected-file 狀態。
 - Core 新增 `setToolBusy()`，先於 PDF 圖片擷取工具落地「處理中」鎖定與狀態回饋。
+- `bindDrop()` 單檔模式自動同步 selected-file 狀態。
+- App Shell 新增 `bindActionState()`，統一主要輸出操作的 busy / `aria-busy` 與自動恢復。
+- Crop 的目前頁／全部頁輸出操作納入共用處理鎖定。
 
 ### 尚待完成
-- 逐工具五狀態 consistency sweep：未加入／已加入／處理中／完成／失敗。
-- 清理剩餘手寫檔案選擇狀態，尤其 Crop / Watermark / Stamp 等複雜工具。
-- 統一設定區、主要操作、輸出區與回饋狀態。
-- 建立工具 UI 驗收矩陣。
-- 完成桌面寬螢幕、筆電、手機直向、手機橫向回歸。
+- Watermark / Stamp 等特殊工具的五狀態細節檢查。
+- 工具 UI 五狀態驗收矩陣。
+- 完整輸出／結果區一致性檢查。
+- 桌面寬螢幕、筆電、手機直向、手機橫向回歸。
 - Organizer 全流程回歸。
 - Playwright responsive smoke coverage。
 
