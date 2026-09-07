@@ -2,6 +2,15 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能、安全性與 UI/UX 升級階段。
 
+## 2026-09-07 — V3.2.3 UI / UX 整併第六階段：五狀態驗收矩陣與 Watermark / Stamp 盤點
+- 建立 `UI_STATE_MATRIX.md`，正式定義全站五狀態 UX：**未加入 → 已加入 → 處理中 → 完成／無結果 → 失敗／重試**。
+- 以目前 Core / App Shell 實作進行靜態盤點，確認 Crop、Watermark / Stamp 等特殊工具已繼承共用單檔選檔與主要操作 busy 行為。
+- Watermark 使用既有 `bindDrop(..., false)`，因此已自動取得共用 selected-file Drop Zone；不改動其預覽、拖曳定位、Rotate 座標轉換與 PDF 輸出邏輯。
+- Watermark 的成功／失敗仍維持工具專屬 Toast；本階段不強迫特殊工具改成統一結果版型。
+- 驗收矩陣明確區分「程式已具備」與「瀏覽器實機已驗證」，避免把靜態盤點誤認為完成驗收。
+- 同時定義 Desktop Wide、Laptop、Mobile Portrait、Mobile Landscape 四種 Responsive 回歸尺寸，以及每工具最小操作流程。
+- V3.2.3 尚未結案；下一步進入四種 viewport 實機回歸與 Organizer 全流程驗收。
+
 ## 2026-09-07 — V3.2.3 UI / UX 整併第五階段：共用處理狀態與單檔選檔自動同步
 - 延續第四階段，將五狀態 UX 從單一工具案例提升為全站共用基礎。
 - `js/core.js` 的 `bindDrop()` 在單檔模式下自動套用 `setDropFileState()`，因此 Crop 等仍使用共用 `bindDrop()` 的複雜工具也會取得一致的已選檔狀態。
@@ -78,19 +87,3 @@
 - 移除獨立 `mirror.js`、lazy-load 入口與主工具列項目，降低工具數量與維護成本。
 
 ## 2026-09-06 — V3.2.0
-- **頁面工具擴充：頁面鏡像**正式加入主工具列。
-- 支援 **水平鏡像（左右翻轉）**、**垂直鏡像（上下翻轉）**、**雙向鏡像**。
-- 初版使用 pdf-lib page content transform；後續在 V3.2.1 整合 Organizer 時改採已驗證穩定的輸出策略。
-- 支援拖放 / 點擊選擇單一 PDF，輸出獨立鏡像 PDF。
-
-## 2026-09-06 — V3.1.3
-- **PWA / Offline：** 新增 Web App Manifest，支援以獨立 Web App 形式啟動工作台。
-- 新增 Service Worker，建立 App Shell 離線快取；首次線上使用後，可在無網路狀態重新開啟工作台。
-- 已載入的 JS / CSS / dynamic chunks 採 runtime cache，支援工具按需載入後離線使用。
-- 建立 cache version / invalidation 機制，新版啟用時清理舊版快取。
-- **隱私原則：** Service Worker 不快取使用者的 PDF / 圖片檔案，仍維持「免上傳、本機處理」定位。
-
-## 2026-09-05 — V3.1.2
-- **Organizer 長文件 DOM / layout 效能：** 頁面卡片加入 CSS `content-visibility:auto`，讓視窗外頁面延後 layout / paint 工作，降低長文件初始渲染負擔。
-- **統一 PDF 工具檔案加入 UX：** Split、Compress、Page Size、PDF → 圖片、文字提取、Page Number、PDF → Markdown、Metadata、圖片擷取、Crop、Watermark / Stamp 全部改用共用 `bindDrop()`，支援拖放與點擊選檔。
-- `bindDrop()` 統一提供 drag-over 視覺回饋、工具指定檔案類型、單檔模式，以及拖放檔案格式驗證。
