@@ -1,6 +1,6 @@
 {
   "name": "qu-pdf-workspace",
-  "version": "3.2.2",
+  "version": "3.2.3",
   "private": true,
   "description": "Qu's PDF 工作台 — browser-local PDF workspace",
   "type": "module",
