@@ -39,16 +39,36 @@ test('every PDF tool exposes its unified drop zone and loads the PDF engine', as
   expect(errors).toEqual([]);
 });
 
-test('organizer exposes page mirror controls', async ({ page }) => {
+test('organizer exposes page mirror and N-up export controls', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#mirrorH')).toHaveCount(1);
   await expect(page.locator('#mirrorV')).toHaveCount(1);
   await expect(page.locator('#mirrorB')).toHaveCount(1);
   await expect(page.locator('#mirrorReset')).toHaveCount(1);
+  await expect(page.locator('#nupControls')).toHaveCount(1);
+  await expect(page.locator('#nupMode')).toHaveValue('1');
+  await expect(page.locator('#nupMode option')).toHaveCount(3);
+  await expect(page.locator('#nupMode option[value="2"]')).toHaveText('2-up');
+  await expect(page.locator('#nupMode option[value="4"]')).toHaveText('4-up');
+  await expect(page.locator('#nupOrientation')).toHaveValue('auto');
+  await expect(page.locator('#nupGap')).toHaveValue('8');
+  await expect(page.locator('#nupMargin')).toHaveValue('12');
   await expect(page.locator('#actions')).toContainText('水平鏡像');
   await expect(page.locator('#actions')).toContainText('垂直鏡像');
   await expect(page.locator('#actions')).toContainText('雙向鏡像');
   await expect(page.locator('#panel')).toContainText('旋轉、鏡像、排除、複製與合併');
+});
+
+test('N-up controls accept portrait and landscape selections', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#nupMode').selectOption('2');
+  await page.locator('#nupOrientation').selectOption('portrait');
+  await expect(page.locator('#nupMode')).toHaveValue('2');
+  await expect(page.locator('#nupOrientation')).toHaveValue('portrait');
+  await page.locator('#nupOrientation').selectOption('landscape');
+  await expect(page.locator('#nupOrientation')).toHaveValue('landscape');
+  await page.locator('#nupMode').selectOption('4');
+  await expect(page.locator('#nupMode')).toHaveValue('4');
 });
 
 test('theme toggle changes the document theme', async ({ page }) => {
