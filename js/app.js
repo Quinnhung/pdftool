@@ -1,4 +1,4 @@
-import {$,$$,state,toast,undo,redo,readFiles,esc,getPDF} from './core.js';
+import {$,$$,state,toast,undo,redo,readFiles,esc,getPDF,bindActionState} from './core.js';
 
 // V3.0.4: keep the application shell lightweight. Vendor engines are loaded
 // only when a tool actually needs them; feature modules remain dynamic imports.
@@ -33,7 +33,8 @@ function applyToolShell(name){
   panel.querySelectorAll('input,select,textarea').forEach(el=>el.classList.add('tool-control'));
   const buttons=[...panel.querySelectorAll('button')].filter(b=>!b.classList.contains('mini'));
   const primary=buttons.at(-1);
-  if(primary)primary.classList.add('tool-primary');
+  if(primary){primary.classList.add('tool-primary');bindActionState(primary)}
+  panel.querySelectorAll('#cropGoCurrent,#cropGoAll').forEach(b=>bindActionState(b));
 }
 
 export async function render(){const toolName=state.tool;$$('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===toolName));let fn;try{await prepareTool(toolName);fn=await getTool(toolName)}catch(e){console.error(e);$('#panel').innerHTML=`<div class="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700"><b>此工具載入失敗</b><p class="mt-2 text-sm">${esc(e.message)}</p><p class="mt-2 text-xs">其他 PDF 工具仍可繼續使用。</p></div>`;return}if(state.tool!==toolName)return;if(!fn){$('#panel').innerHTML='<div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-800">找不到此工具，請重新整理頁面。</div>';return}try{fn({render,addFiles,undo:()=>undo(render),redo:()=>redo(render),toast,esc,getPDF});applyToolShell(toolName)}catch(e){console.error(e);$('#panel').innerHTML=`<div class="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700"><b>工具初始化失敗</b><p class="mt-2 text-sm">${esc(e.message)}</p><button id="reload" class="mt-3 rounded-lg bg-red-600 px-4 py-2 text-white" type="button">重新整理</button></div>`;$('#reload').onclick=()=>location.reload()}}
