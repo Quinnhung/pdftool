@@ -30,6 +30,19 @@ export function setDropFileState(id,file,accept='application/pdf'){
   e.classList.add('has-file');
   e.innerHTML=`<div class="text-3xl" aria-hidden="true">${isPdf?'📄':'🖼️'}</div><b class="drop-file-name" title="${esc(file?.name||'')}">${esc(file?.name||'')}</b><div class="mt-1 text-xs text-slate-500">${isPdf?'已選擇 PDF':hasImage?'已選擇圖片':'已選擇檔案'}</div><div class="mt-1 text-xs text-blue-600">點擊可重新選擇</div>`;
 }
+export function setToolBusy(button,busy,label='處理中…'){
+  if(!button)return;
+  if(busy){
+    if(!button.dataset.idleLabel)button.dataset.idleLabel=button.textContent.trim();
+    button.disabled=true;
+    button.setAttribute('aria-busy','true');
+    button.textContent=label;
+  }else{
+    button.disabled=false;
+    button.removeAttribute('aria-busy');
+    if(button.dataset.idleLabel)button.textContent=button.dataset.idleLabel;
+  }
+}
 export function bindDrop(id,cb,accept='application/pdf,image/jpeg,image/png',multiple=true){
   const e=$('#'+id);if(!e)return;
   normalizeDropUI(e,accept);
