@@ -2,6 +2,16 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能、安全性與 UI/UX 升級階段。
 
+## 2026-09-07 — V3.2.3 UI / UX 整併第三階段：剩餘單檔工具選檔狀態清理
+- 延續前兩階段，繼續清理各工具自行撰寫的「已選擇檔案」UI。
+- `js/pagenum.js` 改用 Core `setDropFileState()`，並移除「📄 選擇 PDF」的客製化初始內容。
+- `js/size.js` 改用 Core `setDropFileState()`，移除自行產生檔名顯示的 HTML。
+- `js/metadata.js` 改用 Core `setDropFileState()`，保留 Metadata 資訊區作為工具專屬結果資訊。
+- 至此，主要單檔 PDF 工具的選檔後狀態已逐步收斂到同一套 UI 心智模型。
+- 保留 Metadata、頁碼預覽等工具本身的特殊工作區，不強迫所有工具使用完全相同的版型。
+- 本階段仍只調整 UI / UX 與共用狀態，不改變 PDF 實際處理與輸出邏輯。
+- 下一階段重點轉為剩餘工具盤點、按鈕／設定區／輸出區一致性，以及 Responsive 回歸驗收。
+
 ## 2026-09-07 — V3.2.3 UI / UX 整併第二階段：共用檔案狀態與工具頁一致性
 - 延續第一階段 Responsive Workspace 調整，開始處理各工具頁「同功能、不同呈現」的細節差異。
 - `js/core.js` 新增共用 `setDropFileState()`，統一單檔工具在「已選擇檔案」後的顯示狀態。
