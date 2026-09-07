@@ -2,12 +2,23 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能與安全性升級階段。
 
+## 2026-09-07 — V3.2.2
+- **Organizer 新增 N-up 輸出版面**，不新增獨立工具入口。
+- 支援 **單頁（1-up）、2-up、4-up**。
+- 2-up 支援 **自動、直向、橫向**；4-up 採 2×2 排列。
+- 2-up / 4-up 使用 **A4 輸出頁**，頁面維持等比例縮放並置中，不裁切。
+- 新增可調整的 **頁面間距與外框邊界**，預設為 8 pt / 12 pt。
+- N-up 僅作用於最後輸出版面，不改變 Workspace 中原頁的排序、Rotate、Mirror 或排除狀態。
+- 延續已驗證的 Rotate / Mirror 輸出流程。
+- 新增 regression / E2E coverage，並同步 PWA cache version 至 V3.2.2。
+- `package.json`、網站標題與頁首版本同步至 **V3.2.2**。
+
 ## 2026-09-06 — V3.2.1
 - **頁面鏡像改為整合進「整理 / 合併」**，不再佔用主工具列獨立入口。
 - 在 Organizer 選取頁面後，可直接執行 **水平鏡像、垂直鏡像、雙向鏡像、鏡像歸 0**。
 - 鏡像狀態跟隨頁面一起排序、複製、Undo / Redo，並在頁面縮圖與頁面資訊中反映目前狀態。
-- 匯出時使用 pdf-lib page content transform，維持 PDF 向量內容，不將整頁 rasterize。
-- 與 Organizer 原有 Rotate 歸 0 / 保留 Rotate 選項共用，集中處理頁面方向與座標。
+- 匯出時採目前已驗證穩定的 PDF.js raster → PNG → PDF 流程，實際驗證 Rotate 0°／90°／180°／270° 與水平／垂直／雙向鏡像均可正常顯示。
+- 與 Organizer 原有 Rotate 歸 0 / 保留 Rotate 選項共用。
 - 移除獨立 `mirror.js`、lazy-load 入口與主工具列項目，降低工具數量與維護成本。
 - 更新 regression / E2E coverage、bundle lazy-tool 清單與 PWA cache version。
 - `package.json`、網站標題與頁首版本同步至 **V3.2.1**。
@@ -15,11 +26,9 @@
 ## 2026-09-06 — V3.2.0
 - **頁面工具擴充：頁面鏡像**正式加入主工具列。
 - 支援 **水平鏡像（左右翻轉）**、**垂直鏡像（上下翻轉）**、**雙向鏡像**。
-- 使用 pdf-lib 的 page content transform 直接處理 PDF 頁面內容，不將整份 PDF 重新 rasterize 成圖片，維持原 PDF 頁面尺寸與向量內容。
+- 初版使用 pdf-lib page content transform；後續在 V3.2.1 整合 Organizer 時改採已驗證穩定的輸出策略。
 - 支援拖放 / 點擊選擇單一 PDF，輸出獨立鏡像 PDF。
-- 若來源頁面帶有 Rotate 記錄，保留原 Rotate；介面明確提示先使用 Organizer「Rotate 歸 0」可降低不同閱讀器的方向差異。
 - 新增 page mirror lazy-load 與 regression coverage。
-- `package.json`、網站標題與頁首版本同步至 **V3.2.0**。
 
 ## 2026-09-06 — V3.1.3
 - **PWA / Offline：** 新增 Web App Manifest，支援以獨立 Web App 形式啟動工作台。
@@ -28,7 +37,6 @@
 - 建立 cache version / invalidation 機制，新版啟用時清理舊版快取。
 - **隱私原則：** Service Worker 不快取使用者的 PDF / 圖片檔案，仍維持「免上傳、本機處理」定位。
 - 新增 Node regression 與 Playwright E2E 驗證 Manifest / Service Worker wiring。
-- `package.json`、網站標題與頁首版本同步至 **V3.1.3**。
 
 ## 2026-09-05 — V3.1.2
 - **Organizer 長文件 DOM / layout 效能：** 頁面卡片加入 CSS `content-visibility:auto`，讓視窗外頁面延後 layout / paint 工作，降低長文件初始渲染負擔。
