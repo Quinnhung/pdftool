@@ -2,6 +2,15 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能、安全性與 UI/UX 升級階段。
 
+## 2026-09-07 — V3.2.3 UI / UX 整併第一階段
+- 開始依 Roadmap 進行全站 Responsive Workspace UI 基礎整併。
+- 建立共通 UI 規則：工具按鈕最低觸控高度、disabled 狀態、操作列間距與工作區優先原則。
+- 手機版主工具列改為可水平滑動，避免大量工具按鈕擠壓版面。
+- Organizer 的頁面操作列在手機版不再固定 sticky，避免佔據／遮擋主要頁面編輯空間。
+- Organizer 底部「Undo / Redo / 匯出」區在手機版改為一般文流區塊，匯出按鈕獨立成較明確的主要操作，避免大型浮動面板持續覆蓋 Workspace。
+- 桌面版保留接近 Workspace 的 sticky 操作能力，但降低其對編輯區的干擾。
+- 保留既有功能與操作邏輯，這一階段以低風險 CSS / Responsive 調整為主。
+
 ## 2026-09-07 — Roadmap 調整：UI / UX 整併優先
 - 根據實際使用回饋，暫緩直接進入 V3.3 文件比較功能。
 - 新增 **V3.2.3「全站 UI / UX 一致性整併」**，將目前各工具「大致相同但細節不一致」的介面重新統一。
@@ -21,8 +30,6 @@
 - 新增可調整的 **頁面間距與外框邊界**，預設為 8 pt / 12 pt。
 - N-up 僅作用於最後輸出版面，不改變 Workspace 中原頁的排序、Rotate、Mirror 或排除狀態。
 - 延續已驗證的 Rotate / Mirror 輸出流程。
-- 新增 regression / E2E coverage，並同步 PWA cache version 至 V3.2.2。
-- `package.json`、網站標題與頁首版本同步至 **V3.2.2**。
 
 ## 2026-09-06 — V3.2.1
 - **頁面鏡像改為整合進「整理 / 合併」**，不再佔用主工具列獨立入口。
@@ -31,15 +38,12 @@
 - 匯出時採目前已驗證穩定的 PDF.js raster → PNG → PDF 流程，實際驗證 Rotate 0°／90°／180°／270° 與水平／垂直／雙向鏡像均可正常顯示。
 - 與 Organizer 原有 Rotate 歸 0 / 保留 Rotate 選項共用。
 - 移除獨立 `mirror.js`、lazy-load 入口與主工具列項目，降低工具數量與維護成本。
-- 更新 regression / E2E coverage、bundle lazy-tool 清單與 PWA cache version。
-- `package.json`、網站標題與頁首版本同步至 **V3.2.1**。
 
 ## 2026-09-06 — V3.2.0
 - **頁面工具擴充：頁面鏡像**正式加入主工具列。
 - 支援 **水平鏡像（左右翻轉）**、**垂直鏡像（上下翻轉）**、**雙向鏡像**。
 - 初版使用 pdf-lib page content transform；後續在 V3.2.1 整合 Organizer 時改採已驗證穩定的輸出策略。
 - 支援拖放 / 點擊選擇單一 PDF，輸出獨立鏡像 PDF。
-- 新增 page mirror lazy-load 與 regression coverage。
 
 ## 2026-09-06 — V3.1.3
 - **PWA / Offline：** 新增 Web App Manifest，支援以獨立 Web App 形式啟動工作台。
@@ -47,12 +51,8 @@
 - 已載入的 JS / CSS / dynamic chunks 採 runtime cache，支援工具按需載入後離線使用。
 - 建立 cache version / invalidation 機制，新版啟用時清理舊版快取。
 - **隱私原則：** Service Worker 不快取使用者的 PDF / 圖片檔案，仍維持「免上傳、本機處理」定位。
-- 新增 Node regression 與 Playwright E2E 驗證 Manifest / Service Worker wiring。
 
 ## 2026-09-05 — V3.1.2
 - **Organizer 長文件 DOM / layout 效能：** 頁面卡片加入 CSS `content-visibility:auto`，讓視窗外頁面延後 layout / paint 工作，降低長文件初始渲染負擔。
-- 加入 `contain-intrinsic-size:320px 420px` 作為離屏頁面保留的估算尺寸，避免因延後渲染造成版面高度劇烈變動。
-- 保留既有 DOM 結構、SortableJS 跨檔拖曳、選取與 IntersectionObserver 預覽機制，不採用高風險的完整虛擬化。
 - **統一 PDF 工具檔案加入 UX：** Split、Compress、Page Size、PDF → 圖片、文字提取、Page Number、PDF → Markdown、Metadata、圖片擷取、Crop、Watermark / Stamp 全部改用共用 `bindDrop()`，支援拖放與點擊選檔。
 - `bindDrop()` 統一提供 drag-over 視覺回饋、工具指定檔案類型、單檔模式，以及拖放檔案格式驗證。
-- Organizer 原有檔案拖放流程維持不變，與單檔 PDF 工具的加入體驗形成一致操作模式。
