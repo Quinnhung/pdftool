@@ -14,13 +14,15 @@
 - V3.2.0～V3.2.2：Mirror 整合 Organizer、N-up 1/2/4-up。
 - V3.2.3 第一階段：Responsive Workspace 基礎調整、Mobile 工具列、Organizer 固定區域降低遮擋。
 - V3.2.3 第二階段：建立 `setDropFileState()` 共用選檔後狀態，並套用至 Split / Compress / Image / Text / Markdown 等單檔工具。
+- V3.2.3 第三階段：Page Number / Page Size / Metadata 也改用共用選檔後狀態。
 
 ### 現在優先做什麼
 1. **完成 V3.2.3 全站 UI / UX 一致性掃描**：逐工具檢查標題、說明、檔案區、設定、主要按鈕、輸出、Toast / 錯誤狀態。
 2. **清理剩餘各工具的手寫 UI**：凡能由 Core 共用元件處理者，優先共用，不再各自維護。
-3. **Responsive 回歸**：桌面寬螢幕、筆電、手機直向、手機橫向。
-4. **Organizer 驗收**：頁面編輯、排序、Rotate、Mirror、N-up、Undo / Redo、Export 均需回歸。
-5. **完成後才決定是否拆 V3.2.4**；不要在 V3.2.3 未驗收前新增 V3.3 功能。
+3. **建立工具 UI 驗收矩陣**：記錄每個工具在檔案未加入、已加入、處理中、完成、失敗五種狀態的預期行為。
+4. **Responsive 回歸**：桌面寬螢幕、筆電、手機直向、手機橫向。
+5. **Organizer 驗收**：頁面編輯、排序、Rotate、Mirror、N-up、Undo / Redo、Export 均需回歸。
+6. **完成後才決定是否拆 V3.2.4**；不要在 V3.2.3 未驗收前新增 V3.3 功能。
 
 ### 未來方向
 - **V3.2.4（候補）**：Organizer Mobile / Workspace 深度優化；只有驗收證明仍有空間問題才啟動。
@@ -41,7 +43,7 @@
 - 新工具採模組化、隔離與按需載入，避免單一工具錯誤拖垮整站。
 - **全站操作介面必須有一致的資訊層級、按鈕語意、間距、群組方式與回饋。**
 - **手機版不是桌面版的縮小版；需要針對觸控、可視範圍與固定區域重新設計。**
-- 每次正式更新都要同步更新 `history.md`，並通過既有回歸驗收。
+- 每次正式更新都要同步更新 `history.md` 與 `Roadmap.md`，並通過既有回歸驗收。
 - 不為了「功能數量」而增加低頻、高風險功能。
 
 ---
@@ -160,13 +162,15 @@
 - Responsive Workspace 第一階段。
 - 共用 Drop Zone 初始文字與格式提示。
 - 共用 selected-file 狀態 `setDropFileState()`。
-- Split / Compress / Image / Text / Markdown 已開始採用共用 selected-file 狀態。
+- Split / Compress / Image / Text / Markdown 已採用共用 selected-file 狀態。
+- Page Number / Page Size / Metadata 已採用共用 selected-file 狀態。
 
 ### 尚待完成
 - 逐工具 UI / UX consistency sweep。
-- 清理剩餘手寫檔案選擇狀態。
+- 清理剩餘手寫檔案選擇狀態，尤其是複雜工具（如 Crop / Watermark）需個別判斷。
 - 統一設定區、主要操作、輸出區與回饋狀態。
-- 完成四種 viewport 回歸。
+- 建立五狀態 UI 驗收矩陣：未加入／已加入／處理中／完成／失敗。
+- 完成桌面寬螢幕、筆電、手機直向、手機橫向回歸。
 - Organizer 全流程回歸。
 - Playwright responsive smoke coverage。
 
