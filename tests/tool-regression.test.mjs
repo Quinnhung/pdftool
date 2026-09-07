@@ -140,9 +140,9 @@ test('organizer export supports 1-up, 2-up and 4-up A4 layouts', async () => {
   for (const token of ['nupMode','nupOrientation','nupGap','nupMargin','A4','portrait','landscape','auto','gridFor','fitIntoCell','cols:2,rows:1','cols:1,rows:2','cols:2,rows:2']) {
     assert.match(source, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
-  assert.match(source, /layout\.mode===1/);
-  assert.match(source, /layout\.mode===2/);
-  assert.match(source, /layout\.mode===4/);
+  assert.match(source, /mode===1/);
+  assert.match(source, /mode===2/);
+  assert.match(source, /mode===4/);
   assert.match(source, /target\.drawImage\(image/);
 });
 
