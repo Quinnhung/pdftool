@@ -4,7 +4,7 @@ function selectedCount(){return state.selected.size}
 
 function makeGroup(label,ids){
   const group=document.createElement('div');
-  group.className='flex flex-wrap items-center gap-1 rounded-lg border bg-slate-50/80 p-1 dark:bg-slate-950/80';
+  group.className='ux-action-group flex flex-wrap items-center gap-1 rounded-lg border bg-slate-50/80 p-1 dark:bg-slate-950/80';
   const title=document.createElement('span');
   title.className='px-1.5 text-[11px] font-semibold text-slate-500';
   title.textContent=label;
@@ -26,6 +26,38 @@ function updateActionState(){
   if(countEl)countEl.textContent=String(count);
   const hint=document.getElementById('selectionHint');
   if(hint)hint.textContent=count?'已選取，可直接套用頁面操作':'請先點選頁面';
+}
+
+function refineOutputArea(){
+  const nup=document.getElementById('nupControls');
+  const commandbar=document.getElementById('export')?.closest('.sticky.bottom-3');
+  if(commandbar){
+    commandbar.classList.add('ux-output-bar');
+    if(nup&&nup.parentElement===commandbar){
+      commandbar.parentElement?.insertBefore(nup,commandbar);
+    }
+  }
+  if(nup&&!nup.dataset.uxReady){
+    nup.dataset.uxReady='1';
+    nup.classList.add('ux-nup-panel');
+    const toggle=document.createElement('button');
+    toggle.type='button';
+    toggle.id='nupToggle';
+    toggle.className='ux-nup-toggle rounded-lg border px-3 py-2 text-sm font-medium';
+    toggle.textContent='輸出版面設定';
+    const content=document.createElement('div');
+    content.className='ux-nup-content';
+    while(nup.firstChild)content.append(nup.firstChild);
+    nup.append(toggle,content);
+    const sync=()=>{
+      const compact=window.matchMedia('(max-width: 767px)').matches;
+      content.hidden=compact&&!nup.classList.contains('open');
+      toggle.setAttribute('aria-expanded',String(!content.hidden));
+    };
+    toggle.onclick=()=>{nup.classList.toggle('open');sync()};
+    window.addEventListener('resize',sync,{passive:true});
+    sync();
+  }
 }
 
 function install(){
@@ -54,6 +86,7 @@ function install(){
 
   actions.addEventListener('click',()=>setTimeout(updateActionState,0));
   document.getElementById('pages')?.addEventListener('click',()=>setTimeout(updateActionState,0));
+  refineOutputArea();
   updateActionState();
 }
 
