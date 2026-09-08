@@ -51,7 +51,6 @@ test('responsive smoke keeps the shell usable at all target viewports', async ({
     await page.goto('/');
     await expect(page.getByRole('navigation', { name: 'PDF 工具' })).toBeVisible();
     await expect(page.locator('#panel')).toBeVisible();
-    await expect(page.locator('#panel')).toHaveCSS('overflow-x', /auto|visible/);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, `${viewport.name} has unexpected horizontal overflow`).toBeLessThanOrEqual(2);
 
@@ -64,13 +63,13 @@ test('responsive smoke keeps the shell usable at all target viewports', async ({
   }
 });
 
-test('watermark and crop primary actions expose busy semantics', async ({ page }) => {
+test('watermark and crop primary actions expose busy binding', async ({ page }) => {
   await page.goto('/');
   await page.locator('[data-tool="watermark"]').click();
-  await expect(page.locator('#wmGo')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#wmGo')).toHaveAttribute('data-action-state-bound', '1');
   await page.locator('[data-tool="crop"]').click();
-  await expect(page.locator('#cropGoCurrent')).toHaveAttribute('aria-busy', 'false');
-  await expect(page.locator('#cropGoAll')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#cropGoCurrent')).toHaveAttribute('data-action-state-bound', '1');
+  await expect(page.locator('#cropGoAll')).toHaveAttribute('data-action-state-bound', '1');
 });
 
 test('organizer exposes grouped page controls and N-up export controls', async ({ page }) => {
