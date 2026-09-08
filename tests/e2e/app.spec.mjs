@@ -2,6 +2,12 @@ import { test, expect } from '@playwright/test';
 
 const tools = ['organize','split','compress','size','crop','image','text','markdown','extractImages','metadata','watermark','pagenum'];
 const dropZones = { organize:'drop', split:'splitDrop', compress:'cpDrop', size:'szDrop', crop:'cropDrop', image:'imgDrop', text:'textDrop', markdown:'mdDrop', extractImages:'exDrop', metadata:'metaDrop', watermark:'wmDrop', pagenum:'pnDrop' };
+const viewports = [
+  { name: 'desktop-wide', width: 1440, height: 900 },
+  { name: 'laptop', width: 1280, height: 800 },
+  { name: 'mobile-portrait', width: 390, height: 844 },
+  { name: 'mobile-landscape', width: 844, height: 390 }
+];
 
 test('homepage boots and exposes all PDF tools', async ({ page }) => {
   const errors = [];
@@ -37,6 +43,34 @@ test('every PDF tool exposes its unified drop zone and loads the PDF engine', as
     await expect.poll(() => page.evaluate(() => Boolean(window.pdfjsLib && window.PDFLib))).toBe(true);
   }
   expect(errors).toEqual([]);
+});
+
+test('responsive smoke keeps the shell usable at all target viewports', async ({ page }) => {
+  for (const viewport of viewports) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto('/');
+    await expect(page.getByRole('navigation', { name: 'PDF 工具' })).toBeVisible();
+    await expect(page.locator('#panel')).toBeVisible();
+    await expect(page.locator('#panel')).toHaveCSS('overflow-x', /auto|visible/);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${viewport.name} has unexpected horizontal overflow`).toBeLessThanOrEqual(2);
+
+    await page.locator('[data-tool="watermark"]').click();
+    await expect(page.locator('#wmDrop')).toBeVisible();
+    await expect(page.locator('#wmGo')).toBeVisible();
+
+    await page.locator('[data-tool="crop"]').click();
+    await expect(page.locator('#cropDrop')).toBeVisible();
+  }
+});
+
+test('watermark and crop primary actions expose busy semantics', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-tool="watermark"]').click();
+  await expect(page.locator('#wmGo')).toHaveAttribute('aria-busy', 'false');
+  await page.locator('[data-tool="crop"]').click();
+  await expect(page.locator('#cropGoCurrent')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#cropGoAll')).toHaveAttribute('aria-busy', 'false');
 });
 
 test('organizer exposes grouped page controls and N-up export controls', async ({ page }) => {
