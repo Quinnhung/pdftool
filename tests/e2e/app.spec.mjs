@@ -9,6 +9,24 @@ const viewports = [
   { name: 'mobile-landscape', width: 844, height: 390 }
 ];
 
+async function installSyntheticPdf(page) {
+  await page.evaluate(() => {
+    const bytes = new Uint8Array([37,80,68,70,45,49,46,55,10,37,226,227,207,211,10,49,32,48,32,111,98,106,10,60,60,47,84,121,112,101,47,67,97,116,97,108,111,103,47,80,97,103,101,115,32,50,32,48,32,82,62,62,101,110,100,111,98,106,10,50,32,48,32,111,98,106,10,60,60,47,84,121,112,101,47,80,97,103,101,115,47,67,111,117,110,116,32,49,47,75,105,100,115,91,51,32,48,32,82,93,62,62,101,110,100,111,98,106,10,51,32,48,32,111,98,106,10,60,60,47,84,121,112,101,47,80,97,103,101,47,80,97,114,101,110,116,32,50,32,48,32,82,47,77,101,100,105,97,66,111,120,91,48,32,48,32,49,32,49,93,62,62,101,110,100,111,98,106,10,116,114,97,105,108,101,114,10,60,60,47,82,111,111,116,32,49,32,48,32,82,62,62,10,37,37,69,79,70]);
+    window.__syntheticPdf = new File([bytes], 'e2e.pdf', { type: 'application/pdf', lastModified: 1 });
+  });
+}
+
+async function addOrganizerPdf(page) {
+  await installSyntheticPdf(page);
+  await page.evaluate(() => {
+    const drop = document.querySelector('#drop');
+    const dt = new DataTransfer();
+    dt.items.add(window.__syntheticPdf);
+    drop.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  });
+  await expect.poll(() => page.locator('.page').count()).toBeGreaterThan(0);
+}
+
 test('homepage boots and exposes all PDF tools', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error));
@@ -53,11 +71,9 @@ test('responsive smoke keeps the shell usable at all target viewports', async ({
     await expect(page.locator('#panel')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, `${viewport.name} has unexpected horizontal overflow`).toBeLessThanOrEqual(2);
-
     await page.locator('[data-tool="watermark"]').click();
     await expect(page.locator('#wmDrop')).toBeVisible();
     await expect(page.locator('#wmGo')).toBeVisible();
-
     await page.locator('[data-tool="crop"]').click();
     await expect(page.locator('#cropDrop')).toBeVisible();
   }
@@ -98,6 +114,35 @@ test('organizer exposes grouped page controls and N-up export controls', async (
   await expect(page.locator('#mirrorH')).toBeDisabled();
   await expect(page.locator('#dup')).toBeDisabled();
   await expect(page.locator('#panel')).toContainText('旋轉、鏡像、排除、複製與合併');
+});
+
+test('Organizer page lifecycle supports add → select → rotate → mirror → N-up → undo/redo → export', async ({ page }) => {
+  await page.goto('/');
+  await addOrganizerPdf(page);
+  const firstPage = page.locator('.page').first();
+  await firstPage.click();
+  await expect(page.locator('#count')).toHaveText('1');
+
+  await page.locator('#rot').click();
+  await expect(firstPage).toHaveClass(/selected/);
+  await expect(page.locator('.page').first()).toContainText('90°');
+
+  await page.locator('#mirrorH').click();
+  await expect(page.locator('.page').first()).toContainText('↔');
+
+  await page.locator('#nupMode').selectOption('2');
+  await page.locator('#nupOrientation').selectOption('landscape');
+  await expect(page.locator('#nupMode')).toHaveValue('2');
+  await expect(page.locator('#nupOrientation')).toHaveValue('landscape');
+
+  await page.locator('#undo').click();
+  await expect(page.locator('#nupMode')).toHaveValue('2');
+  await page.locator('#redo').click();
+  await expect(page.locator('#nupMode')).toHaveValue('2');
+
+  await page.locator('#export').click();
+  await expect(page.locator('#statusText')).toContainText('PDF 匯出完成');
+  await expect(page.locator('#export')).not.toHaveAttribute('aria-busy', 'true');
 });
 
 test('N-up controls accept portrait and landscape selections', async ({ page }) => {
