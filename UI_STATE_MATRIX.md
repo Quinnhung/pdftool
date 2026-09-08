@@ -2,7 +2,7 @@
 
 > 目的：讓任何接手人員可以快速確認各工具是否遵循同一套操作心智模型。
 >
-> 本文件是 **程式碼靜態盤點 + 驗收規格**；「程式已具備」不等於「四種裝置皆已人工操作驗證」。完成 V3.2.3 前仍需進行瀏覽器實機回歸。
+> 本文件是 **程式碼靜態盤點 + 驗收規格 + 自動化 Smoke Coverage**；「程式已具備」不等於「四種裝置皆已人工操作驗證」。完成 V3.2.3 前仍需進行瀏覽器實機回歸。
 
 ## 一、共用五狀態定義
 
@@ -52,7 +52,23 @@
 - 保留各工具既有 Toast、結果區、下載行為。
 - 驗收重點是：使用者是否能辨識「已完成／沒有結果／失敗」，以及失敗後是否能直接重試。
 
-## 四、V3.2.3 實機驗收矩陣
+## 四、自動化 Responsive Smoke Coverage
+
+`tests/e2e/app.spec.mjs` 已新增四種目標 viewport 的自動化 Smoke：
+
+| Viewport | 尺寸 | 自動檢查 |
+|---|---:|---|
+| Desktop Wide | 1440×900 | Shell、Panel、水平溢位、Watermark、Crop |
+| Laptop | 1280×800 | Shell、Panel、水平溢位、Watermark、Crop |
+| Mobile Portrait | 390×844 | Shell、Panel、水平溢位、Watermark、Crop |
+| Mobile Landscape | 844×390 | Shell、Panel、水平溢位、Watermark、Crop |
+
+另外加入：
+- Watermark `#wmGo` 已被 App Shell 綁定 `data-action-state-bound`。
+- Crop `#cropGoCurrent` / `#cropGoAll` 已被 App Shell 綁定 `data-action-state-bound`。
+- 自動化檢查只驗證「共用處理狀態綁定存在」，不假裝已完成實際 PDF 輸出驗證。
+
+## 五、V3.2.3 實機驗收矩陣
 
 每個工具至少在以下四種尺寸檢查：
 
@@ -73,7 +89,7 @@
 6. 用可預期失敗的情境，確認錯誤訊息可理解。
 7. 失敗後直接再次執行，確認不必重新選檔或重新整理。
 
-## 五、完成條件
+## 六、完成條件
 
 V3.2.3 UI / UX 整併只有在以下條件都完成後才視為可結案：
 
