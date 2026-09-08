@@ -2,6 +2,16 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能、安全性與 UI/UX 升級階段。
 
+## 2026-09-08 — V3.2.3 UI / UX 整併第七階段：Responsive Smoke Coverage
+- 將 V3.2.3 原本僅存在於驗收規格的四種 viewport 回歸，正式加入 Playwright E2E Smoke。
+- `tests/e2e/app.spec.mjs` 新增 **1440×900、1280×800、390×844、844×390** 四種目標尺寸。
+- Smoke 目前檢查：主導覽、Panel 可用性、整頁水平溢位、Watermark / Crop 入口，以及特殊工具主要操作的共用 busy 綁定。
+- 新增 Watermark `#wmGo` 與 Crop `#cropGoCurrent` / `#cropGoAll` 的 `data-action-state-bound` 驗證，確保 App Shell 共用處理狀態確實套用。
+- 自動化測試刻意不宣稱已完成 PDF 實際輸出驗證；PDF 內容、下載與失敗重試仍列為瀏覽器實機驗收項目。
+- 未改變 PDF 核心處理邏輯，屬低風險測試覆蓋強化。
+- `UI_STATE_MATRIX.md` 同步補上 Responsive Smoke Coverage 與「自動化 ≠ 實機完整驗收」說明。
+- **V3.2.3 尚未結案**；下一步優先進行 Organizer 完整流程與 Watermark / Stamp 實際輸出／失敗重試驗收。
+
 ## 2026-09-07 — V3.2.3 UI / UX 整併第六階段：五狀態驗收矩陣與 Watermark / Stamp 盤點
 - 建立 `UI_STATE_MATRIX.md`，正式定義全站五狀態 UX：**未加入 → 已加入 → 處理中 → 完成／無結果 → 失敗／重試**。
 - 以目前 Core / App Shell 實作進行靜態盤點，確認 Crop、Watermark / Stamp 等特殊工具已繼承共用單檔選檔與主要操作 busy 行為。
