@@ -4,9 +4,9 @@
 >
 > **V3.0 起進入架構升級階段。** 後續版本優先改善穩定性、效能、維護性與 UI/UX 一致性，再擴充中高複雜度功能。
 
-## 🚦 接手摘要｜2026-09-07
+## 🚦 接手摘要｜2026-09-08
 
-**目前版本：V3.2.3｜目前主線：全站 UI / UX 一致性整併**
+**目前版本：V3.2.3｜目前主線：全站 UI / UX 一致性整併與回歸驗收**
 
 ### 現在已完成
 - V3.0 架構、Lazy Load、PDF Core、Render / Memory / Security 基礎與回歸測試基礎。
@@ -18,15 +18,15 @@
 - V3.2.3 第四階段：建立 `setToolBusy()` 共用處理狀態，並先套用至 PDF 圖片擷取工具，形成五狀態 UX 第一個完整案例。
 - V3.2.3 第五階段：`bindDrop()` 在單檔模式自動同步 selected-file 狀態，並由 App Shell 統一主要輸出操作的 busy / aria-busy 行為。
 - V3.2.3 第六階段：建立 `UI_STATE_MATRIX.md`，正式定義五狀態驗收規格與四種 viewport 回歸矩陣；完成 Watermark / Stamp 靜態盤點。
+- V3.2.3 第七階段：Playwright 新增四種目標 viewport 的 Responsive Smoke Coverage，並驗證 Watermark / Crop 共用 busy 綁定存在。
 
 ### 現在優先做什麼
-1. **進行四種 viewport 實機回歸**：桌面寬螢幕、筆電、手機直向、手機橫向。
-2. **完成 Watermark / Stamp 實機驗收**：特別確認 selected-file、處理中鎖定、成功／失敗與重試。
-3. **完成所有工具五狀態驗收矩陣**，把「程式已具備」與「瀏覽器實測」分開記錄。
-4. **完成 Organizer 全流程回歸**：加入 → 排序 → Rotate → Mirror → N-up → Undo / Redo → Export。
-5. **補上 Playwright responsive smoke coverage**，優先覆蓋主要入口與高風險操作。
-6. **完成輸出／結果區一致性檢查**，不為了統一而破壞工具專屬工作區。
-7. **完成 V3.2.3 驗收後才決定是否拆 V3.2.4；不要提前進入 V3.3。**
+1. **Organizer 全流程回歸**：加入 → 排序 → Rotate → Mirror → N-up → Undo / Redo → Export，確認功能鏈沒有因 UI 整併而退化。
+2. **Watermark / Stamp 實機驗收**：確認 selected-file、處理中鎖定、成功下載、失敗後直接重試，以及 Rotate PDF 的視覺位置。
+3. **四種 viewport 實機回歸**：Desktop Wide、Laptop、Mobile Portrait、Mobile Landscape；自動 Smoke 已先建立，仍需人工確認觸控與視覺細節。
+4. **完成所有工具五狀態實機矩陣**，把「程式已具備」與「瀏覽器實測」分開記錄。
+5. **完成輸出／結果區一致性檢查**，不為了統一而破壞工具專屬工作區。
+6. **V3.2.3 完成後才決定是否拆 V3.2.4；不要提前進入 V3.3。**
 
 ### 未來方向
 - **V3.2.4（候補）**：Organizer Mobile / Workspace 深度優化；只有驗收證明仍有空間問題才啟動。
@@ -170,14 +170,14 @@
 - Crop 的目前頁／全部頁輸出操作納入共用處理鎖定。
 - Watermark / Stamp 完成靜態盤點，確認其 PDF Drop Zone 可直接繼承共用 selected-file 狀態，既有預覽與輸出邏輯不需重寫。
 - 建立 `UI_STATE_MATRIX.md`，將五狀態、工具盤點、四種 viewport 與完成條件正式文件化。
+- `tests/e2e/app.spec.mjs` 已加入四種目標 viewport 的 Responsive Smoke Coverage，以及 Watermark / Crop 共用 busy 綁定檢查。
 
 ### 尚待完成
 - Watermark / Stamp 瀏覽器實機驗收。
 - 工具 UI 五狀態「實機」驗收矩陣。
 - 完整輸出／結果區一致性檢查。
-- 桌面寬螢幕、筆電、手機直向、手機橫向回歸。
-- Organizer 全流程回歸。
-- Playwright responsive smoke coverage。
+- 四種 viewport 實機回歸：自動 Smoke 已有，人工視覺／觸控驗收仍待完成。
+- Organizer 全流程回歸：加入 → 排序 → Rotate → Mirror → N-up → Undo / Redo → Export。
 
 ### 設計原則
 - 編輯區優先。
@@ -187,7 +187,7 @@
 - 共用 Core 元件優先於各工具自行實作。
 - 處理中必須防止重複執行；失敗後保留可重試狀態。
 - 完成回饋要能明確告知輸出是否已產生，以及下一步如何取得結果。
-- 靜態盤點與實機驗收分開記錄，避免「程式碼看起來正確」被誤認為「UX 已驗收」。
+- 靜態盤點、自動化 Smoke 與實機驗收分開記錄，避免「程式碼看起來正確」被誤認為「UX 已驗收」。
 
 ## V3.2.4 — Organizer Mobile / Workspace 深度優化 ★★★★★
 **候補；只有 V3.2.3 驗收後確認必要才啟動。**
