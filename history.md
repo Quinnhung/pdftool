@@ -2,6 +2,14 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能、安全性與 UI/UX 升級階段。
 
+## 2026-09-09 — V3.2.3 UI / UX 整併第十階段：Watermark 成功輸出回歸覆蓋
+- 新增 `tests/e2e/watermark.spec.mjs`，建立獨立的 Watermark 成功輸出 E2E regression。
+- 測試使用最小 synthetic PDF，切換為文字浮水印、設定中央位置後執行輸出。
+- 以 Playwright `download` 事件確認實際產生 PDF 下載，並驗證建議檔名為 `e2e_watermark.pdf`。
+- 同時確認輸出完成後 `#wmGo` 的 `aria-busy` 已解除，且原始 PDF 的 selected-file 狀態仍保留。
+- 本階段驗證的是「成功執行 → 產生下載」的瀏覽器回歸路徑；尚未宣稱完成 PDF 內容像素級浮水印位置比對。
+- 未修改 `js/watermark-v285.js` 的 PDF 輸出核心邏輯。
+
 ## 2026-09-09 — V3.2.3 UI / UX 整併第九階段：Watermark 失敗／重試回歸覆蓋
 - `tests/e2e/app.spec.mjs` 新增 Watermark controlled-failure regression，透過瀏覽器 `DataTransfer` 注入最小 PDF，驗證單檔 Drop Zone 進入 `has-file` 狀態並保留檔名。
 - 測試將 Watermark 切換為「圖片浮水印」但不提供圖片，形成可預期的失敗情境；執行後確認主要操作的 busy 狀態會解除。
