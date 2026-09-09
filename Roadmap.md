@@ -4,7 +4,7 @@
 >
 > **V3.0 起進入架構升級階段。** 後續版本優先改善穩定性、效能、維護性與 UI/UX 一致性，再擴充中高複雜度功能。
 
-## 🚦 接手摘要｜2026-09-08
+## 🚦 接手摘要｜2026-09-09
 
 **目前版本：V3.2.3｜目前主線：全站 UI / UX 一致性整併與回歸驗收**
 
@@ -20,10 +20,11 @@
 - V3.2.3 第六階段：建立 `UI_STATE_MATRIX.md`，正式定義五狀態驗收規格與四種 viewport 回歸矩陣；完成 Watermark / Stamp 靜態盤點。
 - V3.2.3 第七階段：Playwright 新增四種目標 viewport 的 Responsive Smoke Coverage，並驗證 Watermark / Crop 共用 busy 綁定存在。
 - V3.2.3 第八階段：Playwright 新增 Organizer **加入 → 選取 → Rotate → Mirror → N-up → Undo / Redo → Export** 全流程 E2E 回歸案例。
+- V3.2.3 第九階段：Playwright 新增 Watermark controlled-failure regression，確認失敗後 busy 狀態解除且原 PDF selected-file 狀態保留，可直接重試。
 
 ### 現在優先做什麼
 1. **確認 Organizer E2E 在 CI 實際通過**；若測試暴露流程問題，先修回歸問題，不新增功能。
-2. **Watermark / Stamp 實機驗收**：確認 selected-file、處理中鎖定、成功下載、失敗後直接重試，以及 Rotate PDF 的視覺位置。
+2. **完成 Watermark / Stamp 瀏覽器實機驗收**：成功下載、失敗後直接重試，以及 Rotate PDF 的實際視覺位置；Phase 9 已先鎖定 selected-file／busy／失敗保留的自動化回歸。
 3. **四種 viewport 實機回歸**：Desktop Wide、Laptop、Mobile Portrait、Mobile Landscape；自動 Smoke 已先建立，仍需人工確認觸控與視覺細節。
 4. **完成所有工具五狀態實機矩陣**，把「程式已具備」與「瀏覽器實測」分開記錄。
 5. **完成輸出／結果區一致性檢查**，不為了統一而破壞工具專屬工作區。
@@ -173,15 +174,16 @@
 - 建立 `UI_STATE_MATRIX.md`，將五狀態、工具盤點、四種 viewport 與完成條件正式文件化。
 - Playwright 建立四種 viewport Responsive Smoke。
 - Playwright 建立 Organizer 全流程 E2E 回歸案例。
+- Playwright 建立 Watermark controlled-failure regression，驗證失敗後 busy 狀態解除且原 PDF selected-file 保留。
 
 ### 尚待完成
 - Organizer E2E 實際 CI 結果確認。
-- Watermark / Stamp 瀏覽器實機驗收。
+- Watermark / Stamp 瀏覽器實機驗收：成功下載、失敗重試、Rotate PDF 視覺定位。
 - 工具 UI 五狀態「實機」驗收矩陣。
 - 完整輸出／結果區一致性檢查。
 - 桌面寬螢幕、筆電、手機直向、手機橫向實機回歸。
 - Organizer Rotate / Mirror / N-up 實際輸出內容驗證。
-- 失敗後重試流程實機驗證。
+- Watermark 多頁輸出與成功下載驗證。
 
 ### 設計原則
 - 編輯區優先。
