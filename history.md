@@ -2,6 +2,14 @@
 
 > V2.x 為已完成的產品功能建置與穩定化階段；自 V3.0 起進入架構、效能、安全性與 UI/UX 升級階段。
 
+## 2026-09-09 — V3.2.3 UI / UX 整併第九階段：Watermark 失敗／重試回歸覆蓋
+- `tests/e2e/app.spec.mjs` 新增 Watermark controlled-failure regression，透過瀏覽器 `DataTransfer` 注入最小 PDF，驗證單檔 Drop Zone 進入 `has-file` 狀態並保留檔名。
+- 測試將 Watermark 切換為「圖片浮水印」但不提供圖片，形成可預期的失敗情境；執行後確認主要操作的 busy 狀態會解除。
+- 失敗後再次確認 `#wmDrop` 仍保留原 PDF 的 selected-file 狀態，確保使用者可以直接重試，不必重新選檔。
+- 本階段沒有改寫 `js/watermark-v285.js` 的預覽、拖曳定位、Rotate 座標轉換或 PDF 輸出核心邏輯；以回歸測試先鎖定高風險的失敗／重試 UX。
+- 本階段仍不宣稱已完成 Watermark 實際成功下載、PDF Rotate 視覺定位與多頁輸出內容的瀏覽器實機驗收；這些仍列為下一層專項驗收。
+- `Roadmap.md` 同步更新 Phase 9 與目前優先順序。
+
 ## 2026-09-08 — V3.2.3 UI / UX 整併第八階段：Organizer 全流程 E2E 回歸覆蓋
 - `tests/e2e/app.spec.mjs` 新增 Organizer 全流程自動化案例，建立可重複執行的回歸路徑。
 - 覆蓋主流程：**加入 PDF → 選取頁面 → Rotate → Mirror → N-up 設定 → Undo / Redo → Export**。
