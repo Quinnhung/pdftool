@@ -21,10 +21,11 @@
 - V3.2.3 第七階段：Playwright 新增四種目標 viewport 的 Responsive Smoke Coverage，並驗證 Watermark / Crop 共用 busy 綁定存在。
 - V3.2.3 第八階段：Playwright 新增 Organizer **加入 → 選取 → Rotate → Mirror → N-up → Undo / Redo → Export** 全流程 E2E 回歸案例。
 - V3.2.3 第九階段：Playwright 新增 Watermark controlled-failure regression，確認失敗後 busy 狀態解除且原 PDF selected-file 狀態保留，可直接重試。
+- V3.2.3 第十階段：新增獨立 `tests/e2e/watermark.spec.mjs`，以 Playwright `download` 事件驗證文字浮水印成功產生 `e2e_watermark.pdf`，並確認輸出後 busy 狀態解除、原 PDF 仍保留。
 
 ### 現在優先做什麼
-1. **確認 Organizer E2E 在 CI 實際通過**；若測試暴露流程問題，先修回歸問題，不新增功能。
-2. **完成 Watermark / Stamp 瀏覽器實機驗收**：成功下載、失敗後直接重試，以及 Rotate PDF 的實際視覺位置；Phase 9 已先鎖定 selected-file／busy／失敗保留的自動化回歸。
+1. **確認 Organizer / Watermark E2E 在 CI 實際通過**；若測試暴露流程問題，先修回歸問題，不新增功能。
+2. **Watermark / Stamp 瀏覽器實機驗收**：Rotate PDF 的實際視覺位置、多頁輸出與下載結果；成功下載的自動化路徑已建立。
 3. **四種 viewport 實機回歸**：Desktop Wide、Laptop、Mobile Portrait、Mobile Landscape；自動 Smoke 已先建立，仍需人工確認觸控與視覺細節。
 4. **完成所有工具五狀態實機矩陣**，把「程式已具備」與「瀏覽器實測」分開記錄。
 5. **完成輸出／結果區一致性檢查**，不為了統一而破壞工具專屬工作區。
@@ -165,7 +166,7 @@
 - 共用 Drop Zone 初始文字與格式提示。
 - 共用 selected-file 狀態 `setDropFileState()`。
 - Split / Compress / Image / Text / Markdown 已採用共用 selected-file 狀態。
-- Page Number / Page Size / Metadata 已採用共用 selected-file 狀態。
+- Page Number / Page Size / Metadata 已採用共用選檔後狀態。
 - Core 新增 `setToolBusy()`，先於 PDF 圖片擷取工具落地「處理中」鎖定與狀態回饋。
 - `bindDrop()` 單檔模式自動同步 selected-file 狀態。
 - App Shell 新增 `bindActionState()`，統一主要輸出操作的 busy / `aria-busy` 與自動恢復。
@@ -175,15 +176,15 @@
 - Playwright 建立四種 viewport Responsive Smoke。
 - Playwright 建立 Organizer 全流程 E2E 回歸案例。
 - Playwright 建立 Watermark controlled-failure regression，驗證失敗後 busy 狀態解除且原 PDF selected-file 保留。
+- Playwright 建立 Watermark successful-download regression，驗證文字浮水印可產生 `e2e_watermark.pdf` 並解除 busy 狀態。
 
 ### 尚待完成
-- Organizer E2E 實際 CI 結果確認。
-- Watermark / Stamp 瀏覽器實機驗收：成功下載、失敗重試、Rotate PDF 視覺定位。
+- Organizer / Watermark E2E 實際 CI 結果確認。
+- Watermark / Stamp 瀏覽器實機驗收：Rotate PDF 視覺定位、多頁輸出、成功下載與失敗重試。
 - 工具 UI 五狀態「實機」驗收矩陣。
 - 完整輸出／結果區一致性檢查。
 - 桌面寬螢幕、筆電、手機直向、手機橫向實機回歸。
 - Organizer Rotate / Mirror / N-up 實際輸出內容驗證。
-- Watermark 多頁輸出與成功下載驗證。
 
 ### 設計原則
 - 編輯區優先。
