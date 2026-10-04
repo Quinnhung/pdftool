@@ -4,7 +4,7 @@
 >
 > **V3.0 起進入架構升級階段。** 後續版本優先改善穩定性、效能、維護性與 UI/UX 一致性，再擴充中高複雜度功能。
 
-## 🚦 接手摘要｜2026-09-14
+## 🚦 接手摘要｜2026-10-04
 
 **目前版本：V3.2.3｜目前主線：全站 UI / UX 一致性整併與回歸驗收**
 
@@ -23,12 +23,13 @@
 - V3.2.3 第九階段：Playwright 新增 Watermark controlled-failure regression，確認失敗後 busy 狀態解除且原 PDF selected-file 狀態保留，可直接重試。
 - V3.2.3 第十階段：新增獨立 `tests/e2e/watermark.spec.mjs`，以 Playwright `download` 事件驗證文字浮水印成功產生 `e2e_watermark.pdf`，並確認輸出後 busy 狀態解除、原 PDF 仍保留。
 - V3.2.3 第十一階段：Watermark 圖片浮水印新增「處理中／已就緒／失敗重試」狀態；未選圖片時停用輸出，成功選圖後可直接輸出；新增 `tests/e2e/watermark-image.spec.mjs` 覆蓋圖片選擇與下載回歸。
+- V3.2.3 第十二階段：使用者實機確認 PNG、JPEG、多頁 PDF 與 Rotate PDF 圖片浮水印輸出均正常；此為人工驗收回報，尚不代表 CI 通過。
 
 ### 現在優先做什麼
-1. **確認 Organizer / Watermark E2E 在 CI 實際通過**；目前已新增圖片浮水印 E2E，但尚未宣稱 CI 通過。
-2. **Watermark / Stamp 瀏覽器實機驗收**：圖片浮水印處理狀態、Rotate PDF 的實際視覺位置、多頁輸出與下載結果。
-3. **四種 viewport 實機回歸**：Desktop Wide、Laptop、Mobile Portrait、Mobile Landscape；自動 Smoke 已先建立，仍需人工確認觸控與視覺細節。
-4. **完成所有工具五狀態實機矩陣**，把「程式已具備」與「瀏覽器實測」分開記錄。
+1. **Organizer 實機完整回歸**：加入、選取、Rotate、Mirror、N-up、Undo / Redo、Export；確認輸出 PDF 可開啟且頁面結果符合設定。
+2. **四種 viewport 剩餘人工回歸**：1440×900、1280×800、390×844、844×390；特別檢查 Organizer 觸控、操作列遮擋與水平溢位。
+3. **全站五狀態實機矩陣**：先完成尚未逐工具實測的工具，明確區分人工驗收、E2E 覆蓋與 CI 狀態。
+4. **確認 Organizer / Watermark E2E 的 GitHub Actions 實際結果**；目前不可將已新增測試視為 CI 通過。
 5. **完成輸出／結果區一致性檢查**，不為了統一而破壞工具專屬工作區。
 6. **V3.2.3 完成後才決定是否拆 V3.2.4；不要提前進入 V3.3。**
 
@@ -183,7 +184,7 @@
 
 ### 尚待完成
 - Organizer / Watermark E2E 實際 CI 結果確認。
-- Watermark / Stamp 瀏覽器實機驗收：圖片浮水印狀態、Rotate PDF 視覺定位、多頁輸出、成功下載與失敗重試。
+- Watermark 圖片輸出人工驗收已確認：PNG、JPEG、多頁 PDF、Rotate PDF 均 OK；文字浮水印與 Stamp 先前基本流程已驗收。仍需補齊失敗重試及必要的視覺定位紀錄。
 - 工具 UI 五狀態「實機」驗收矩陣。
 - 完整輸出／結果區一致性檢查。
 - 桌面寬螢幕、筆電、手機直向、手機橫向實機回歸。
