@@ -68,6 +68,16 @@
 - Crop `#cropGoCurrent` / `#cropGoAll` 已被 App Shell 綁定 `data-action-state-bound`。
 - 自動化檢查只驗證「共用處理狀態綁定存在」，不假裝已完成實際 PDF 輸出驗證。
 
+## Watermark / Stamp 已回報實機驗收（2026-10-04）
+
+使用者確認以下 Watermark 圖片輸出項目均正常：
+- PNG 圖片輸出：OK
+- JPEG 圖片輸出：OK
+- 多頁 PDF：OK
+- Rotate PDF：OK
+
+以上為人工實機驗收回報，不代表 Playwright E2E 或 GitHub Actions CI 已通過。其他工具及四種 viewport 仍依下方矩陣逐項驗收。
+
 ## 五、V3.2.3 實機驗收矩陣
 
 每個工具至少在以下四種尺寸檢查：
