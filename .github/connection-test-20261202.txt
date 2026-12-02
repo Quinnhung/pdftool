@@ -1,3 +1,0 @@
-Temporary GitHub connector read/write verification.
-Created: 2026-12-02
-This file is intended to be deleted immediately after verification.
