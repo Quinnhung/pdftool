@@ -7,7 +7,8 @@
 - 整理 / 合併：加入檔案、Undo / Redo 後保留「輸出版面」的 N-up 設定，不再被重設成 1-up。
 - 整理 / 合併：匯出期間鎖定匯出按鈕（顯示「匯出中…」），避免連點產生多份下載。
 - E2E：測試先等 lazy-load 工具出現再操作；改用 pdf-lib 產生結構正確的測試 PDF（舊的手寫位元組缺 xref，PDF.js 判定為 Invalid PDF structure）；手機版先展開 N-up 設定；Watermark 失敗重試改為「壞圖片 → 顯示失敗 → 換正確圖片 → 可輸出」；新增 PDF → 圖片 ZIP、圖片擷取 ZIP、匯出防連點的下載回歸。
-- 本機驗收：`npm ci`、單元測試、build、bundle check 與 E2E（chromium + mobile-chromium，34 項）全數通過；GitHub Actions 實際結果以本次 PR 的 CI 為準。
+- 本機驗收：`npm ci`、單元測試、build、bundle check 與 E2E（chromium + mobile-chromium，34 項）全數通過。
+- GitHub Actions（CI #238、#240）：安裝相依、單元測試、build 與各項檢查都已通過，卡在「Install Chromium for E2E」。原因是 GitHub 在 2026 年 10～11 月把 `ubuntu-latest` 換成 Ubuntu 26.04，而 Playwright 1.55 不支援；CI 改為固定 `ubuntu-24.04`（9 月時同一步驟在 24.04 可正常安裝）。升級 Playwright 到 1.61 以上後再改回 `ubuntu-latest`。
 - 已知未處理（下一階段）：Organizer 匯出仍為點陣化（文字不可搜尋、頁面放大 1.75 倍）；含 /Rotate 的頁面在頁面尺寸、裁切、浮水印的輸出與預覽不一致；共用 busy 鎖會被進度 toast 提早解除。
 
 ## 2026-10-04 — V3.2.3 第十二階段：Watermark 圖片輸出實機驗收
