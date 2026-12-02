@@ -1,5 +1,15 @@
 # Qu's PDF 工作台｜變更歷程
 
+## 2026-12-02 — V3.2.3 第十三階段：CI 修復與 P0 功能修正
+- 新增由 npm 產生的 `package-lock.json`，讓 CI 的 `npm ci` 與 npm 快取可以正常運作；移除與 CI 重複的 `build.yml`。
+- 修正「轉圖片」與「圖片擷取」都因 `JSZip is not defined` 失敗：2026-09-01 移除入口的 `window.JSZip` 後沒有任何地方載入 JSZip；現在由 App Shell 在開啟這兩個工具前載入。
+- 修正「圖片擷取」永遠抓不到圖片：PDF.js 文件物件沒有 `objs`，改用 `page.objs`／`page.commonObjs` 取得影像。
+- 整理 / 合併：加入檔案、Undo / Redo 後保留「輸出版面」的 N-up 設定，不再被重設成 1-up。
+- 整理 / 合併：匯出期間鎖定匯出按鈕（顯示「匯出中…」），避免連點產生多份下載。
+- E2E：測試先等 lazy-load 工具出現再操作；改用 pdf-lib 產生結構正確的測試 PDF（舊的手寫位元組缺 xref，PDF.js 判定為 Invalid PDF structure）；手機版先展開 N-up 設定；Watermark 失敗重試改為「壞圖片 → 顯示失敗 → 換正確圖片 → 可輸出」；新增 PDF → 圖片 ZIP、圖片擷取 ZIP、匯出防連點的下載回歸。
+- 本機驗收：`npm ci`、單元測試、build、bundle check 與 E2E（chromium + mobile-chromium，34 項）全數通過；GitHub Actions 實際結果以本次 PR 的 CI 為準。
+- 已知未處理（下一階段）：Organizer 匯出仍為點陣化（文字不可搜尋、頁面放大 1.75 倍）；含 /Rotate 的頁面在頁面尺寸、裁切、浮水印的輸出與預覽不一致；共用 busy 鎖會被進度 toast 提早解除。
+
 ## 2026-10-04 — V3.2.3 第十二階段：Watermark 圖片輸出實機驗收
 - 使用者實機確認 PNG 圖片浮水印輸出正常。
 - 使用者實機確認 JPEG 圖片浮水印輸出正常。

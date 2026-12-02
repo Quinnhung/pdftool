@@ -4,11 +4,16 @@ import {$,$$,state,toast,undo,redo,readFiles,esc,getPDF,bindActionState} from '.
 // only when a tool actually needs them; feature modules remain dynamic imports.
 let pdfEnginePromise;
 let sortablePromise;
+let zipPromise;
 async function loadPdfEngine(){
   return (pdfEnginePromise ??= import('../src/pdf-engine.js').then(({loadPdfEngine})=>loadPdfEngine()));
 }
 async function loadSortable(){
   return (sortablePromise ??= import('../src/utility-vendor.js').then(({loadSortable})=>loadSortable()));
+}
+// PDF → 圖片 and 圖片擷取 build ZIP files with the JSZip global.
+async function loadJSZip(){
+  return (zipPromise ??= import('../src/utility-vendor.js').then(({loadJSZip})=>loadJSZip()));
 }
 
 const toolLoaders={
@@ -18,6 +23,7 @@ const toolCache=new Map(),toolLoading=new Map();
 async function prepareTool(name){
   await loadPdfEngine();
   if(name==='organize')await loadSortable();
+  if(name==='image'||name==='extractImages')await loadJSZip();
 }
 async function getTool(name){if(toolCache.has(name))return toolCache.get(name);const loader=toolLoaders[name];if(!loader)return null;if(!toolLoading.has(name))toolLoading.set(name,loader().then(fn=>{toolCache.set(name,fn);toolLoading.delete(name);return fn}).catch(e=>{toolLoading.delete(name);throw e}));return toolLoading.get(name)}
 

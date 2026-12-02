@@ -1,4 +1,7 @@
+import fs from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
+import JSZip from 'jszip';
+import { PNG_1X1, addWatermarkPdf, dropFile, makePdfBytes, openNupControls, openTool } from './helpers.mjs';
 
 const tools = ['organize','split','compress','size','crop','image','text','markdown','extractImages','metadata','watermark','pagenum'];
 const dropZones = { organize:'drop', split:'splitDrop', compress:'cpDrop', size:'szDrop', crop:'cropDrop', image:'imgDrop', text:'textDrop', markdown:'mdDrop', extractImages:'exDrop', metadata:'metaDrop', watermark:'wmDrop', pagenum:'pnDrop' };
@@ -9,34 +12,14 @@ const viewports = [
   { name: 'mobile-landscape', width: 844, height: 390 }
 ];
 
-async function installSyntheticPdf(page) {
-  await page.evaluate(() => {
-    const bytes = new Uint8Array([37,80,68,70,45,49,46,55,10,37,226,227,207,211,10,49,32,48,32,111,98,106,10,60,60,47,84,121,112,101,47,67,97,116,97,108,111,103,47,80,97,103,101,115,32,50,32,48,32,82,62,62,101,110,100,111,98,106,10,50,32,48,32,111,98,106,10,60,60,47,84,121,112,101,47,80,97,103,101,115,47,67,111,117,110,116,32,49,47,75,105,100,115,91,51,32,48,32,82,93,62,62,101,110,100,111,98,106,10,51,32,48,32,111,98,106,10,60,60,47,84,121,112,101,47,80,97,103,101,47,80,97,114,101,110,116,32,50,32,48,32,82,47,77,101,100,105,97,66,111,120,91,48,32,48,32,49,32,49,93,62,62,101,110,100,111,98,106,10,116,114,97,105,108,101,10,60,60,47,82,111,111,116,32,49,32,48,32,82,62,62,10,37,37,69,79,70]);
-    window.__syntheticPdf = new File([bytes], 'e2e.pdf', { type: 'application/pdf', lastModified: 1 });
-  });
+async function addOrganizerPdf(page, pages = 2) {
+  await dropFile(page, '#drop', { name: 'e2e.pdf', bytes: await makePdfBytes({ pages }) });
+  await expect(page.locator('.page')).toHaveCount(pages);
 }
 
-async function addOrganizerPdf(page) {
-  await installSyntheticPdf(page);
-  await page.evaluate(() => {
-    const drop = document.querySelector('#drop');
-    const dt = new DataTransfer();
-    dt.items.add(window.__syntheticPdf);
-    drop.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
-  });
-  await expect.poll(() => page.locator('.page').count()).toBeGreaterThan(0);
-}
-
-async function addWatermarkPdf(page) {
-  await installSyntheticPdf(page);
-  await page.evaluate(() => {
-    const drop = document.querySelector('#wmDrop');
-    const dt = new DataTransfer();
-    dt.items.add(window.__syntheticPdf);
-    drop.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
-  });
-  await expect(page.locator('#wmDrop')).toHaveClass(/has-file/);
-  await expect(page.locator('#wmDrop')).toContainText('e2e.pdf');
+async function zipEntryCount(download) {
+  const zip = await JSZip.loadAsync(await fs.readFile(await download.path()));
+  return Object.values(zip.files).filter(entry => !entry.dir).length;
 }
 
 test('homepage boots and exposes all PDF tools', async ({ page }) => {
@@ -100,17 +83,23 @@ test('watermark and crop primary actions expose busy binding', async ({ page }) 
   await expect(page.locator('#cropGoAll')).toHaveAttribute('data-action-state-bound', '1');
 });
 
-test('watermark keeps the selected PDF after a controlled failure so it can be retried', async ({ page }) => {
+test('watermark image mode recovers from a broken image without reselecting the PDF', async ({ page }) => {
   await page.goto('/');
-  await page.locator('[data-tool="watermark"]').click();
+  await openTool(page, 'watermark', '#wmDrop');
   await addWatermarkPdf(page);
 
   await page.locator('#wmType').selectOption('image');
-  await page.locator('#wmGo').click();
+  await expect(page.locator('#wmGo')).toBeDisabled();
 
-  await expect.poll(async () => page.locator('#wmGo').getAttribute('aria-busy')).not.toBe('true');
+  await page.locator('#wmI').setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not a png') });
+  await expect(page.locator('#wmImageStatus')).toContainText('圖片載入失敗');
+  await expect(page.locator('#wmGo')).toBeDisabled();
   await expect(page.locator('#wmDrop')).toHaveClass(/has-file/);
   await expect(page.locator('#wmDrop')).toContainText('e2e.pdf');
+
+  await page.locator('#wmI').setInputFiles({ name: 'ok.png', mimeType: 'image/png', buffer: PNG_1X1 });
+  await expect(page.locator('#wmImageStatus')).toContainText('圖片已就緒');
+  await expect(page.locator('#wmGo')).toBeEnabled();
 });
 
 test('organizer exposes grouped page controls and N-up export controls', async ({ page }) => {
@@ -155,23 +144,77 @@ test('Organizer page lifecycle supports add → select → rotate → mirror →
   await page.locator('#mirrorH').click();
   await expect(page.locator('.page').first()).toContainText('↔');
 
+  await openNupControls(page);
   await page.locator('#nupMode').selectOption('2');
   await page.locator('#nupOrientation').selectOption('landscape');
   await expect(page.locator('#nupMode')).toHaveValue('2');
   await expect(page.locator('#nupOrientation')).toHaveValue('landscape');
 
   await page.locator('#undo').click();
+  await expect(page.locator('.page').first()).not.toContainText('↔');
   await expect(page.locator('#nupMode')).toHaveValue('2');
+  await expect(page.locator('#nupOrientation')).toHaveValue('landscape');
   await page.locator('#redo').click();
+  await expect(page.locator('.page').first()).toContainText('↔');
   await expect(page.locator('#nupMode')).toHaveValue('2');
 
+  const downloadPromise = page.waitForEvent('download');
   await page.locator('#export').click();
-  await expect(page.locator('#statusText')).toContainText('PDF 匯出完成');
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('merged.pdf');
+  await expect(page.locator('#statusText')).toContainText('PDF 匯出完成（2-up');
   await expect(page.locator('#export')).not.toHaveAttribute('aria-busy', 'true');
+});
+
+test('Organizer export ignores a second click while it is still exporting', async ({ page }) => {
+  await page.goto('/');
+  await addOrganizerPdf(page);
+  const downloads = [];
+  page.on('download', download => downloads.push(download.suggestedFilename()));
+
+  await page.evaluate(() => {
+    const button = document.querySelector('#export');
+    button.click();
+    button.click();
+  });
+
+  await expect(page.locator('#statusText')).toContainText('PDF 匯出完成');
+  await page.waitForTimeout(1500);
+  expect(downloads).toEqual(['merged.pdf']);
+  await expect(page.locator('#export')).toBeEnabled();
+});
+
+test('PDF → 圖片 downloads a ZIP with one JPG per page', async ({ page }) => {
+  await page.goto('/');
+  await openTool(page, 'image', '#imgDrop');
+  await dropFile(page, '#imgDrop', { name: 'e2e.pdf', bytes: await makePdfBytes({ pages: 2 }) });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#imgGo').click();
+  const download = await downloadPromise;
+
+  expect(download.suggestedFilename()).toBe('e2e_images.zip');
+  expect(await zipEntryCount(download)).toBe(2);
+  await expect(page.locator('#statusText')).toContainText('圖片 ZIP 完成');
+});
+
+test('圖片擷取 extracts embedded images into a ZIP', async ({ page }) => {
+  await page.goto('/');
+  await openTool(page, 'extractImages', '#exDrop');
+  await dropFile(page, '#exDrop', { name: 'e2e.pdf', bytes: await makePdfBytes({ pages: 1, withImage: true }) });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#exGo').click();
+  const download = await downloadPromise;
+
+  expect(download.suggestedFilename()).toBe('e2e_images.zip');
+  expect(await zipEntryCount(download)).toBe(1);
+  await expect(page.locator('#statusText')).toContainText('已擷取 1 張圖片');
 });
 
 test('N-up controls accept portrait and landscape selections', async ({ page }) => {
   await page.goto('/');
+  await openNupControls(page);
   await page.locator('#nupMode').selectOption('2');
   await page.locator('#nupOrientation').selectOption('portrait');
   await expect(page.locator('#nupMode')).toHaveValue('2');

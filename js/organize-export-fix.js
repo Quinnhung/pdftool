@@ -1,8 +1,12 @@
-import {flat,download,toast} from './core.js';
+import {flat,download,toast,setToolBusy} from './core.js';
 
 const norm=a=>((a%360)+360)%360;
 const mirrorMode=(mode)=>({h:mode==='horizontal'||mode==='both',v:mode==='vertical'||mode==='both'});
 const A4={portrait:[595.28,841.89],landscape:[841.89,595.28]};
+// The Organizer panel is rebuilt on add file / Undo / Redo, so remember the
+// chosen output layout here instead of resetting it to 1-up every time.
+const layoutState={mode:'1',orientation:'auto',gap:'8',margin:'12'};
+let exporting=false;
 
 function mirrorCanvas(source,mode){
   const {h,v}=mirrorMode(mode);
@@ -79,11 +83,23 @@ function installNupControls(){
   wrap.className='mb-3 flex flex-wrap items-center gap-2 rounded-xl border bg-slate-50 p-2 text-sm dark:bg-slate-950';
   wrap.innerHTML=`<span class="font-medium">輸出版面</span><select id="nupMode" class="rounded-lg border bg-white px-2 py-1.5 dark:bg-slate-900"><option value="1">單頁（1-up）</option><option value="2">2-up</option><option value="4">4-up</option></select><select id="nupOrientation" class="rounded-lg border bg-white px-2 py-1.5 dark:bg-slate-900"><option value="auto">方向：自動</option><option value="portrait">直向</option><option value="landscape">橫向</option></select><label class="flex items-center gap-1">間距 <input id="nupGap" class="w-16 rounded-lg border px-2 py-1.5 dark:bg-slate-900" type="number" min="0" max="40" value="8"> pt</label><label class="flex items-center gap-1">邊界 <input id="nupMargin" class="w-16 rounded-lg border px-2 py-1.5 dark:bg-slate-900" type="number" min="0" max="40" value="12"> pt</label><span class="text-xs text-slate-500">2-up／4-up 使用 A4 輸出頁，原頁等比例縮放並置中。</span>`;
   exportButton.parentElement.parentElement.insertBefore(wrap,exportButton.parentElement);
+  [['nupMode','mode'],['nupOrientation','orientation'],['nupGap','gap'],['nupMargin','margin']].forEach(([id,key])=>{
+    const el=wrap.querySelector('#'+id);
+    if(!el)return;
+    el.value=layoutState[key];
+    const save=()=>{layoutState[key]=el.value};
+    el.addEventListener('input',save);
+    el.addEventListener('change',save);
+  });
 }
 
 async function exportOrganizer(){
+  if(exporting)return;
   const pages=flat().filter(x=>x.p.keep);
   if(!pages.length)return toast('沒有可匯出的頁面');
+  const button=document.querySelector('#export');
+  exporting=true;
+  setToolBusy(button,true,'匯出中…');
   try{
     const out=await PDFLib.PDFDocument.create();
     const pdfCache=new Map();
@@ -137,6 +153,7 @@ async function exportOrganizer(){
     download(new Blob([await out.save()],{type:'application/pdf'}),'merged.pdf');
     toast(layout.mode===1?'PDF 匯出完成（Rotate／鏡像已套用）':`PDF 匯出完成（${layout.mode}-up／${layout.orientation==='auto'?'自動方向':layout.orientation==='portrait'?'直向':'橫向'}）`);
   }catch(e){toast('匯出失敗：'+e.message);console.error(e)}
+  finally{exporting=false;setToolBusy(button,false)}
 }
 
 export function wrapOrganize(renderOrganize){
