@@ -27,7 +27,7 @@
 - V3.2.3 第十三階段：CI 修復（npm 產生的 lockfile、E2E 穩定化）與 P0 修正（轉圖片／圖片擷取的 JSZip 載入、圖片擷取影像讀取、Undo 保留 N-up、匯出防連點）；本機 34 項 E2E 通過。
 
 ### 現在優先做什麼
-1. **確認本次 PR 的 GitHub Actions 為綠燈**；之後每次修改都以 CI 結果為準。
+1. **確認 GitHub Actions CI 為綠燈**（已固定 `ubuntu-24.04`）；之後每次修改都以 CI 結果為準。升級 Playwright 到 1.61 以上後再改回 `ubuntu-latest`。
 2. **含 /Rotate 頁面的預覽／輸出一致性**：建立共用座標核心（/Rotate、使用者旋轉、鏡像、CropBox），修正頁面尺寸、裁切、浮水印與頁碼。
 3. **Organizer 匯出改回向量輸出**：保留文字可搜尋與原始頁面尺寸，點陣化只作為備案；同時改善大型 PDF 的記憶體用量。
 4. **Organizer 實機完整回歸**：加入、選取、Rotate、Mirror、N-up、Undo / Redo、Export；確認輸出 PDF 可開啟且頁面結果符合設定。

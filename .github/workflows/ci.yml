@@ -12,7 +12,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # ubuntu-latest moved to Ubuntu 26.04 (2026-10~11); Playwright 1.55 cannot install
+    # browsers there. Switch back after upgrading @playwright/test to 1.61 or later.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
