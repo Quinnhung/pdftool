@@ -1,0 +1,775 @@
+From c7290f7f343a1ce3e8fd1bb6d9293cdea2652ecf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 07:09:11 +0000
+Subject: [PATCH] feat: vector Organizer export with shared page geometry
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- New js/pdf-geometry.js: rotation (clockwise, like /Rotate), visual-frame mirror, CropBox clipping, and decomposition into pdf-lib draw options.
+- Organizer export copies untouched pages, embeds and transforms rotated/mirrored pages, keeps text and page size; rasterises only files pdf-lib cannot read (e.g. encrypted).
+- "轉向後 Rotate 歸 0" works again (unchecked keeps /Rotate); 2-up/4-up use the same vector path; auto orientation picks the sheet that shows pages largest.
+- Thumbnails honour the PDF's own /Rotate and image rotation.
+- Tests: geometry unit tests; E2E export matrix checked against PDF.js (160 cases), N-up, images, raster fallback, thumbnails.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Hd8oYBe4JHNgrhd5SG6bAm
+---
+ Roadmap.md                          |   7 +-
+ history.md                          |  10 ++
+ js/organize-export-fix.js           | 225 +++++++++++++++-------------
+ js/organize.js                      |   2 +-
+ js/pdf-geometry.js                  |  82 ++++++++++
+ tests/e2e/organizer-export.spec.mjs | 211 ++++++++++++++++++++++++++
+ tests/pdf-geometry.test.mjs         |  73 +++++++++
+ tests/tool-regression.test.mjs      |  17 +--
+ 8 files changed, 512 insertions(+), 115 deletions(-)
+ create mode 100644 js/pdf-geometry.js
+ create mode 100644 tests/e2e/organizer-export.spec.mjs
+ create mode 100644 tests/pdf-geometry.test.mjs
+
+diff --git a/Roadmap.md b/Roadmap.md
+index da3e082..807fd99 100644
+--- a/Roadmap.md
++++ b/Roadmap.md
+@@ -25,11 +25,12 @@
+ - V3.2.3 第十一階段：Watermark 圖片浮水印新增「處理中／已就緒／失敗重試」狀態；未選圖片時停用輸出，成功選圖後可直接輸出；新增 `tests/e2e/watermark-image.spec.mjs` 覆蓋圖片選擇與下載回歸。
+ - V3.2.3 第十二階段：使用者實機確認 PNG、JPEG、多頁 PDF 與 Rotate PDF 圖片浮水印輸出均正常；此為人工驗收回報，尚不代表 CI 通過。
+ - V3.2.3 第十三階段：CI 修復（npm 產生的 lockfile、E2E 穩定化）與 P0 修正（轉圖片／圖片擷取的 JSZip 載入、圖片擷取影像讀取、Undo 保留 N-up、匯出防連點）；本機 34 項 E2E 通過。
++- V3.2.3 第十四階段：整理 / 合併改為向量匯出（文字保留、頁面尺寸正確、Rotate 歸 0 恢復作用、縮圖方向一致），新增共用座標模組 `js/pdf-geometry.js`。
+ 
+ ### 現在優先做什麼
+-1. **確認 GitHub Actions CI 為綠燈**（已固定 `ubuntu-24.04`）；之後每次修改都以 CI 結果為準。升級 Playwright 到 1.61 以上後再改回 `ubuntu-latest`。
+-2. **含 /Rotate 頁面的預覽／輸出一致性**：建立共用座標核心（/Rotate、使用者旋轉、鏡像、CropBox），修正頁面尺寸、裁切、浮水印與頁碼。
+-3. **Organizer 匯出改回向量輸出**：保留文字可搜尋與原始頁面尺寸，點陣化只作為備案；同時改善大型 PDF 的記憶體用量。
++1. **GitHub Actions CI 已恢復綠燈**（固定 `ubuntu-24.04`）；之後每次修改都以 CI 結果為準。升級 Playwright 到 1.61 以上後再改回 `ubuntu-latest`。
++2. **含 /Rotate 頁面的預覽／輸出一致性**：共用座標模組 `js/pdf-geometry.js` 已建立（第十四階段），接著讓頁面尺寸、裁切、浮水印與頁碼改用它。
++3. ✅ **Organizer 匯出改回向量輸出**（第十四階段）：文字可搜尋、頁面尺寸不變，點陣化只作為加密檔等無法讀取時的備案。
+ 4. **Organizer 實機完整回歸**：加入、選取、Rotate、Mirror、N-up、Undo / Redo、Export；確認輸出 PDF 可開啟且頁面結果符合設定。
+ 5. **四種 viewport 剩餘人工回歸**：1440×900、1280×800、390×844、844×390；特別檢查 Organizer 觸控、操作列遮擋與水平溢位。
+ 6. **全站五狀態實機矩陣**：先完成尚未逐工具實測的工具，明確區分人工驗收、E2E 覆蓋與 CI 狀態；共用 busy 改為等工作完成才解鎖。
+diff --git a/history.md b/history.md
+index 7c8c64f..0b4f268 100644
+--- a/history.md
++++ b/history.md
+@@ -1,5 +1,15 @@
+ # Qu's PDF 工作台｜變更歷程
+ 
++## 2026-12-02 — V3.2.3 第十四階段：整理 / 合併改為向量匯出
++- 整理 / 合併匯出不再把每頁轉成圖片：文字可搜尋、可選取，頁面尺寸與原檔相同（舊版會放大 1.75 倍）。不需轉向或鏡像的頁面直接複製，連結等註解一併保留。
++- 新增共用座標模組 `js/pdf-geometry.js`，集中處理 /Rotate、使用者旋轉、鏡像與 CropBox；之後頁面尺寸、裁切、浮水印、頁碼也會改用它。
++- 「轉向後 Rotate 歸 0」恢復作用：取消勾選時，輸出保留 Rotate 記錄。
++- 縮圖改為套用 PDF 本身的 /Rotate，圖片頁也會顯示使用者旋轉，與輸出一致。
++- 2-up / 4-up 改用同一套向量流程；「自動方向」改為選擇頁面能放得最大的紙張方向（直向頁面的 2-up 改用橫向紙張）。
++- 只有 pdf-lib 無法讀取的檔案（例如加密 PDF）才改以影像輸出，並維持原始頁面尺寸；完成訊息會註明影像輸出的頁數。
++- 不再把每頁畫面暫存在記憶體；本機 40 頁文件匯出約 0.3 秒，輸出檔比原檔小。
++- 測試：新增 `tests/pdf-geometry.test.mjs`；新增 `tests/e2e/organizer-export.spec.mjs`，以 PDF.js 為基準比對 160 種 /Rotate × 旋轉 × 鏡像 × Rotate 模式（含 CropBox）組合的文字位置、頁面尺寸與文字保留，並涵蓋 N-up、圖片頁、影像備援與縮圖方向。本機單元測試 32 項、E2E 42 項（chromium + mobile-chromium）全數通過。
++
+ ## 2026-12-02 — V3.2.3 第十三階段：CI 修復與 P0 功能修正
+ - 新增由 npm 產生的 `package-lock.json`，讓 CI 的 `npm ci` 與 npm 快取可以正常運作；移除與 CI 重複的 `build.yml`。
+ - 修正「轉圖片」與「圖片擷取」都因 `JSZip is not defined` 失敗：2026-09-01 移除入口的 `window.JSZip` 後沒有任何地方載入 JSZip；現在由 App Shell 在開啟這兩個工具前載入。
+diff --git a/js/organize-export-fix.js b/js/organize-export-fix.js
+index 64fa49d..661b185 100644
+--- a/js/organize-export-fix.js
++++ b/js/organize-export-fix.js
+@@ -1,50 +1,13 @@
+ import {flat,download,toast,setToolBusy} from './core.js';
++import {normalizeRotation,visualTransform,preservedTransform,drawOptions,visibleBox} from './pdf-geometry.js';
+ 
+-const norm=a=>((a%360)+360)%360;
+-const mirrorMode=(mode)=>({h:mode==='horizontal'||mode==='both',v:mode==='vertical'||mode==='both'});
+ const A4={portrait:[595.28,841.89],landscape:[841.89,595.28]};
+ // The Organizer panel is rebuilt on add file / Undo / Redo, so remember the
+ // chosen output layout here instead of resetting it to 1-up every time.
+ const layoutState={mode:'1',orientation:'auto',gap:'8',margin:'12'};
+ let exporting=false;
+ 
+-function mirrorCanvas(source,mode){
+-  const {h,v}=mirrorMode(mode);
+-  if(!h&&!v)return source;
+-  const canvas=document.createElement('canvas');
+-  canvas.width=source.width; canvas.height=source.height;
+-  const ctx=canvas.getContext('2d');
+-  ctx.translate(h?source.width:0,v?source.height:0);
+-  ctx.scale(h?-1:1,v?-1:1);
+-  ctx.drawImage(source,0,0);
+-  return canvas;
+-}
+-
+-async function pdfPageToCanvas(pdfPage,rotation,mirror){
+-  const probe=pdfPage.getViewport({scale:1,rotation});
+-  const maxPixels=2200*2200;
+-  const scale=Math.min(1.75,Math.sqrt(maxPixels/(probe.width*probe.height)));
+-  const viewport=pdfPage.getViewport({scale,rotation});
+-  const canvas=document.createElement('canvas');
+-  canvas.width=Math.max(1,Math.ceil(viewport.width));
+-  canvas.height=Math.max(1,Math.ceil(viewport.height));
+-  await pdfPage.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+-  return mirrorCanvas(canvas,mirror);
+-}
+-
+-async function imageFileToCanvas(file,rotation,mirror){
+-  const src=await createImageBitmap(file);
+-  const r=norm(rotation),swap=r===90||r===270;
+-  const canvas=document.createElement('canvas');
+-  canvas.width=swap?src.height:src.width;
+-  canvas.height=swap?src.width:src.height;
+-  const ctx=canvas.getContext('2d');
+-  ctx.translate(canvas.width/2,canvas.height/2);
+-  ctx.rotate(r*Math.PI/180);
+-  ctx.drawImage(src,-src.width/2,-src.height/2);
+-  src.close();
+-  return mirrorCanvas(canvas,mirror);
+-}
++const fileKey=file=>file.name+'|'+file.size+'|'+file.lastModified;
+ 
+ function readLayout(){
+   const mode=document.querySelector('#nupMode')?.value||'1';
+@@ -54,25 +17,129 @@ function readLayout(){
+   return {mode:Number(mode),orientation,gap,margin};
+ }
+ 
+-function outputOrientation(firstCanvas,orientation){
+-  if(orientation==='portrait'||orientation==='landscape')return orientation;
+-  return firstCanvas.width>=firstCanvas.height?'landscape':'portrait';
+-}
+-
+ function gridFor(mode,orientation){
+   if(mode===2)return orientation==='landscape'?{cols:2,rows:1}:{cols:1,rows:2};
+   if(mode===4)return {cols:2,rows:2};
+   return {cols:1,rows:1};
+ }
+ 
+-function fitIntoCell(canvas,cellWidth,cellHeight){
+-  const scale=Math.min(cellWidth/canvas.width,cellHeight/canvas.height);
+-  return {width:canvas.width*scale,height:canvas.height*scale};
++function cellSize(layout,orientation){
++  const [pageWidth,pageHeight]=A4[orientation],{cols,rows}=gridFor(layout.mode,orientation);
++  return {pageWidth,pageHeight,cols,rows,cellWidth:(pageWidth-layout.margin*2-layout.gap*(cols-1))/cols,cellHeight:(pageHeight-layout.margin*2-layout.gap*(rows-1))/rows};
+ }
+ 
+-async function canvasToPng(canvas){
+-  const png=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('無法建立頁面影像')),'image/png'));
+-  return png.arrayBuffer();
++function fitIntoCell(width,height,cellWidth,cellHeight){
++  const scale=Math.min(cellWidth/width,cellHeight/height);
++  return {scale,width:width*scale,height:height*scale};
++}
++
++// An explicit choice wins; "auto" picks the sheet orientation that shows the first page largest.
++function sheetOrientation(layout,first){
++  if(layout.orientation==='portrait'||layout.orientation==='landscape')return layout.orientation;
++  const fit=orientation=>{const c=cellSize(layout,orientation);return fitIntoCell(first.width,first.height,c.cellWidth,c.cellHeight).scale};
++  return fit('landscape')>fit('portrait')+1e-9?'landscape':'portrait';
++}
++
++// Fallback for files pdf-lib cannot read (e.g. encrypted): render the unrotated page with PDF.js.
++async function renderRasterPage(pdfjsDoc,index){
++  const page=await pdfjsDoc.getPage(index+1);
++  const base=page.getViewport({scale:1,rotation:0});
++  const scale=Math.min(2,Math.sqrt((2400*2400)/(base.width*base.height)));
++  const viewport=page.getViewport({scale,rotation:0});
++  const canvas=document.createElement('canvas');
++  canvas.width=Math.max(1,Math.ceil(viewport.width));
++  canvas.height=Math.max(1,Math.ceil(viewport.height));
++  await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
++  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('無法建立頁面影像')),'image/png'));
++  canvas.width=canvas.height=0;
++  page.cleanup?.();
++  return {bytes:await blob.arrayBuffer(),width:base.width,height:base.height,rotation:normalizeRotation(page.rotate)};
++}
++
++// Build the Organizer output. PDF pages stay vector (text stays searchable, page size
++// unchanged): untouched pages are copied as they are, rotated / mirrored pages are
++// embedded and transformed. Only PDFs that pdf-lib cannot read are rasterised.
++export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,margin=12,normalize=true,forceRaster=false}){
++  if(!pages?.length)throw Error('沒有可匯出的頁面');
++  const out=await PDFLib.PDFDocument.create();
++  const sources=new Map();
++  let rasterPages=0,sheet=null;
++  try{
++    for(const p of pages){
++      if(!p.file)throw Error('頁面來源檔案遺失，無法匯出');
++      if(p.file.type!=='application/pdf'||sources.has(fileKey(p.file)))continue;
++      const bytes=await p.file.arrayBuffer();
++      let doc=null;
++      if(!forceRaster){try{doc=await PDFLib.PDFDocument.load(bytes,{updateMetadata:false})}catch{doc=null}}
++      sources.set(fileKey(p.file),doc?{doc}:{raster:await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise});
++    }
++
++    const items=[];
++    for(const p of pages){
++      const userRotation=normalizeRotation(p.rotation||0),mirror=p.mirror||'none';
++      if(p.file.type==='application/pdf'){
++        const src=sources.get(fileKey(p.file));
++        if(src.doc){
++          const page=src.doc.getPage(p.sourceIndex),box=visibleBox(page.getMediaBox(),page.getCropBox());
++          items.push({kind:'pdf',src,index:p.sourceIndex,page,box,width:box.width,height:box.height,rotation:normalizeRotation(page.getRotation().angle+userRotation),mirror});
++        }else{
++          const raster=await renderRasterPage(src.raster,p.sourceIndex);
++          rasterPages++;
++          items.push({kind:'image',bytes:raster.bytes,png:true,width:raster.width,height:raster.height,rotation:normalizeRotation(raster.rotation+userRotation),mirror});
++        }
++      }else{
++        items.push({kind:'image',bytes:await p.file.arrayBuffer(),png:p.file.type==='image/png',rotation:userRotation,mirror});
++      }
++    }
++
++    // Copy or embed once per source file so shared fonts and images are only copied once.
++    const oneUp=mode===1;
++    items.forEach(item=>{if(item.kind==='pdf')item.copy=oneUp&&item.mirror==='none'&&(!normalize||item.rotation===0)});
++    for(const src of new Set(items.filter(i=>i.kind==='pdf').map(i=>i.src))){
++      const copyItems=items.filter(i=>i.src===src&&i.copy),embedItems=items.filter(i=>i.src===src&&!i.copy);
++      if(copyItems.length)(await out.copyPages(src.doc,copyItems.map(i=>i.index))).forEach((copied,n)=>{copyItems[n].copied=copied});
++      if(embedItems.length)(await out.embedPages(embedItems.map(i=>i.page),embedItems.map(i=>({left:i.box.left,bottom:i.box.bottom,right:i.box.right,top:i.box.top})))).forEach((embedded,n)=>{embedItems[n].embedded=embedded});
++    }
++    for(const item of items){
++      if(item.kind!=='image')continue;
++      item.image=item.png?await out.embedPng(item.bytes):await out.embedJpg(item.bytes);
++      item.bytes=null;
++      if(item.width===undefined){item.width=item.image.width;item.height=item.image.height}
++    }
++
++    const place=(target,item,matrix,scale=1,dx=0,dy=0)=>{
++      const o=drawOptions(matrix,scale,dx,dy),rotate=PDFLib.degrees(o.rotate);
++      if(item.kind==='pdf')target.drawPage(item.embedded,{x:o.x,y:o.y,rotate,xScale:o.xScale,yScale:o.yScale});
++      else target.drawImage(item.image,{x:o.x,y:o.y,rotate,width:o.xScale*item.width,height:o.yScale*item.height});
++    };
++
++    if(oneUp){
++      for(const item of items){
++        if(item.copy){out.addPage(item.copied).setRotation(PDFLib.degrees(item.rotation));continue}
++        const t=normalize?visualTransform(item.width,item.height,item.rotation,item.mirror):preservedTransform(item.width,item.height,item.rotation,item.mirror);
++        const target=out.addPage([t.width,t.height]);
++        place(target,item,t.matrix);
++        target.setRotation(PDFLib.degrees(normalize?0:t.rotation));
++      }
++    }else{
++      const layout={mode,orientation,gap,margin};
++      sheet=sheetOrientation(layout,visualTransform(items[0].width,items[0].height,items[0].rotation));
++      const {pageWidth,pageHeight,cols,rows,cellWidth,cellHeight}=cellSize(layout,sheet);
++      if(cellWidth<=0||cellHeight<=0)throw Error('邊界或間距設定過大');
++      let target=null;
++      items.forEach((item,i)=>{
++        const slot=i%(cols*rows),col=slot%cols,row=Math.floor(slot/cols);
++        if(slot===0)target=out.addPage([pageWidth,pageHeight]);
++        const t=visualTransform(item.width,item.height,item.rotation,item.mirror),fit=fitIntoCell(t.width,t.height,cellWidth,cellHeight);
++        const x=margin+col*(cellWidth+gap)+(cellWidth-fit.width)/2;
++        const y=pageHeight-margin-row*(cellHeight+gap)-(cellHeight-fit.height)/2-fit.height;
++        place(target,item,t.matrix,fit.scale,x,y);
++      });
++    }
++    return {bytes:await out.save(),rasterPages,sheet};
++  }finally{
++    for(const src of sources.values())src.raster?.destroy?.();
++  }
+ }
+ 
+ function installNupControls(){
+@@ -95,63 +162,17 @@ function installNupControls(){
+ 
+ async function exportOrganizer(){
+   if(exporting)return;
+-  const pages=flat().filter(x=>x.p.keep);
++  const pages=flat().filter(x=>x.p.keep).map(x=>x.p);
+   if(!pages.length)return toast('沒有可匯出的頁面');
+   const button=document.querySelector('#export');
++  const layout=readLayout(),normalize=document.querySelector('#normalizeRotate')?.checked!==false;
+   exporting=true;
+   setToolBusy(button,true,'匯出中…');
+   try{
+-    const out=await PDFLib.PDFDocument.create();
+-    const pdfCache=new Map();
+-    const layout=readLayout();
+-    const rendered=[];
+-    for(const x of pages){
+-      const file=x.p.file;
+-      if(!file)throw Error('頁面來源檔案遺失，無法匯出');
+-      const rotation=norm(x.p.rotation||0),mirror=x.p.mirror||'none';
+-      let canvas;
+-      if(file.type==='application/pdf'){
+-        const key=file.name+'|'+file.size+'|'+file.lastModified;
+-        if(!pdfCache.has(key))pdfCache.set(key,await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise);
+-        const doc=pdfCache.get(key);
+-        const page=await doc.getPage(x.p.sourceIndex+1);
+-        const sourceRotation=norm(page.rotate||0);
+-        canvas=await pdfPageToCanvas(page,norm(sourceRotation+rotation),mirror);
+-      }else{
+-        canvas=await imageFileToCanvas(file,rotation,mirror);
+-      }
+-      rendered.push(canvas);
+-    }
+-    if(layout.mode===1){
+-      for(const canvas of rendered){
+-        const image=await out.embedPng(await canvasToPng(canvas));
+-        const target=out.addPage([canvas.width,canvas.height]);
+-        target.drawImage(image,{x:0,y:0,width:canvas.width,height:canvas.height});
+-        target.setRotation(PDFLib.degrees(0));
+-      }
+-    }else{
+-      const orientation=outputOrientation(rendered[0],layout.orientation);
+-      const [pageWidth,pageHeight]=A4[orientation];
+-      const {cols,rows}=gridFor(layout.mode,orientation);
+-      const cellWidth=(pageWidth-layout.margin*2-layout.gap*(cols-1))/cols;
+-      const cellHeight=(pageHeight-layout.margin*2-layout.gap*(rows-1))/rows;
+-      if(cellWidth<=0||cellHeight<=0)throw Error('邊界或間距設定過大');
+-      for(let i=0;i<rendered.length;i+=cols*rows){
+-        const target=out.addPage([pageWidth,pageHeight]);
+-        const batch=rendered.slice(i,i+cols*rows);
+-        for(let j=0;j<batch.length;j++){
+-          const canvas=batch[j],col=j%cols,row=Math.floor(j/cols),fit=fitIntoCell(canvas,cellWidth,cellHeight);
+-          const x=layout.margin+col*(cellWidth+layout.gap)+(cellWidth-fit.width)/2;
+-          const y=pageHeight-layout.margin-row*(cellHeight+layout.gap)-(cellHeight-fit.height)/2-fit.height;
+-          const image=await out.embedPng(await canvasToPng(canvas));
+-          target.drawImage(image,{x,y,width:fit.width,height:fit.height});
+-        }
+-        target.setRotation(PDFLib.degrees(0));
+-      }
+-    }
+-    pdfCache.clear();
+-    download(new Blob([await out.save()],{type:'application/pdf'}),'merged.pdf');
+-    toast(layout.mode===1?'PDF 匯出完成（Rotate／鏡像已套用）':`PDF 匯出完成（${layout.mode}-up／${layout.orientation==='auto'?'自動方向':layout.orientation==='portrait'?'直向':'橫向'}）`);
++    const {bytes,rasterPages,sheet}=await buildOrganizerPdf({pages,...layout,normalize});
++    download(new Blob([bytes],{type:'application/pdf'}),'merged.pdf');
++    const detail=layout.mode===1?(normalize?'Rotate／鏡像已套用':'保留 Rotate 記錄'):`${layout.mode}-up／${layout.orientation==='auto'?`自動方向：${sheet==='landscape'?'橫向':'直向'}`:layout.orientation==='portrait'?'直向':'橫向'}`;
++    toast(`PDF 匯出完成（${detail}）${rasterPages?`；${rasterPages} 頁的檔案無法直接讀取（例如加密），改以影像輸出`:''}`);
+   }catch(e){toast('匯出失敗：'+e.message);console.error(e)}
+   finally{exporting=false;setToolBusy(button,false)}
+ }
+diff --git a/js/organize.js b/js/organize.js
+index a9bb634..be76aee 100644
+--- a/js/organize.js
++++ b/js/organize.js
+@@ -33,7 +33,7 @@ export function renderOrganize(ctx){
+  function renderPages(){cancelPreviewTasks();const box=$('#pages'),list=flat();$('#actions').classList.toggle('hidden',!list.length);$('#summary').textContent=list.length?`${state.docs.length} 個檔案 · ${list.length} 頁 · ${list.filter(x=>x.p.keep).length} 頁將匯出`:'尚未加入檔案';$('#count').textContent=state.selected.size;$('#export').disabled=!list.some(x=>x.p.keep);box.innerHTML=state.docs.map((d,di)=>`<section class="mb-5 rounded-xl border-l-4 border-blue-600 bg-slate-50 p-3 dark:bg-slate-950"><div class="mb-3 flex flex-wrap items-center justify-between gap-2"><div><b>${esc(d.file.name)}</b><div class="text-xs text-slate-500">${d.pages.length} 頁 · 可將頁面拖到其他檔案區域</div></div><div class="flex gap-1"><button class="mini file-up" data-di="${di}" title="整個檔案上移">↑ 檔案</button><button class="mini file-down" data-di="${di}" title="整個檔案下移">↓ 檔案</button><button class="mini file-remove text-red-600" data-di="${di}" title="移除整個檔案">移除檔案</button></div></div><div class="page-grid grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8" data-doc="${di}">${d.pages.map((pg,i)=>`<div class="page rounded-xl border bg-white p-2 ${state.selected.has(pg.id)?'selected':''} ${!pg.keep?'excluded':''}" data-id="${pg.id}"><canvas class="mx-auto w-full rounded ${pg.mirror&&pg.mirror!=='none'?'mirror-preview':''}" style="${pg.mirror&&pg.mirror!=='none'?`transform:${mirrorCss(pg.mirror)};`:''}" data-di="${di}" data-pi="${i}"></canvas><div class="mt-2 flex items-center justify-between text-xs"><span>頁 ${i+1}</span><span>${pg.rotation}°${pg.mirror&&pg.mirror!=='none'?` · ${pg.mirror==='horizontal'?'↔':pg.mirror==='vertical'?'↕':'⤢'}`:''}</span></div></div>`).join('')}</div></section>`).join('');box.querySelectorAll('.file-up').forEach(b=>b.onclick=()=>moveFile(+b.dataset.di,-1));box.querySelectorAll('.file-down').forEach(b=>b.onclick=()=>moveFile(+b.dataset.di,1));box.querySelectorAll('.file-remove').forEach(b=>b.onclick=()=>removeFile(+b.dataset.di));box.querySelectorAll('.page').forEach(e=>e.onclick=ev=>{const id=e.dataset.id;if(ev.shiftKey&&state.last){const arr=[...box.querySelectorAll('.page')],a=arr.findIndex(x=>x.dataset.id===state.last),b=arr.findIndex(x=>x.dataset.id===id);arr.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>state.selected.add(x.dataset.id))}else state.selected.has(id)?state.selected.delete(id):state.selected.add(id);state.last=id;selectRefresh()});const canvases=[...box.querySelectorAll('canvas')];if('IntersectionObserver'in window){previewObserver=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){const c=entry.target,di=+c.dataset.di,pi=+c.dataset.pi;preview(state.docs[di].pages[pi],c);previewObserver.unobserve(c)}}},{rootMargin:'500px 0px'});canvases.forEach(c=>previewObserver.observe(c))}else canvases.forEach(c=>{const di=+c.dataset.di,pi=+c.dataset.pi;preview(state.docs[di].pages[pi],c)});bindSorting()}
+  function moveFile(di,delta){const ni=di+delta;if(ni<0||ni>=state.docs.length)return;checkpoint();const [d]=state.docs.splice(di,1);state.docs.splice(ni,0,d);state.selected.clear();renderPages();toast('檔案順序已更新')}
+  function removeFile(di){if(!state.docs[di])return;checkpoint();state.docs.splice(di,1);state.selected.clear();prunePDFCache();renderPages();toast('已移除整個檔案')}
+- async function preview(pg,c){let renderTask;try{const file=pg.file;if(!file)throw Error('找不到頁面來源檔案');if(file.type==='application/pdf'){const d=await ctx.getPDF(file),page=await d.getPage(pg.sourceIndex+1),v=page.getViewport({scale:.35,rotation:pg.rotation});if(!c.isConnected)return;c.width=v.width;c.height=v.height;renderTask=page.render({canvasContext:c.getContext('2d'),viewport:v});previewTasks.set(c,renderTask);await renderTask.promise;page.cleanup?.()}else{const u=URL.createObjectURL(file),img=new Image();previewTasks.set(c,{cancel(){img.onload=null;img.src=''}});img.onload=()=>{try{if(c.isConnected){const s=Math.min(1,400/img.width);c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height)}}finally{URL.revokeObjectURL(u);previewTasks.delete(c)}};img.onerror=()=>{URL.revokeObjectURL(u);previewTasks.delete(c)};img.src=u}}catch(e){if(e?.name!=='RenderingCancelledException'&&e?.name!=='AbortError')console.warn(e)}finally{if(renderTask&&previewTasks.get(c)===renderTask)previewTasks.delete(c)}}
++ async function preview(pg,c){let renderTask;try{const file=pg.file;if(!file)throw Error('找不到頁面來源檔案');if(file.type==='application/pdf'){const d=await ctx.getPDF(file),page=await d.getPage(pg.sourceIndex+1),v=page.getViewport({scale:.35,rotation:(page.rotate+pg.rotation)%360});if(!c.isConnected)return;c.width=v.width;c.height=v.height;renderTask=page.render({canvasContext:c.getContext('2d'),viewport:v});previewTasks.set(c,renderTask);await renderTask.promise;page.cleanup?.()}else{const u=URL.createObjectURL(file),img=new Image();previewTasks.set(c,{cancel(){img.onload=null;img.src=''}});img.onload=()=>{try{if(c.isConnected){const s=Math.min(1,400/Math.max(img.width,img.height)),w=img.width*s,h=img.height*s,r=((pg.rotation%360)+360)%360,q=r===90||r===270,g=c.getContext('2d');c.width=q?h:w;c.height=q?w:h;g.translate(c.width/2,c.height/2);g.rotate(r*Math.PI/180);g.drawImage(img,-w/2,-h/2,w,h)}}finally{URL.revokeObjectURL(u);previewTasks.delete(c)}};img.onerror=()=>{URL.revokeObjectURL(u);previewTasks.delete(c)};img.src=u}}catch(e){if(e?.name!=='RenderingCancelledException'&&e?.name!=='AbortError')console.warn(e)}finally{if(renderTask&&previewTasks.get(c)===renderTask)previewTasks.delete(c)}}
+  async function appendNormalizedPdfPage(out,srcPage,extraRotation,mirror='none'){const {width,height}=srcPage.getSize();const sourceRotation=srcPage.getRotation().angle;const totalRotation=normalizeAngle(sourceRotation+extraRotation),opt=mirrorTransform(width,height,totalRotation,mirror);const target=out.addPage([opt.pageWidth,opt.pageHeight]);const embedded=await out.embedPage(srcPage);target.drawPage(embedded,{x:opt.x,y:opt.y,xScale:opt.xScale,yScale:opt.yScale,rotate:PDFLib.degrees(opt.rotate)});target.setRotation(PDFLib.degrees(0));return target}
+  async function appendPreservedPdfPage(out,srcPage,extraRotation,mirror='none'){const {width,height}=srcPage.getSize();const target=out.addPage([width,height]);const embedded=await out.embedPage(srcPage);const r=normalizeAngle(srcPage.getRotation().angle+extraRotation);if(mirror&&mirror!=='none'){const swap=r===90||r===270,h=mirror==='horizontal'||mirror==='both',v=mirror==='vertical'||mirror==='both',sx=swap?v:h,sy=swap?h:v;target.drawPage(embedded,{x:sx?width:0,y:sy?height:0,width,height,xScale:sx?-1:1,yScale:sy?-1:1,rotate:PDFLib.degrees(0)})}else target.drawPage(embedded,{x:0,y:0,width,height});target.setRotation(PDFLib.degrees(r));return target}
+  async function exportAll(){const pages=flat().filter(x=>x.p.keep);if(!pages.length)return toast('沒有可匯出的頁面');try{const out=await PDFLib.PDFDocument.create(),srcCache=new Map(),normalize=$('#normalizeRotate')?.checked!==false;const lastUse=new Map();pages.forEach((x,i)=>{if(x.p.file?.type==='application/pdf')lastUse.set(x.p.file.name+'|'+x.p.file.size+'|'+x.p.file.lastModified,i)});for(let i=0;i<pages.length;i++){const x=pages[i],file=x.p.file;if(!file)throw Error('頁面來源檔案遺失，無法匯出');if(file.type==='application/pdf'){const k=file.name+'|'+file.size+'|'+file.lastModified;if(!srcCache.has(k))srcCache.set(k,await PDFLib.PDFDocument.load(await file.arrayBuffer()));const src=srcCache.get(k).getPages()[x.p.sourceIndex];if(normalize)await appendNormalizedPdfPage(out,src,x.p.rotation,x.p.mirror);else await appendPreservedPdfPage(out,src,x.p.rotation,x.p.mirror);if(lastUse.get(k)===i)srcCache.delete(k)}else{const img=file.type==='image/png'?await out.embedPng(await file.arrayBuffer()):await out.embedJpg(await file.arrayBuffer());const r=normalizeAngle(x.p.rotation),h=x.p.mirror==='horizontal'||x.p.mirror==='both',v=x.p.mirror==='vertical'||x.p.mirror==='both',swap=r===90||r===270,sx=swap?v:h,sy=swap?h:v,box=rotationPlacement(img.width,img.height,r),pg=out.addPage([box.width,box.height]);pg.drawImage(img,{x:sx?box.width:0,y:sy?box.height:0,width:img.width,height:img.height,rotate:PDFLib.degrees(box.rotate),xScale:sx?-1:1,yScale:sy?-1:1})}}srcCache.clear();download(new Blob([await out.save()],{type:'application/pdf'}),'merged.pdf');toast(normalize?'PDF 匯出完成（Rotate 已歸 0）':'PDF 匯出完成（保留 Rotate 記錄）')}catch(e){toast('匯出失敗：'+e.message)}}
+diff --git a/js/pdf-geometry.js b/js/pdf-geometry.js
+new file mode 100644
+index 0000000..e7f1178
+--- /dev/null
++++ b/js/pdf-geometry.js
+@@ -0,0 +1,82 @@
++// Shared page geometry for PDF output.
++//
++// "Visual" means what a PDF viewer shows: the page after its /Rotate (clockwise)
++// has been applied. Matrices use the PDF `cm` layout [a, b, c, d, e, f], which maps
++// (x, y) to (a·x + c·y + e, b·x + d·y + f).
++
++export const normalizeRotation = deg => (((Math.round((Number(deg) || 0) / 90) * 90) % 360) + 360) % 360;
++
++export function multiply(m, n) { // m ∘ n: apply n first, then m
++  return [
++    m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
++    m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
++    m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]
++  ];
++}
++
++export function invert(m) {
++  const [a, b, c, d, e, f] = m, det = a * d - b * c;
++  return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
++}
++
++export function applyMatrix(m, x, y) {
++  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
++}
++
++export function rotatedSize(w, h, rotation) {
++  const r = normalizeRotation(rotation);
++  return r === 90 || r === 270 ? [h, w] : [w, h];
++}
++
++// Content of a w×h box (origin at 0,0) turned clockwise by `rotation`, moved back to the origin.
++export function rotationMatrix(w, h, rotation) {
++  switch (normalizeRotation(rotation)) {
++    case 90: return [0, -1, 1, 0, 0, w];
++    case 180: return [-1, 0, 0, -1, w, h];
++    case 270: return [0, 1, -1, 0, h, 0];
++    default: return [1, 0, 0, 1, 0, 0];
++  }
++}
++
++// Mirror inside a W×H box, in the visual frame (horizontal = left/right).
++export function mirrorMatrix(W, H, mirror = 'none') {
++  const h = mirror === 'horizontal' || mirror === 'both';
++  const v = mirror === 'vertical' || mirror === 'both';
++  return [h ? -1 : 1, 0, 0, v ? -1 : 1, h ? W : 0, v ? H : 0];
++}
++
++// Draw a w×h box onto a /Rotate 0 page so it looks rotated (clockwise) and then mirrored.
++export function visualTransform(w, h, rotation, mirror = 'none') {
++  const [width, height] = rotatedSize(w, h, rotation);
++  return { matrix: multiply(mirrorMatrix(width, height, mirror), rotationMatrix(w, h, rotation)), width, height };
++}
++
++// Same visual result, but the output page keeps a /Rotate entry instead of turning the content.
++export function preservedTransform(w, h, rotation, mirror = 'none') {
++  const turn = rotationMatrix(w, h, rotation);
++  const [W, H] = rotatedSize(w, h, rotation);
++  return { matrix: multiply(invert(turn), multiply(mirrorMatrix(W, H, mirror), turn)), width: w, height: h, rotation: normalizeRotation(rotation) };
++}
++
++// Split a quarter-turn/mirror matrix (with optional uniform scale and offset) into the
++// translate → rotate (counter-clockwise, degrees) → scale steps that pdf-lib's drawPage /
++// drawImage apply.
++export function drawOptions(m, scale = 1, dx = 0, dy = 0) {
++  const quarter = Math.abs(m[0]) < 1e-9;
++  return {
++    x: m[4] * scale + dx,
++    y: m[5] * scale + dy,
++    rotate: quarter ? 90 : 0,
++    xScale: (quarter ? m[1] : m[0]) * scale,
++    yScale: (quarter ? -m[2] : m[3]) * scale
++  };
++}
++
++// Visible area of a page: CropBox clipped to MediaBox (what PDF.js renders). Boxes are {x, y, width, height}.
++export function visibleBox(mediaBox, cropBox = mediaBox) {
++  const norm = b => ({ left: Math.min(b.x, b.x + b.width), bottom: Math.min(b.y, b.y + b.height), right: Math.max(b.x, b.x + b.width), top: Math.max(b.y, b.y + b.height) });
++  const m = norm(mediaBox), c = norm(cropBox);
++  const box = { left: Math.max(m.left, c.left), bottom: Math.max(m.bottom, c.bottom), right: Math.min(m.right, c.right), top: Math.min(m.top, c.top) };
++  const use = box.right > box.left && box.top > box.bottom ? box : m;
++  return { ...use, width: use.right - use.left, height: use.top - use.bottom };
++}
+diff --git a/tests/e2e/organizer-export.spec.mjs b/tests/e2e/organizer-export.spec.mjs
+new file mode 100644
+index 0000000..e2b1ad9
+--- /dev/null
++++ b/tests/e2e/organizer-export.spec.mjs
+@@ -0,0 +1,211 @@
++import { test, expect } from '@playwright/test';
++import { dropFile, makePngBytes } from './helpers.mjs';
++
++// The export is checked against PDF.js: wherever PDF.js shows a marker on the source page
++// (with the page's /Rotate plus the user's rotation, then mirrored), the exported page must
++// show the same marker in the same place.
++
++async function openOrganizer(page) {
++  await page.goto('/');
++  await page.locator('#drop').waitFor();
++  await expect.poll(() => page.evaluate(() => Boolean(window.PDFLib && window.pdfjsLib))).toBe(true);
++  await page.evaluate(installHelpers);
++}
++
++// Runs inside the page.
++function installHelpers() {
++  const CYCLE = ['TL', 'TR', 'BR', 'BL'];
++  const open = bytes => window.pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise;
++  window.__t = {
++    ROTATIONS: [0, 90, 180, 270],
++    MIRRORS: ['none', 'horizontal', 'vertical', 'both'],
++    file: (bytes, name = 'src.pdf', type = 'application/pdf') => new File([new Uint8Array(bytes)], name, { type, lastModified: 1 }),
++    mirrorPoint([x, y], mirror) {
++      return [mirror === 'horizontal' || mirror === 'both' ? 1 - x : x, mirror === 'vertical' || mirror === 'both' ? 1 - y : y];
++    },
++    corner(corner, rotation, mirror) {
++      let c = CYCLE[(CYCLE.indexOf(corner) + rotation / 90) % 4];
++      if (mirror === 'horizontal' || mirror === 'both') c = { TL: 'TR', TR: 'TL', BR: 'BL', BL: 'BR' }[c];
++      if (mirror === 'vertical' || mirror === 'both') c = { TL: 'BL', BL: 'TL', TR: 'BR', BR: 'TR' }[c];
++      return c;
++    },
++    // A4 page: red top-left quadrant plus three text markers, then crop box and /Rotate.
++    async markerPdf({ rotate = 0, crop = null, labels = null, pages = 1 } = {}) {
++      const { PDFDocument, StandardFonts, degrees, rgb } = window.PDFLib;
++      const doc = await PDFDocument.create();
++      const font = await doc.embedFont(StandardFonts.Helvetica);
++      for (let i = 1; i <= pages; i++) {
++        const page = doc.addPage([595.28, 841.89]);
++        page.drawRectangle({ x: 0, y: 420.95, width: 297.64, height: 420.94, color: rgb(1, 0, 0) });
++        if (labels) page.drawText(labels[i - 1], { x: 60, y: 760, size: 18, font });
++        else {
++          page.drawText('TOPLEFT', { x: 60, y: 760, size: 18, font });
++          page.drawText('BOTTOMRIGHT', { x: 400, y: 90, size: 18, font });
++          page.drawText('CENTER', { x: 270, y: 420, size: 18, font });
++        }
++        if (crop) page.setCropBox(...crop);
++        page.setRotation(degrees(rotate));
++      }
++      return Array.from(await doc.save());
++    },
++    // Where each text marker appears on screen, as fractions of the visible page.
++    async markers(bytes, pageNumber = 1, rotation) {
++      const doc = await open(bytes);
++      try {
++        const page = await doc.getPage(pageNumber);
++        const vp = page.getViewport({ scale: 1, rotation: rotation ?? page.rotate });
++        const { items } = await page.getTextContent();
++        const pos = {};
++        for (const item of items) {
++          if (!item.str.trim()) continue;
++          const [x, y] = window.pdfjsLib.Util.applyTransform([item.transform[4], item.transform[5]], vp.transform);
++          pos[item.str] = [x / vp.width, y / vp.height];
++        }
++        return { pos, width: vp.width, height: vp.height, rotate: page.rotate, pages: doc.numPages };
++      } finally {
++        await doc.destroy();
++      }
++    },
++    // Which quadrants of the rendered page are red.
++    async redQuadrants(bytes, rotation) {
++      const doc = await open(bytes);
++      try {
++        const page = await doc.getPage(1);
++        const vp = page.getViewport({ scale: 0.5, rotation: rotation ?? page.rotate });
++        const canvas = document.createElement('canvas');
++        canvas.width = Math.ceil(vp.width);
++        canvas.height = Math.ceil(vp.height);
++        const ctx = canvas.getContext('2d', { willReadFrequently: true });
++        await page.render({ canvasContext: ctx, viewport: vp }).promise;
++        const red = (fx, fy) => {
++          const [r, g, b] = ctx.getImageData(Math.floor(canvas.width * fx), Math.floor(canvas.height * fy), 1, 1).data;
++          return r > 200 && g < 90 && b < 90;
++        };
++        return Object.entries({ TL: [0.25, 0.25], TR: [0.75, 0.25], BR: [0.75, 0.75], BL: [0.25, 0.75] }).filter(([, p]) => red(...p)).map(([k]) => k);
++      } finally {
++        await doc.destroy();
++      }
++    },
++    async quadrantPng() {
++      const canvas = document.createElement('canvas');
++      canvas.width = 60;
++      canvas.height = 40;
++      const ctx = canvas.getContext('2d');
++      ctx.fillStyle = '#ffffff';
++      ctx.fillRect(0, 0, 60, 40);
++      ctx.fillStyle = '#ff0000';
++      ctx.fillRect(0, 0, 30, 20);
++      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
++      return Array.from(new Uint8Array(await blob.arrayBuffer()));
++    }
++  };
++}
++
++test('1-up export keeps text and page size and matches PDF.js for every /Rotate, rotation, mirror and Rotate mode', async ({ page }) => {
++  test.setTimeout(120_000);
++  await openOrganizer(page);
++  const failures = await page.evaluate(async () => {
++    const t = window.__t, failures = [];
++    const { buildOrganizerPdf } = await import('/js/organize-export-fix.js');
++    const cases = [];
++    for (const srcRot of t.ROTATIONS) for (const userRot of t.ROTATIONS) for (const mirror of t.MIRRORS) for (const normalize of [true, false]) cases.push({ srcRot, userRot, mirror, normalize, crop: null });
++    for (const srcRot of t.ROTATIONS) for (const userRot of [0, 90]) for (const mirror of ['none', 'horizontal']) for (const normalize of [true, false]) cases.push({ srcRot, userRot, mirror, normalize, crop: [30, 60, 540, 760] });
++    const sources = new Map();
++    for (const c of cases) {
++      const key = `${c.srcRot}|${c.crop}`;
++      if (!sources.has(key)) sources.set(key, await t.markerPdf({ rotate: c.srcRot, crop: c.crop }));
++      const src = sources.get(key);
++      const ref = await t.markers(src, 1, (c.srcRot + c.userRot) % 360);
++      const { bytes, rasterPages } = await buildOrganizerPdf({ pages: [{ file: t.file(src), sourceIndex: 0, rotation: c.userRot, mirror: c.mirror }], normalize: c.normalize });
++      const got = await t.markers(bytes);
++      const label = JSON.stringify(c);
++      if (rasterPages) failures.push(`${label}: unexpectedly rasterised`);
++      if (Math.abs(got.width - ref.width) > 0.5 || Math.abs(got.height - ref.height) > 0.5) failures.push(`${label}: size ${got.width}×${got.height}, expected ${ref.width}×${ref.height}`);
++      const wantRotate = c.normalize ? 0 : (c.srcRot + c.userRot) % 360;
++      if (got.rotate !== wantRotate) failures.push(`${label}: /Rotate ${got.rotate}, expected ${wantRotate}`);
++      for (const [name, point] of Object.entries(ref.pos)) {
++        const want = t.mirrorPoint(point, c.mirror), have = got.pos[name];
++        if (!have) failures.push(`${label}: text "${name}" missing`);
++        else if (Math.abs(have[0] - want[0]) > 0.01 || Math.abs(have[1] - want[1]) > 0.01) failures.push(`${label}: "${name}" at ${have.map(v => v.toFixed(3))}, expected ${want.map(v => v.toFixed(3))}`);
++      }
++    }
++    return { failures, cases: cases.length };
++  });
++  expect(failures.cases).toBe(160);
++  expect(failures.failures).toEqual([]);
++});
++
++test('2-up and 4-up place pages in reading order and auto-pick the better sheet orientation', async ({ page }) => {
++  await openOrganizer(page);
++  const result = await page.evaluate(async () => {
++    const t = window.__t;
++    const { buildOrganizerPdf } = await import('/js/organize-export-fix.js');
++    const src = await t.markerPdf({ pages: 5, labels: ['P1', 'P2', 'P3', 'P4', 'P5'] });
++    const file = t.file(src);
++    const pages = [0, 1, 2, 3, 4].map(i => ({ file, sourceIndex: i, rotation: i === 1 ? 90 : 0, mirror: 'none' }));
++    const summary = async (mode) => {
++      const { bytes, sheet } = await buildOrganizerPdf({ pages, mode, orientation: 'auto' });
++      const first = await t.markers(bytes, 1), out = { sheet, pages: first.pages, size: [Math.round(first.width), Math.round(first.height)], pos: {} };
++      for (let n = 1; n <= first.pages; n++) Object.assign(out.pos, Object.fromEntries(Object.entries((await t.markers(bytes, n)).pos).map(([k, v]) => [k, [n, ...v.map(x => (x < 0.5 ? 'low' : 'high'))]])));
++      return out;
++    };
++    return { two: await summary(2), four: await summary(4) };
++  });
++  // Each label sits near the top-left of its source page; P2 is turned 90° (its corner moves to the top-right of its cell).
++  expect(result.two).toEqual({ sheet: 'landscape', pages: 3, size: [842, 595], pos: { P1: [1, 'low', 'low'], P2: [1, 'high', 'low'], P3: [2, 'low', 'low'], P4: [2, 'high', 'low'], P5: [3, 'low', 'low'] } });
++  expect(result.four).toEqual({ sheet: 'portrait', pages: 2, size: [595, 842], pos: { P1: [1, 'low', 'low'], P2: [1, 'high', 'low'], P3: [1, 'low', 'high'], P4: [1, 'high', 'high'], P5: [2, 'low', 'low'] } });
++});
++
++test('image pages and the raster fallback follow the same rotation and mirror rules', async ({ page }) => {
++  test.setTimeout(120_000);
++  await openOrganizer(page);
++  const failures = await page.evaluate(async () => {
++    const t = window.__t, failures = [];
++    const { buildOrganizerPdf } = await import('/js/organize-export-fix.js');
++    const png = await t.quadrantPng();
++    for (const rotation of t.ROTATIONS) for (const mirror of t.MIRRORS) for (const normalize of [true, false]) {
++      const { bytes } = await buildOrganizerPdf({ pages: [{ file: t.file(png, 'q.png', 'image/png'), sourceIndex: 0, rotation, mirror }], normalize });
++      const want = [t.corner('TL', rotation, mirror)], have = await t.redQuadrants(bytes);
++      const size = await t.markers(bytes), wantSize = rotation % 180 ? [40, 60] : [60, 40];
++      if (JSON.stringify(have) !== JSON.stringify(want)) failures.push(`image r=${rotation} ${mirror} normalize=${normalize}: red at ${have}, expected ${want}`);
++      if (Math.round(size.width) !== wantSize[0] || Math.round(size.height) !== wantSize[1]) failures.push(`image r=${rotation} ${mirror}: size ${size.width}×${size.height}`);
++    }
++    for (const srcRot of t.ROTATIONS) {
++      const src = await t.markerPdf({ rotate: srcRot });
++      for (const userRot of [0, 90]) for (const mirror of t.MIRRORS) {
++        const ref = await t.markers(src, 1, (srcRot + userRot) % 360);
++        const refRed = await t.redQuadrants(src, (srcRot + userRot) % 360);
++        const { bytes, rasterPages } = await buildOrganizerPdf({ pages: [{ file: t.file(src), sourceIndex: 0, rotation: userRot, mirror }], forceRaster: true });
++        const have = await t.redQuadrants(bytes), size = await t.markers(bytes);
++        const want = refRed.map(c => t.corner(c, 0, mirror));
++        const label = `raster src=${srcRot} user=${userRot} ${mirror}`;
++        if (rasterPages !== 1) failures.push(`${label}: rasterPages=${rasterPages}`);
++        if (JSON.stringify(have) !== JSON.stringify(want)) failures.push(`${label}: red at ${have}, expected ${want}`);
++        if (Math.abs(size.width - ref.width) > 0.5 || Math.abs(size.height - ref.height) > 0.5) failures.push(`${label}: size ${size.width}×${size.height}, expected ${ref.width}×${ref.height}`);
++      }
++    }
++    return failures;
++  });
++  expect(failures).toEqual([]);
++});
++
++test('Organizer thumbnails show the PDF page /Rotate and the rotation of image pages', async ({ page }) => {
++  await openOrganizer(page);
++  const rotated = await page.evaluate(async () => {
++    const { PDFDocument, degrees } = window.PDFLib;
++    const doc = await PDFDocument.create();
++    doc.addPage([595.28, 841.89]).setRotation(degrees(90));
++    return Array.from(await doc.save());
++  });
++  await dropFile(page, '#drop', { name: 'rotated.pdf', bytes: rotated });
++  await expect(page.locator('.page')).toHaveCount(1);
++  const size = index => page.locator('.page canvas').nth(index).evaluate(c => [c.width, c.height]);
++  await expect.poll(async () => { const [w, h] = await size(0); return h !== 150 && w > h; }).toBe(true);
++
++  await dropFile(page, '#drop', { name: 'wide.png', type: 'image/png', bytes: Array.from(makePngBytes(32, 24)) });
++  await expect(page.locator('.page')).toHaveCount(2);
++  await page.locator('.page').nth(1).click();
++  await page.locator('#rot').click();
++  await expect(page.locator('.page').nth(1)).toContainText('90°');
++  await expect.poll(async () => { const [w, h] = await size(1); return w === 24 && h === 32; }).toBe(true);
++});
+diff --git a/tests/pdf-geometry.test.mjs b/tests/pdf-geometry.test.mjs
+new file mode 100644
+index 0000000..b43e469
+--- /dev/null
++++ b/tests/pdf-geometry.test.mjs
+@@ -0,0 +1,73 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++
++import { applyMatrix, drawOptions, multiply, normalizeRotation, preservedTransform, rotationMatrix, rotatedSize, visibleBox, visualTransform } from '../js/pdf-geometry.js';
++
++const ROTATIONS = [0, 90, 180, 270];
++const MIRRORS = ['none', 'horizontal', 'vertical', 'both'];
++const CYCLE = ['TL', 'TR', 'BR', 'BL']; // clockwise order of a box's corners
++
++// Independent model: turning a page clockwise moves each corner one step along CYCLE;
++// a horizontal mirror swaps left/right, a vertical mirror swaps top/bottom.
++function expectedCorner(corner, rotation, mirror) {
++  let c = CYCLE[(CYCLE.indexOf(corner) + rotation / 90) % 4];
++  if (mirror === 'horizontal' || mirror === 'both') c = { TL: 'TR', TR: 'TL', BR: 'BL', BL: 'BR' }[c];
++  if (mirror === 'vertical' || mirror === 'both') c = { TL: 'BL', BL: 'TL', TR: 'BR', BR: 'TR' }[c];
++  return c;
++}
++const cornerPoint = (corner, w, h) => ({ TL: [0, h], TR: [w, h], BR: [w, 0], BL: [0, 0] })[corner];
++const close = (actual, expected, message) => actual.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) < 1e-9, `${message}: got ${actual}, expected ${expected}`));
++
++test('normalizeRotation folds any angle into 0/90/180/270', () => {
++  assert.equal(normalizeRotation(-90), 270);
++  assert.equal(normalizeRotation(450), 90);
++  assert.equal(normalizeRotation('180'), 180);
++  assert.equal(normalizeRotation(undefined), 0);
++  assert.deepEqual(rotatedSize(600, 800, 90), [800, 600]);
++  assert.deepEqual(rotatedSize(600, 800, 180), [600, 800]);
++});
++
++test('visualTransform puts every corner where a rotated, then mirrored page shows it', () => {
++  const w = 600, h = 800;
++  for (const rotation of ROTATIONS) {
++    for (const mirror of MIRRORS) {
++      const t = visualTransform(w, h, rotation, mirror);
++      assert.deepEqual([t.width, t.height], rotatedSize(w, h, rotation));
++      for (const corner of CYCLE) {
++        close(applyMatrix(t.matrix, ...cornerPoint(corner, w, h)), cornerPoint(expectedCorner(corner, rotation, mirror), t.width, t.height), `${corner} r=${rotation} ${mirror}`);
++      }
++    }
++  }
++});
++
++test('preservedTransform shows the same result once the viewer applies /Rotate', () => {
++  const w = 595, h = 842;
++  for (const rotation of ROTATIONS) {
++    for (const mirror of MIRRORS) {
++      const p = preservedTransform(w, h, rotation, mirror);
++      assert.deepEqual([p.width, p.height, p.rotation], [w, h, rotation]);
++      close(multiply(rotationMatrix(w, h, rotation), p.matrix), visualTransform(w, h, rotation, mirror).matrix, `r=${rotation} ${mirror}`);
++    }
++  }
++});
++
++test('drawOptions rebuilds the same matrix through translate → rotate → scale', () => {
++  for (const rotation of ROTATIONS) {
++    for (const mirror of MIRRORS) {
++      const m = visualTransform(300, 500, rotation, mirror).matrix;
++      const scale = 0.5, dx = 12, dy = 34;
++      const o = drawOptions(m, scale, dx, dy);
++      const rad = (o.rotate * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
++      const rebuilt = [o.xScale * cos, o.xScale * sin, -o.yScale * sin, o.yScale * cos, o.x, o.y];
++      close(rebuilt, [m[0] * scale, m[1] * scale, m[2] * scale, m[3] * scale, m[4] * scale + dx, m[5] * scale + dy], `r=${rotation} ${mirror}`);
++    }
++  }
++});
++
++test('visibleBox clips the CropBox to the MediaBox like PDF viewers do', () => {
++  const media = { x: 0, y: 0, width: 600, height: 800 };
++  assert.deepEqual(visibleBox(media), { left: 0, bottom: 0, right: 600, top: 800, width: 600, height: 800 });
++  assert.deepEqual(visibleBox(media, { x: 50, y: 100, width: 400, height: 500 }), { left: 50, bottom: 100, right: 450, top: 600, width: 400, height: 500 });
++  assert.deepEqual(visibleBox(media, { x: 500, y: -20, width: 300, height: 120 }), { left: 500, bottom: 0, right: 600, top: 100, width: 100, height: 100 });
++  assert.deepEqual(visibleBox(media, { x: 900, y: 900, width: 10, height: 10 }), { left: 0, bottom: 0, right: 600, top: 800, width: 600, height: 800 });
++});
+diff --git a/tests/tool-regression.test.mjs b/tests/tool-regression.test.mjs
+index 40867a6..83c614b 100644
+--- a/tests/tool-regression.test.mjs
++++ b/tests/tool-regression.test.mjs
+@@ -123,16 +123,15 @@ test('organizer integrates page mirror controls and vector transforms', async ()
+   assert.match(source, /p\.mirror='none'/);
+ });
+ 
+-test('organizer export uses PDF.js rasterization for reliable rotate and mirror output', async () => {
++test('organizer export keeps PDF pages as vectors and rasterises only as a fallback', async () => {
+   const source = await readTool('organize-export-fix.js');
++  assert.match(source, /export async function buildOrganizerPdf/);
++  assert.match(source, /out\.copyPages\(/);
++  assert.match(source, /out\.embedPages\(/);
++  assert.match(source, /visualTransform/);
++  assert.match(source, /preservedTransform/);
+   assert.match(source, /pdfjsLib\.getDocument/);
+-  assert.match(source, /getViewport\(\{scale,rotation\}\)/);
+-  assert.match(source, /sourceRotation\+rotation/);
+-  assert.match(source, /mirrorCanvas\(canvas,mirror\)/);
+-  assert.match(source, /out\.embedPng/);
+-  assert.match(source, /target\.drawImage/);
+-  assert.match(source, /target\.setRotation\(PDFLib\.degrees\(0\)\)/);
+-  assert.doesNotMatch(source, /embedPage\(src,undefined,opt\.matrix\)/);
++  assert.doesNotMatch(source, /mirrorCanvas/);
+ });
+ 
+ test('organizer export supports 1-up, 2-up and 4-up A4 layouts', async () => {
+@@ -143,7 +142,7 @@ test('organizer export supports 1-up, 2-up and 4-up A4 layouts', async () => {
+   assert.match(source, /mode===1/);
+   assert.match(source, /mode===2/);
+   assert.match(source, /mode===4/);
+-  assert.match(source, /target\.drawImage\(image/);
++  assert.match(source, /target\.drawPage\(/);
+ });
+ 
+ test('organizer UX groups page actions and disables selection-dependent actions', async () => {
+-- 
+2.43.0
+
