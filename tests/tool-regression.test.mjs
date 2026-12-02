@@ -123,16 +123,15 @@ test('organizer integrates page mirror controls and vector transforms', async ()
   assert.match(source, /p\.mirror='none'/);
 });
 
-test('organizer export uses PDF.js rasterization for reliable rotate and mirror output', async () => {
+test('organizer export keeps PDF pages as vectors and rasterises only as a fallback', async () => {
   const source = await readTool('organize-export-fix.js');
+  assert.match(source, /export async function buildOrganizerPdf/);
+  assert.match(source, /out\.copyPages\(/);
+  assert.match(source, /out\.embedPages\(/);
+  assert.match(source, /visualTransform/);
+  assert.match(source, /preservedTransform/);
   assert.match(source, /pdfjsLib\.getDocument/);
-  assert.match(source, /getViewport\(\{scale,rotation\}\)/);
-  assert.match(source, /sourceRotation\+rotation/);
-  assert.match(source, /mirrorCanvas\(canvas,mirror\)/);
-  assert.match(source, /out\.embedPng/);
-  assert.match(source, /target\.drawImage/);
-  assert.match(source, /target\.setRotation\(PDFLib\.degrees\(0\)\)/);
-  assert.doesNotMatch(source, /embedPage\(src,undefined,opt\.matrix\)/);
+  assert.doesNotMatch(source, /mirrorCanvas/);
 });
 
 test('organizer export supports 1-up, 2-up and 4-up A4 layouts', async () => {
@@ -143,7 +142,7 @@ test('organizer export supports 1-up, 2-up and 4-up A4 layouts', async () => {
   assert.match(source, /mode===1/);
   assert.match(source, /mode===2/);
   assert.match(source, /mode===4/);
-  assert.match(source, /target\.drawImage\(image/);
+  assert.match(source, /target\.drawPage\(/);
 });
 
 test('organizer UX groups page actions and disables selection-dependent actions', async () => {
