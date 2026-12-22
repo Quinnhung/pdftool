@@ -1,4 +1,4 @@
-import {flat,download,toast,setToolBusy} from './core.js';
+import {flat,download,toast,setToolBusy,openPdf,closePdf} from './core.js';
 import {normalizeRotation,visualTransform,preservedTransform,drawOptions,visibleBox} from './pdf-geometry.js';
 
 const A4={portrait:[595.28,841.89],landscape:[841.89,595.28]};
@@ -71,7 +71,7 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
       const bytes=await p.file.arrayBuffer();
       let doc=null;
       if(!forceRaster){try{doc=await PDFLib.PDFDocument.load(bytes,{updateMetadata:false})}catch{doc=null}}
-      sources.set(fileKey(p.file),doc?{doc}:{raster:await pdfjsLib.getDocument({isEvalSupported:false,data:new Uint8Array(bytes)}).promise});
+      sources.set(fileKey(p.file),doc?{doc}:{raster:await openPdf(new Uint8Array(bytes))});
     }
 
     const items=[];
@@ -138,7 +138,7 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
     }
     return {bytes:await out.save(),rasterPages,sheet};
   }finally{
-    for(const src of sources.values())src.raster?.destroy?.();
+    for(const src of sources.values())closePdf(src.raster);
   }
 }
 

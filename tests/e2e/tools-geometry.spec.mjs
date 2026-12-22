@@ -79,13 +79,13 @@ test('watermark placement lands where the preview shows it, at any angle, on rot
       // Sample along the box's own axes, rotated clockwise on screen.
       const r = angle * Math.PI / 180, along = (u, v) => [cx + u * Math.cos(r) - v * Math.sin(r), cy + u * Math.sin(r) + v * Math.cos(r)];
       const pts = { center: along(0, 0), longAxis: along(w * 0.4, 0), otherEnd: along(-w * 0.4, 0), outside: along(0, h * 1.5) };
-      const pdf = await window.pdfjsLib.getDocument({ data: bytes }).promise;
+      const pdf = await window.__t.open(bytes);
       const pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 1, rotation: pg.rotate });
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       await pg.render({ canvasContext: ctx, viewport: vp }).promise;
-      await pdf.destroy();
+      await window.__t.close(pdf);
       const blue = ([x, y]) => { const [rr, g, b] = ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data; return b > 200 && rr < 60 && g < 60; };
       const label = JSON.stringify({ ...s, angle });
       for (const [name, pt] of Object.entries(pts)) if (blue(pt) !== (name !== 'outside')) failures.push(`${label}: ${name} ${blue(pt) ? 'covered' : 'not covered'}`);
@@ -103,10 +103,10 @@ test('page numbers sit upright at the chosen position on rotated and cropped pag
     const font = await (await window.PDFLib.PDFDocument.create()).embedFont(window.PDFLib.StandardFonts.Helvetica);
     for (const s of sources) for (const pos of ['bottom-center', 'top-left', 'bottom-right']) {
       const out = await addPageNumbers(new Uint8Array(await t.markerPdf(s)), { start: 7, size: 12, fmt: 'page', pos });
-      const pdf = await window.pdfjsLib.getDocument({ data: out }).promise;
+      const pdf = await window.__t.open(out);
       const pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 1, rotation: pg.rotate });
       const item = (await pg.getTextContent()).items.find(i => i.str === 'Page 7');
-      await pdf.destroy();
+      await window.__t.close(pdf);
       const label = JSON.stringify({ ...s, pos });
       if (!item) { failures.push(`${label}: label missing`); continue; }
       const m = window.pdfjsLib.Util.transform(vp.transform, item.transform);
@@ -126,9 +126,9 @@ test('compress keeps each page the size and orientation viewers show', async ({ 
     const { buildCompressedPdf } = await import('/js/compress.js');
     for (const s of sources) {
       const src = await t.markerPdf(s), ref = await t.markers(src), refRed = await t.redQuadrants(src);
-      const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(src) }).promise;
+      const doc = await window.__t.open(new Uint8Array(src));
       const out = await buildCompressedPdf(doc, { quality: 0.8, dpi: 72 });
-      await doc.destroy();
+      await window.__t.close(doc);
       const got = await t.markers(out), red = await t.redQuadrants(out), label = JSON.stringify(s);
       if (Math.abs(got.width - ref.width) > 0.5 || Math.abs(got.height - ref.height) > 0.5 || got.rotate !== 0) failures.push(`${label}: ${got.width}×${got.height} /Rotate ${got.rotate}, expected ${ref.width}×${ref.height}`);
       if (red.join() !== refRed.join()) failures.push(`${label}: red ${red}, expected ${refRed}`);
@@ -151,9 +151,9 @@ test('metadata cleaning also removes XMP and page metadata', async ({ page }) =>
     doc.getPage(0).node.set(PDFName.of('Metadata'), doc.context.register(doc.context.stream(xmp, { Type: 'Metadata', Subtype: 'XML' })));
     const { cleanMetadata } = await import('/js/metadata.js');
     const { bytes, removed } = await cleanMetadata(await doc.save());
-    const pdf = await window.pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    const pdf = await window.__t.open(bytes.slice());
     const meta = await pdf.getMetadata();
-    await pdf.destroy();
+    await window.__t.close(pdf);
     const text = new TextDecoder('latin1').decode(bytes);
     return { removed, title: meta.info.Title || '', author: meta.info.Author || '', xmp: Boolean(meta.metadata), leaked: text.includes('Someone') || text.includes('Secret title') };
   });
@@ -171,8 +171,8 @@ test('text extraction keeps lines and word spacing', async ({ page }) => {
     p.drawText('Second', { x: 50, y: 680, size: 14, font });
     p.drawText('line', { x: 110, y: 680, size: 14, font });
     const { pdfText } = await import('/js/text-extract.js');
-    const pdf = await window.pdfjsLib.getDocument({ data: await doc.save() }).promise;
-    try { return await pdfText(pdf); } finally { await pdf.destroy(); }
+    const pdf = await window.__t.open(await doc.save());
+    try { return await pdfText(pdf); } finally { await window.__t.close(pdf); }
   });
   expect(pages).toEqual(['First line here\nSecond line']);
 });

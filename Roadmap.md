@@ -27,15 +27,16 @@
 - V3.2.3 第十三階段：CI 修復（npm 產生的 lockfile、E2E 穩定化）與 P0 修正（轉圖片／圖片擷取的 JSZip 載入、圖片擷取影像讀取、Undo 保留 N-up、匯出防連點）；本機 34 項 E2E 通過。
 - V3.2.3 第十四階段：整理 / 合併改為向量匯出（文字保留、頁面尺寸正確、Rotate 歸 0 恢復作用、縮圖方向一致），新增共用座標模組 `js/pdf-geometry.js`。
 - V3.2.3 第十五階段：頁面尺寸、裁切、浮水印、頁碼支援旋轉 / 裁切過的頁面；壓縮維持原始頁面尺寸並可選 DPI；Metadata 一併清除 XMP；文字擷取中文不插空格；處理中鎖定等工作完成才解鎖；PDF.js 關閉 eval；Service Worker 只快取成功的首頁。
+- V3.2.3 第十六階段：PDF.js 3.11 → 6.5（解除安全弱點；掃描型 PDF 的 JPEG 2000 / JBIG2 與中文 CMap 資源）、Playwright 1.66、CI 改回 ubuntu-latest、測試驗收頁可在正式站使用。
 
 ### 現在優先做什麼
-1. **GitHub Actions CI 已恢復綠燈**（固定 `ubuntu-24.04`）；之後每次修改都以 CI 結果為準。升級 Playwright 到 1.61 以上後再改回 `ubuntu-latest`。
+1. **GitHub Actions CI 綠燈**（第十六階段起改回 `ubuntu-latest`）；之後每次修改都以 CI 結果為準。
 2. ✅ **含 /Rotate 頁面的預覽／輸出一致性**（第十五階段）：頁面尺寸、裁切、浮水印與頁碼都已改用 `js/pdf-geometry.js`，並有 PDF.js 基準的 E2E。
 3. ✅ **Organizer 匯出改回向量輸出**（第十四階段）：文字可搜尋、頁面尺寸不變，點陣化只作為加密檔等無法讀取時的備案。
 4. **Organizer 實機完整回歸**：加入、選取、Rotate、Mirror、N-up、Undo / Redo、Export；確認輸出 PDF 可開啟且頁面結果符合設定。
 5. **四種 viewport 剩餘人工回歸**：1440×900、1280×800、390×844、844×390；特別檢查 Organizer 觸控、操作列遮擋與水平溢位。
 6. **全站五狀態實機矩陣**：先完成尚未逐工具實測的工具，明確區分人工驗收、E2E 覆蓋與 CI 狀態（共用 busy 已改為等工作完成才解鎖）。
-7. **套件升級**（需重新產生 lockfile）：pdfjs-dist 3.11.174 → 新版、Playwright 1.61 以上（之後 CI 改回 `ubuntu-latest`）；`test-plan.html` 目前未納入建置且受 CSP 限制，改寫或移除。
+7. ✅ **套件升級**（第十六階段）：pdfjs-dist 6.5.438、Playwright 1.66.1、`test-plan.html` 已修復。剩下 Vite 8 等非必要升級，等有需要再做。
 8. **完成輸出／結果區一致性檢查**，不為了統一而破壞工具專屬工作區。
 9. **V3.2.3 完成後才決定是否拆 V3.2.4；不要提前進入 V3.3。**
 

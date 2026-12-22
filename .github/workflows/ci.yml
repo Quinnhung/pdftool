@@ -12,9 +12,8 @@ permissions:
 
 jobs:
   build:
-    # ubuntu-latest moved to Ubuntu 26.04 (2026-10~11); Playwright 1.55 cannot install
-    # browsers there. Switch back after upgrading @playwright/test to 1.61 or later.
-    runs-on: ubuntu-24.04
+    # Playwright 1.66 supports Ubuntu 26.04, so ubuntu-latest works again.
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,6 +36,11 @@ jobs:
           test "$(find dist/assets -type f | wc -l)" -gt 0
           test -f dist/.vite/manifest.json
           test -f dist/_headers
+          test -f dist/pdfjs/wasm/openjpeg.wasm
+          test -f dist/pdfjs/wasm/jbig2.wasm
+          test -f dist/pdfjs/cmaps/UniCNS-UCS2-H.bcmap
+          test -f dist/pdfjs/standard_fonts/FoxitFixed.pfb
+          ! ls dist/pdfjs/wasm | grep -q quickjs
           echo "Production output verified."
       - name: Verify lazy-loading entry
         shell: bash

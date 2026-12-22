@@ -1,4 +1,4 @@
-import { $, toast, pick, download } from './core.js';
+import { $, toast, pick, download, openPdf, closePdf } from './core.js';
 
 const SHAPES=[
   ['rect','矩形'],['round','圓角矩形'],
@@ -154,7 +154,7 @@ export function renderWatermark(){
     draw();
   }
   async function load(f){
-    file=f;try{const bytes=await f.arrayBuffer();pdfjs=await window.pdfjsLib.getDocument({isEvalSupported:false,data:bytes.slice(0)}).promise;pdf=await PDFLib.PDFDocument.load(bytes);current=0;srcPage=await pdfjs.getPage(1);
+    file=f;try{const bytes=await f.arrayBuffer();closePdf(pdfjs);pdfjs=null;pdfjs=await openPdf(bytes.slice(0));pdf=await PDFLib.PDFDocument.load(bytes);current=0;srcPage=await pdfjs.getPage(1);
       $('#wmFile').textContent=`📄 ${f.name} · ${pdf.getPageCount()} 頁`;const has=pdf.getPages().some(p=>rot(p)!==0);$('#wmWarn').classList.toggle('hidden',!has);
       $('#wmX').value=pageInfo(0).w/2;$('#wmY').value=pageInfo(0).h/2;populate();await preview();
     }catch(e){toast('讀取失敗：'+e.message)}

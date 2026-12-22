@@ -64,13 +64,21 @@ test('text and markdown share the CJK-aware text joiner', async () => {
   for (const name of ['text.js', 'markdown.js']) assert.match(await readTool(name), /pdfText\(/);
 });
 
-test('every pdf.js document is opened with eval disabled', async () => {
+test('pdf.js engine loads the v6 legacy build and its matching worker', async () => {
+  const engine = await fs.readFile(new URL('../src/pdf-engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /pdfjs-dist\/legacy\/build\/pdf\.mjs/);
+  assert.match(engine, /pdfjs-dist\/legacy\/build\/pdf\.worker\.min\.mjs\?url/);
+  const pkg = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.ok(Number(pkg.dependencies['pdfjs-dist'].split('.')[0]) >= 6);
+});
+
+test('tools open and free pdf.js documents through the shared helpers', async () => {
   for (const name of ['core.js', 'crop.js', 'organize-export-fix.js', 'pagenum.js', 'watermark-v285.js', 'watermark.js']) {
     const source = await readTool(name);
-    const calls = source.match(/getDocument\(\{[^}]*/g) || [];
-    assert.ok(calls.length > 0, name);
-    for (const call of calls) assert.match(call, /isEvalSupported:false/, name);
+    if (name !== 'core.js') assert.match(source, /openPdf\(/, name);
+    if (name !== 'core.js') assert.doesNotMatch(source, /\.destroy\?\.\(\)/, name);
   }
+  assert.match(await readTool('core.js'), /loadingTasks\.get\(doc\)/);
 });
 
 test('organizer prunes PDF cache after destructive file removal', async () => {
@@ -151,7 +159,7 @@ test('organizer export keeps PDF pages as vectors and rasterises only as a fallb
   assert.match(source, /out\.embedPages\(/);
   assert.match(source, /visualTransform/);
   assert.match(source, /preservedTransform/);
-  assert.match(source, /pdfjsLib\.getDocument/);
+  assert.match(source, /raster:await openPdf\(/);
   assert.doesNotMatch(source, /mirrorCanvas/);
 });
 

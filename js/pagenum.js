@@ -1,4 +1,4 @@
-import {$,toast,bindDrop,setDropFileState,download} from './core.js';
+import {$,toast,bindDrop,setDropFileState,download,openPdf,closePdf} from './core.js';
 import {pageFrame} from './pdf-geometry.js';
 
 const MARGIN=18;
@@ -57,8 +57,8 @@ async function loadPreview(file){
   previewFile=file;
   try{
     const bytes=await file.arrayBuffer();
-    previewPdf?.destroy?.();
-    previewPdf=await window.pdfjsLib.getDocument({isEvalSupported:false,data:bytes}).promise;
+    closePdf(previewPdf);previewPdf=null;
+    previewPdf=await openPdf(bytes);
     previewPage=await previewPdf.getPage(1);
     $('#pnPreviewEmpty')?.classList.add('hidden');
     $('#pnCanvas')?.classList.remove('hidden');

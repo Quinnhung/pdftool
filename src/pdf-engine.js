@@ -4,9 +4,9 @@ let pdfLibPromise;
 // V3.0.3: this module is itself loaded only on demand. Keep each heavy
 // dependency cached after its first real use so subsequent operations reuse it.
 export function loadPdfJs() {
-  return (pdfjsPromise ??= import('pdfjs-dist/legacy/build/pdf.js').then((module) => {
+  return (pdfjsPromise ??= import('pdfjs-dist/legacy/build/pdf.mjs').then((module) => {
     const pdfjsLib = module;
-    return import('pdfjs-dist/build/pdf.worker.min.js?url').then(({ default: workerUrl }) => {
+    return import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url').then(({ default: workerUrl }) => {
       pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
       window.pdfjsLib = pdfjsLib;
       return pdfjsLib;
