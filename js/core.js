@@ -46,6 +46,17 @@ export function setToolBusy(button,busy,label='處理中…'){
 export function bindActionState(button,label='處理中…'){
   if(!button||button.dataset.actionStateBound)return;
   button.dataset.actionStateBound='1';
+  const handler=button.onclick;
+  if(typeof handler==='function'){
+    // Stay busy until the tool's own (async) handler has really finished.
+    button.onclick=async function(event){
+      if(button.getAttribute('aria-busy')==='true')return;
+      setToolBusy(button,true,label);
+      try{return await handler.call(this,event)}finally{setToolBusy(button,false)}
+    };
+    return;
+  }
+  // Fallback for buttons wired with addEventListener: release on the next status message.
   button.addEventListener('click',()=>{
     if(button.disabled)return;
     setToolBusy(button,true,label);
@@ -67,7 +78,7 @@ export function bindDrop(id,cb,accept='application/pdf,image/jpeg,image/png',mul
   e.addEventListener('drop',x=>handleFiles([...x.dataTransfer.files]));
   e.addEventListener('click',()=>pick(multiple,accept,handleFiles))
 }
-export async function getPDF(file){if(!window.pdfjsLib)throw Error('PDF.js 尚未載入');const k=file.name+'|'+file.size+'|'+file.lastModified;if(!cache.has(k))cache.set(k,pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise);return cache.get(k)}
+export async function getPDF(file){if(!window.pdfjsLib)throw Error('PDF.js 尚未載入');const k=file.name+'|'+file.size+'|'+file.lastModified;if(!cache.has(k))cache.set(k,pdfjsLib.getDocument({isEvalSupported:false,data:new Uint8Array(await file.arrayBuffer())}).promise);return cache.get(k)}
 export function prunePDFCache(){const active=new Set();state.docs.forEach(d=>d.pages.forEach(p=>{if(p.file?.type==='application/pdf')active.add(p.file.name+'|'+p.file.size+'|'+p.file.lastModified)}));for(const [k,promise] of cache){if(!active.has(k)){cache.delete(k);Promise.resolve(promise).then(doc=>doc?.destroy?.()).catch(()=>{})}}}
 export function flat(){const a=[];state.docs.forEach((d,di)=>d.pages.forEach((p,pi)=>a.push({d,di,p,pi})));return a}
 function snap(){return state.docs.map(d=>({file:d.file,name:d.name,pages:d.pages.map(p=>({...p}))}))}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qu-pdf-workspace-v3.2.3';
+const CACHE_NAME = 'qu-pdf-workspace-v3.2.3-s15';
 const APP_SHELL = './';
 
 self.addEventListener('install', event => {
@@ -34,8 +34,13 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(request)
         .then(response => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(APP_SHELL, copy));
+          // Only the app's own start page may replace the cached shell (not error or other pages).
+          const scope = new URL(self.registration.scope);
+          const isShell = url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html';
+          if (response.ok && isShell) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(APP_SHELL, copy));
+          }
           return response;
         })
         .catch(() => caches.match(APP_SHELL))
@@ -46,7 +51,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(
     caches.match(request)
       .then(cached => cached || fetch(request).then(response => {
-        if (response.ok || response.type === 'opaque') {
+        if (response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
         }

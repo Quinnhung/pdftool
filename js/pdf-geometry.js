@@ -80,3 +80,37 @@ export function visibleBox(mediaBox, cropBox = mediaBox) {
   const use = box.right > box.left && box.top > box.bottom ? box : m;
   return { ...use, width: use.right - use.left, height: use.top - use.bottom };
 }
+
+// A pdf-lib page seen the way a viewer shows it. Visual coordinates are in points with the
+// origin at the top-left of the visible page and y pointing down (like the preview canvas).
+export function pageFrame(page) {
+  const box = visibleBox(page.getMediaBox(), page.getCropBox());
+  const rotation = normalizeRotation(page.getRotation().angle);
+  const [width, height] = rotatedSize(box.width, box.height, rotation);
+  const toUser = invert(rotationMatrix(box.width, box.height, rotation));
+  return {
+    box, rotation, width, height,
+    toPdf(x, y) {
+      const [u, v] = applyMatrix(toUser, x, height - y);
+      return { x: u + box.left, y: v + box.bottom };
+    }
+  };
+}
+
+// pdf-lib draw options for a w×h image (or text box) centred at visual (cx, cy) and turned
+// clockwise by `clockwiseDeg` on screen, compensating for the page's /Rotate.
+export function placeOnPage(frame, cx, cy, w, h, clockwiseDeg = 0) {
+  const a = (-clockwiseDeg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const ox = -w / 2, oy = -h / 2;
+  const px = cx + (ox * c - oy * s), pyUp = frame.height - cy + (ox * s + oy * c);
+  const p = frame.toPdf(px, frame.height - pyUp);
+  return { x: p.x, y: p.y, rotate: frame.rotation - clockwiseDeg };
+}
+
+// Matrix that shows the visual rectangle {x, y, w, h} (top-left origin) of a page as a new
+// w×h page with /Rotate 0. Use with an embedded page whose bounding box is frame.box.
+export function cropTransform(frame, rect) {
+  const t = visualTransform(frame.box.width, frame.box.height, frame.rotation);
+  const m = t.matrix;
+  return { matrix: [m[0], m[1], m[2], m[3], m[4] - rect.x, m[5] - (t.height - rect.y - rect.h)], width: rect.w, height: rect.h };
+}
