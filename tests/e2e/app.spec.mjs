@@ -246,3 +246,22 @@ test('PWA manifest and service worker are available', async ({ page }) => {
     return registration?.active?.scriptURL || '';
   })).toContain('/sw.js');
 });
+
+test('Organizer deletes selected pages with the button or the Delete key, and Undo restores them', async ({ page }) => {
+  await page.goto('/');
+  await addOrganizerPdf(page, 3);
+  await page.locator('.page').nth(1).click();
+  await page.locator('#del').click();
+  await expect(page.locator('.page')).toHaveCount(2);
+  await expect(page.locator('#statusText')).toContainText('已刪除 1 頁');
+  await page.locator('#undo').click();
+  await expect(page.locator('.page')).toHaveCount(3);
+  await page.locator('.page').first().click();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.page')).toHaveCount(2);
+  await page.locator('#all').click();
+  await page.locator('#del').click();
+  await expect(page.locator('.page')).toHaveCount(0); // the emptied file leaves the workspace
+  await page.locator('#undo').click();
+  await expect(page.locator('.page')).toHaveCount(2);
+});
