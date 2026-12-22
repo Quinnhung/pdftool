@@ -35,21 +35,42 @@ test('watermark keeps stamp, rotation, opacity and per-page controls', async () 
   assert.match(source, /wmPresetSave/);
 });
 
-test('page number keeps preview, six positions, formats and rotate warning', async () => {
+test('page number keeps preview, six positions, formats and rotated-page placement', async () => {
   const source = await readTool('pagenum.js');
   for (const token of ['pnPreview', 'bottom-center', 'bottom-left', 'bottom-right', 'top-center', 'top-left', 'top-right']) {
     assert.match(source, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
   assert.match(source, /Page \$\{n\}/);
-  assert.match(source, /pnRotateWarning/);
+  assert.match(source, /export async function addPageNumbers/);
+  assert.match(source, /pageFrame\(/);
+  assert.doesNotMatch(source, /pnRotateWarning/);
 });
 
-test('page size keeps paper presets, contain/cover modes and rotate normalization', async () => {
+test('page size keeps paper presets, contain/cover modes and draws pages as viewers show them', async () => {
   const source = await readTool('size.js');
-  for (const token of ['A4', 'A3', 'A5', 'Letter', 'contain', 'cover', 'setRotation\\(PDFLib\\.degrees\\(0\\)\\)']) {
+  for (const token of ['A4', 'A3', 'A5', 'Letter', 'contain', 'cover', 'export async function buildSizedPdf', 'visualTransform', 'embedPages']) {
     assert.match(source, new RegExp(token));
   }
-  assert.match(source, /rot===90\|\|rot===270/);
+});
+
+test('text and markdown share the CJK-aware text joiner', async () => {
+  const { itemsToText } = await import('../js/text-extract.js');
+  assert.equal(itemsToText([{ str: '環境', transform: [10,0,0,10,0,700] }, { str: '保護', transform: [10,0,0,10,20,700] }]), '環境保護');
+  assert.equal(itemsToText([{ str: 'Hello', transform: [10,0,0,10,0,700] }, { str: 'world', transform: [10,0,0,10,40,700] }]), 'Hello world');
+  assert.equal(itemsToText([{ str: 'Line 1', hasEOL: true, transform: [10,0,0,10,0,700] }, { str: 'Line 2', transform: [10,0,0,10,0,686] }]), 'Line 1\nLine 2');
+  assert.equal(itemsToText([{ str: 'A', transform: [10,0,0,10,0,700] }, { str: 'B', transform: [10,0,0,10,0,680] }]), 'A\nB');
+  assert.equal(itemsToText([{ str: '第 1 \u2fb4：第\u2f00\u2f8f', transform: [10,0,0,10,0,700] }]), '第 1 頁：第一行');
+  assert.equal(itemsToText([{ str: '中文，標點。', transform: [10,0,0,10,0,700] }]), '中文，標點。');
+  for (const name of ['text.js', 'markdown.js']) assert.match(await readTool(name), /pdfText\(/);
+});
+
+test('every pdf.js document is opened with eval disabled', async () => {
+  for (const name of ['core.js', 'crop.js', 'organize-export-fix.js', 'pagenum.js', 'watermark-v285.js', 'watermark.js']) {
+    const source = await readTool(name);
+    const calls = source.match(/getDocument\(\{[^}]*/g) || [];
+    assert.ok(calls.length > 0, name);
+    for (const call of calls) assert.match(call, /isEvalSupported:false/, name);
+  }
 });
 
 test('organizer prunes PDF cache after destructive file removal', async () => {
