@@ -97,8 +97,13 @@ export async function openNupControls(page) {
 // PDF.js-oracle helpers, run inside the page with page.evaluate(installHelpers).
 export function installHelpers() {
   const CYCLE = ['TL', 'TR', 'BR', 'BL'];
-  const open = bytes => window.pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise;
+  // pdf.js 6 frees documents through the loading task.
+  const tasks = new WeakMap();
+  const open = async bytes => { const task = window.pdfjsLib.getDocument({ data: new Uint8Array(bytes) }); const doc = await task.promise; tasks.set(doc, task); return doc; };
+  const close = doc => tasks.get(doc)?.destroy();
   window.__t = {
+    open,
+    close,
     ROTATIONS: [0, 90, 180, 270],
     MIRRORS: ['none', 'horizontal', 'vertical', 'both'],
     file: (bytes, name = 'src.pdf', type = 'application/pdf') => new File([new Uint8Array(bytes)], name, { type, lastModified: 1 }),
@@ -140,12 +145,14 @@ export function installHelpers() {
         const pos = {};
         for (const item of items) {
           if (!item.str.trim()) continue;
-          const [x, y] = window.pdfjsLib.Util.applyTransform([item.transform[4], item.transform[5]], vp.transform);
+          const point = [item.transform[4], item.transform[5]];
+          window.pdfjsLib.Util.applyTransform(point, vp.transform); // pdf.js 6 transforms in place
+          const [x, y] = point;
           pos[item.str] = [x / vp.width, y / vp.height];
         }
         return { pos, width: vp.width, height: vp.height, rotate: page.rotate, pages: doc.numPages };
       } finally {
-        await doc.destroy();
+        await close(doc);
       }
     },
     // Which quadrants of the rendered page are red.
@@ -165,7 +172,7 @@ export function installHelpers() {
         };
         return Object.entries({ TL: [0.25, 0.25], TR: [0.75, 0.25], BR: [0.75, 0.75], BL: [0.25, 0.75] }).filter(([, p]) => red(...p)).map(([k]) => k);
       } finally {
-        await doc.destroy();
+        await close(doc);
       }
     },
     async quadrantPng() {

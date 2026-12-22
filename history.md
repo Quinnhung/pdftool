@@ -1,5 +1,14 @@
 # Qu's PDF 工作台｜變更歷程
 
+## 2026-12-22 — V3.2.3 第十六階段：PDF.js 6 升級與測試驗收頁修復
+- pdfjs-dist 3.11.174 → 6.5.438（legacy build 與相符的 worker），解除舊版的已知安全弱點；PDF.js 6 已移除 eval 路徑，原本的 `isEvalSupported:false` 一併拿掉。
+- 新增 `openPdf()` / `closePdf()`（`js/core.js`），所有工具統一開關 PDF.js 文件；PDF.js 6 改由 loading task 釋放文件，舊寫法會悄悄失效而佔用記憶體。
+- PDF.js 6 執行時需要的資源由 Vite 複製到 `dist/pdfjs/`：JPEG 2000 / JBIG2 解碼（wasm，掃描型 PDF 常見）、色彩描述檔、中文 CMap、標準字型；未內嵌字型的中文 PDF 現在可正確顯示與擷取文字。CSP 加入 `'wasm-unsafe-eval'`（只允許編譯 wasm）。
+- @playwright/test 1.55.0 → 1.66.1；CI 改回 `ubuntu-latest`，並在建置後檢查 `dist/pdfjs/` 資源存在。
+- `test-plan.html`（首頁「✓ 測試驗收」）改由 Vite 建置：移除 Tailwind CDN 與內嵌 script，在 CSP 下可正常使用（舊版正式站開啟會 404）；檢查項目更新為 V3.2.3 現況，無法使用 localStorage 時改提示匯出。
+- Service Worker 快取名稱更新為 `v3.2.3-s16`，讓舊版快取在更新後清除。
+- 測試：新增 `tests/e2e/pdfjs-assets.spec.mjs`（JPEG 2000 影像、未內嵌字型的中文文字）與 `tests/e2e/test-plan.spec.mjs`；也在正式建置 + CSP 下以介面實測各工具。本機單元測試 35 項、E2E 64 項（chromium + mobile-chromium）全數通過。
+
 ## 2026-12-22 — V3.2.3 第十五階段：各工具支援旋轉頁面與輸出品質修正
 - 頁面尺寸、裁切、浮水印、頁碼改用共用座標模組 `js/pdf-geometry.js`，含 /Rotate 或 CropBox 的頁面也會依畫面所見輸出：頁面尺寸以畫面方向縮放置中；裁切輸出使用者框選的範圍；浮水印（文字與圖片）任意角度都落在預覽位置；頁碼在旋轉頁面上保持正向、位置正確，移除原本的「旋轉頁面可能錯位」警告。
 - 頁面尺寸與裁切改為向量輸出（文字保留）；裁切「全部頁面」也套用同一框選範圍。

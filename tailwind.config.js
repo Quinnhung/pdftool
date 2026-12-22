@@ -1,5 +1,5 @@
 export default {
-  content: ['./index.html', './js/**/*.js', './src/**/*.js'],
+  content: ['./index.html', './test-plan.html', './js/**/*.js', './src/**/*.js'],
   darkMode: 'class',
   theme: {
     extend: {}

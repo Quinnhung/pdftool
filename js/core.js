@@ -78,8 +78,14 @@ export function bindDrop(id,cb,accept='application/pdf,image/jpeg,image/png',mul
   e.addEventListener('drop',x=>handleFiles([...x.dataTransfer.files]));
   e.addEventListener('click',()=>pick(multiple,accept,handleFiles))
 }
-export async function getPDF(file){if(!window.pdfjsLib)throw Error('PDF.js 尚未載入');const k=file.name+'|'+file.size+'|'+file.lastModified;if(!cache.has(k))cache.set(k,pdfjsLib.getDocument({isEvalSupported:false,data:new Uint8Array(await file.arrayBuffer())}).promise);return cache.get(k)}
-export function prunePDFCache(){const active=new Set();state.docs.forEach(d=>d.pages.forEach(p=>{if(p.file?.type==='application/pdf')active.add(p.file.name+'|'+p.file.size+'|'+p.file.lastModified)}));for(const [k,promise] of cache){if(!active.has(k)){cache.delete(k);Promise.resolve(promise).then(doc=>doc?.destroy?.()).catch(()=>{})}}}
+// pdf.js 6 frees a document through its loading task (PDFDocumentProxy.destroy was removed).
+const loadingTasks=new WeakMap();
+// Run-time assets pdf.js 6 fetches (copied to ./pdfjs/ by vite.config.js).
+function pdfAssetOptions(){const page=globalThis.document?.baseURI;if(!page)return{};const base=new URL('./pdfjs/',page).href;return{cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/',wasmUrl:base+'wasm/',iccUrl:base+'iccs/'}}
+export async function openPdf(data){const task=window.pdfjsLib.getDocument({data,...pdfAssetOptions()});const doc=await task.promise;loadingTasks.set(doc,task);return doc}
+export function closePdf(doc){if(!doc)return;const task=loadingTasks.get(doc);loadingTasks.delete(doc);Promise.resolve(task?task.destroy():doc.destroy?.()).catch(()=>{})}
+export async function getPDF(file){if(!window.pdfjsLib)throw Error('PDF.js 尚未載入');const k=file.name+'|'+file.size+'|'+file.lastModified;if(!cache.has(k))cache.set(k,openPdf(new Uint8Array(await file.arrayBuffer())));return cache.get(k)}
+export function prunePDFCache(){const active=new Set();state.docs.forEach(d=>d.pages.forEach(p=>{if(p.file?.type==='application/pdf')active.add(p.file.name+'|'+p.file.size+'|'+p.file.lastModified)}));for(const [k,promise] of cache){if(!active.has(k)){cache.delete(k);Promise.resolve(promise).then(closePdf).catch(()=>{})}}}
 export function flat(){const a=[];state.docs.forEach((d,di)=>d.pages.forEach((p,pi)=>a.push({d,di,p,pi})));return a}
 function snap(){return state.docs.map(d=>({file:d.file,name:d.name,pages:d.pages.map(p=>({...p}))}))}
 export function checkpoint(){state.undo.push(snap());if(state.undo.length>30)state.undo.shift();state.redo=[]}
