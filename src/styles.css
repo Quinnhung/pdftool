@@ -27,4 +27,8 @@ body{margin:0;font-family:Inter,"Noto Sans TC",system-ui,sans-serif;background:#
   #panel .ux-output-bar{position:static!important;margin-top:10px;padding:6px;box-shadow:none;display:grid!important;grid-template-columns:1fr 1fr}#panel .ux-output-bar>span{grid-column:1/-1}#panel .ux-output-bar>div{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}#panel .ux-output-bar #export{grid-column:1/-1}#panel .ux-output-bar button{min-height:42px}
   .ux-nup-panel{display:block;padding:6px 8px}.ux-nup-toggle{display:block;width:100%;min-height:40px;text-align:left}.ux-nup-content{margin-top:6px;padding:6px 0 2px;border-top:1px solid #e2e8f0}.ux-nup-content[hidden]{display:none}.ux-nup-content>span,.ux-nup-content>label,.ux-nup-content>select,.ux-nup-content>input{max-width:100%}.ux-nup-content label{min-height:38px}
 }
-@media (min-width:768px){#panel .ux-output-bar{position:sticky;bottom:12px}}
+@media (min-width:768px){#panel .ux-output-bar{position:sticky;bottom:12px}}/* Acceptance round 1: readable form controls in dark mode, and clearly inactive disabled actions. */
+.dark input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),.dark select,.dark textarea{background:#020617;color:#e2e8f0;border-color:#475569}
+.dark input[type=file]{color:#cbd5e1}
+.dark input::placeholder,.dark textarea::placeholder{color:#64748b}
+#export:disabled,.tool-primary:disabled,button[aria-disabled=true]{opacity:.45;cursor:not-allowed;box-shadow:none;filter:saturate(.6)}

@@ -71,7 +71,7 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
       const bytes=await p.file.arrayBuffer();
       let doc=null;
       if(!forceRaster){try{doc=await PDFLib.PDFDocument.load(bytes,{updateMetadata:false})}catch{doc=null}}
-      sources.set(fileKey(p.file),doc?{doc}:{raster:await openPdf(new Uint8Array(bytes))});
+      sources.set(fileKey(p.file),doc?{doc}:{raster:await openPdf(new Uint8Array(bytes),{name:p.file.name})});
     }
 
     const items=[];

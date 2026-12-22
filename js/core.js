@@ -82,9 +82,31 @@ export function bindDrop(id,cb,accept='application/pdf,image/jpeg,image/png',mul
 const loadingTasks=new WeakMap();
 // Run-time assets pdf.js 6 fetches (copied to ./pdfjs/ by vite.config.js).
 function pdfAssetOptions(){const page=globalThis.document?.baseURI;if(!page)return{};const base=new URL('./pdfjs/',page).href;return{cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/',wasmUrl:base+'wasm/',iccUrl:base+'iccs/'}}
-export async function openPdf(data){const task=window.pdfjsLib.getDocument({data,...pdfAssetOptions()});const doc=await task.promise;loadingTasks.set(doc,task);return doc}
+// Passwords typed in this session, tried first so a file is not asked for twice (thumbnails, then export).
+const knownPasswords=[];
+export function askPassword(name,retry=false){return new Promise(resolve=>{
+  const d=document.createElement('dialog');
+  d.className='w-[min(92vw,26rem)] rounded-2xl border bg-white p-5 text-slate-800 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+  d.innerHTML=`<form method="dialog"><h3 class="text-lg font-bold">此 PDF 需要密碼</h3><p class="mt-1 break-all text-sm text-slate-500 dark:text-slate-400"></p><p class="mt-2 hidden text-sm text-red-600" data-retry>密碼不正確，請再試一次。</p><input type="password" autocomplete="off" class="mt-3 w-full rounded-lg border p-2.5 dark:border-slate-600 dark:bg-slate-950" aria-label="PDF 密碼"><p class="mt-2 text-xs text-slate-500 dark:text-slate-400">密碼只在這台裝置上用來開啟檔案，不會上傳。</p><div class="mt-4 flex justify-end gap-2"><button value="cancel" class="rounded-lg border px-4 py-2 dark:border-slate-600">取消</button><button value="ok" class="rounded-lg bg-blue-600 px-4 py-2 text-white">開啟</button></div></form>`;
+  d.querySelector('p').textContent=name||'加密 PDF';
+  d.querySelector('[data-retry]').classList.toggle('hidden',!retry);
+  const input=d.querySelector('input');
+  d.addEventListener('close',()=>{const ok=d.returnValue==='ok'&&input.value;d.remove();resolve(ok?input.value:null)},{once:true});
+  document.body.append(d);d.showModal();input.focus();
+})}
+export async function openPdf(data,{name}={}){
+  const task=window.pdfjsLib.getDocument({data,...pdfAssetOptions()});
+  let tried=0,cancelled=false;
+  task.onPassword=(update,reason)=>{
+    if(tried<knownPasswords.length)return update(knownPasswords[tried++]);
+    const retry=reason===window.pdfjsLib.PasswordResponses?.INCORRECT_PASSWORD&&tried>0;
+    askPassword(name,retry).then(pw=>{if(pw==null){cancelled=true;task.destroy();return}if(!knownPasswords.includes(pw))knownPasswords.push(pw);tried=knownPasswords.length;update(pw)});
+  };
+  try{const doc=await task.promise;loadingTasks.set(doc,task);return doc}
+  catch(e){if(cancelled)throw Error('已取消：此 PDF 需要密碼才能開啟');throw e}
+}
 export function closePdf(doc){if(!doc)return;const task=loadingTasks.get(doc);loadingTasks.delete(doc);Promise.resolve(task?task.destroy():doc.destroy?.()).catch(()=>{})}
-export async function getPDF(file){if(!window.pdfjsLib)throw Error('PDF.js 尚未載入');const k=file.name+'|'+file.size+'|'+file.lastModified;if(!cache.has(k))cache.set(k,openPdf(new Uint8Array(await file.arrayBuffer())));return cache.get(k)}
+export async function getPDF(file){if(!window.pdfjsLib)throw Error('PDF.js 尚未載入');const k=file.name+'|'+file.size+'|'+file.lastModified;if(!cache.has(k))cache.set(k,openPdf(new Uint8Array(await file.arrayBuffer()),{name:file.name}).catch(e=>{cache.delete(k);throw e}));return cache.get(k)}
 export function prunePDFCache(){const active=new Set();state.docs.forEach(d=>d.pages.forEach(p=>{if(p.file?.type==='application/pdf')active.add(p.file.name+'|'+p.file.size+'|'+p.file.lastModified)}));for(const [k,promise] of cache){if(!active.has(k)){cache.delete(k);Promise.resolve(promise).then(closePdf).catch(()=>{})}}}
 export function flat(){const a=[];state.docs.forEach((d,di)=>d.pages.forEach((p,pi)=>a.push({d,di,p,pi})));return a}
 function snap(){return state.docs.map(d=>({file:d.file,name:d.name,pages:d.pages.map(p=>({...p}))}))}
