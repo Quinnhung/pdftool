@@ -5,7 +5,9 @@ export const $$=s=>[...document.querySelectorAll(s)];
 // workspace module has loaded.
 export const OUTPUT_DEFAULTS={
   fmt:'pdf',layout:1,orientation:'auto',gap:8,margin:12,normalize:true,size:'orig',
-  splitMethod:'every',splitN:1,splitRanges:'',imgFmt:'jpg',imgDpi:150,textFmt:'txt'
+  splitMethod:'every',splitN:1,splitRanges:'',imgFmt:'jpg',imgDpi:150,textFmt:'txt',
+  // JPG / PNG pages (see photo.js)
+  photoPage:'fit',photoSize:'orig',photoStrip:true
 };
 
 export const state={
@@ -27,24 +29,80 @@ export function humanError(e){
   if(/fake worker|Setting up fake worker|Failed to fetch dynamically imported module|Importing a module script failed/i.test(m))return 'PDF 引擎載入失敗，請重新整理頁面再試一次';
   if(/encrypted|password/i.test(m))return '這份 PDF 有密碼保護，無法直接讀取';
   if(/memory|allocation|Array buffer allocation/i.test(m))return '檔案太大，瀏覽器記憶體不夠；請分批處理';
+  if(e?.name==='NotReadableError'||(e?.name==='NotFoundError'&&/file/i.test(m))||/requested file could not be read/i.test(m))return '讀不到檔案，可能已被移動、改名或刪除；請重新選擇檔案';
+  if(/could not be decoded|Unsupported image|SOI not found|not a PNG/i.test(m))return '圖片損壞或格式不支援，無法讀取';
+  if(e?.name==='QuotaExceededError')return '瀏覽器的儲存空間不夠';
   return m?`處理失敗：${m}`:'處理失敗，請再試一次';
 }
 
-// Short message at the top of the screen. While a dialog is open the message is shown inside it
-// (a modal dialog sits above everything else on the page).
-export function toast(s){
+// Added to a copied error message, so a report says which version and browser it came from.
+let reportContext='';
+export function setReportContext(s){reportContext=s}
+
+// Copy text; falls back to a hidden text box where the clipboard API is not allowed.
+export async function copyText(text){
+  try{await navigator.clipboard.writeText(text);return true}catch{}
+  const t=document.createElement('textarea');
+  t.value=text;t.setAttribute('readonly','');t.style.cssText='position:fixed;opacity:0;top:0;left:0';
+  (document.querySelector('dialog[open]')||document.body).append(t);
+  t.select();
+  let ok=false;try{ok=document.execCommand('copy')}catch{}
+  t.remove();
+  return ok;
+}
+
+// Short message. It floats at the top of the screen for a few seconds; while a dialog is open it is
+// shown inside that dialog (a modal dialog sits above everything else on the page).
+// kind 'error': stays until closed, is read out at once, and can be copied to report the problem.
+// With no dialog open, an error is a bar below the header that moves the page down, so it does not
+// cover any buttons while it stays.
+// The dialog on top: dialogs are added at the end of the page when they open (the 加工 / 輸出
+// sheet sits in the workspace, before any editor opened from it).
+const topDialog=()=>{const open=document.querySelectorAll('dialog[open]');return open[open.length-1]||null};
+function placeToast(e,error){
+  const host=topDialog()||(error&&$('#alertSlot'))||document.body;
+  if(e.parentElement===host)return false;
+  host.append(e);
+  if(host.tagName==='DIALOG')host.addEventListener('close',()=>{
+    if(e.parentElement!==host)return;
+    // An error about the dialog goes away with it.
+    if(e.classList.contains('toast-error'))hideToast(e);
+    placeToast(e,false);
+  },{once:true});
+  return true;
+}
+function hideToast(e){
+  clearTimeout(e._t);
+  e.classList.remove('show');
+  // The error bar gives its room back to the page.
+  if(e.parentElement?.id==='alertSlot')document.body.append(e);
+}
+export function toast(s,{kind='info'}={}){
   const e=$('#status');
   if(!e)return;
-  const host=document.querySelector('dialog[open]')||document.body;
-  if(e.parentElement!==host){
-    host.append(e);
-    if(host!==document.body)host.addEventListener('close',()=>{document.body.append(e)},{once:true});
-  }
-  $('#statusText').textContent=s;
+  const error=kind==='error',text=$('#statusText'),token=e._token=(e._token||0)+1;
+  const moved=placeToast(e,error);
+  e.classList.toggle('toast-error',error);
+  e.setAttribute('aria-live',error?'assertive':'polite');
+  // Screen readers announce a message area that has just moved more reliably when its text
+  // changes a moment later.
+  if(moved){text.textContent='';setTimeout(()=>{if(e._token===token)text.textContent=s},30)}
+  else text.textContent=s;
   e.classList.add('show');
   clearTimeout(e._t);
-  e._t=setTimeout(()=>e.classList.remove('show'),Math.min(9000,3200+String(s).length*60));
-  if(!e._bound){e._bound=true;e.addEventListener('click',()=>{clearTimeout(e._t);e.classList.remove('show')})}
+  if(!error)e._t=setTimeout(()=>hideToast(e),Math.min(9000,3200+String(s).length*60));
+  if(!e._bound){
+    e._bound=true;
+    e.addEventListener('click',ev=>{
+      const b=ev.target.closest('button[data-toast]');
+      if(b?.dataset.toast==='copy'){
+        const report=[text.textContent,reportContext&&`（${reportContext}；${navigator.userAgent}）`].filter(Boolean).join('\n');
+        copyText(report).then(ok=>{b.textContent=ok?'已複製':'無法複製';setTimeout(()=>{b.textContent='複製'},1600)});
+        return;
+      }
+      if(b||!e.classList.contains('toast-error'))hideToast(e);
+    });
+  }
 }
 
 export function download(blob,name){

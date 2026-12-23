@@ -1,9 +1,9 @@
-import {$,state,toast,pick,humanError,checkpoint,readFiles,undo,redo,OUTPUT_DEFAULTS} from './core.js';
+import {$,state,toast,pick,humanError,checkpoint,readFiles,undo,redo,OUTPUT_DEFAULTS,setReportContext} from './core.js';
 import {icon} from './icons.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
-export const APP_VERSION='V4.0.0';
+export const APP_VERSION='V4.1.0';
 const ACCEPT='application/pdf,image/jpeg,image/png';
 
 let enginePromise,sortablePromise,workspacePromise;
@@ -61,8 +61,8 @@ export async function addFiles(files){
   files=[...(files||[])];
   if(!files.length)return;
   const supported=files.filter(f=>/^(application\/pdf|image\/(jpeg|png))$/.test(f.type)),skipped=files.length-supported.length;
-  if(!supported.length){toast('只支援 PDF、JPG、PNG 檔案');return}
-  try{await loadPdfEngine()}catch(e){toast(humanError(e));return}
+  if(!supported.length){toast('只支援 PDF、JPG、PNG 檔案',{kind:'error'});return}
+  try{await loadPdfEngine()}catch(e){toast(humanError(e),{kind:'error'});return}
   const docs=[],failed=[];
   for(const f of supported){
     try{docs.push(...await readFiles([f]))}
@@ -73,7 +73,7 @@ export async function addFiles(files){
   if(docs.length)parts.push(`已加入 ${docs.length} 個檔案`);
   if(failed.length)parts.push(`無法讀取：${failed.join('、')}`);
   if(skipped)parts.push(`略過 ${skipped} 個不支援的檔案`);
-  toast(parts.join('；'));
+  toast(parts.join('；'),{kind:failed.length?'error':'info'});
 }
 
 function openHelp(){
@@ -82,7 +82,8 @@ function openHelp(){
   d.setAttribute('aria-labelledby','helpTitle');
   d.innerHTML=`<div class="dialog-body">
     <h3 id="helpTitle">怎麼使用</h3>
-    <ol><li><b>放進來</b>：拖放或選擇 PDF、JPG、PNG，可以一次加入多個。</li><li><b>整理頁面</b>：點選頁面後可以旋轉、刪除、排除；拖曳可以調整順序。</li><li><b>加工</b>：需要時加上頁碼、浮水印、頁面尺寸、裁切或清除文件資訊，可以隨時關掉；浮水印和裁切範圍可以直接在預覽上拖曳。縮圖會顯示加工後的樣子。</li><li><b>輸出</b>：選擇 PDF、拆成多個 PDF、圖片、文字或內嵌圖片，然後下載。</li></ol>
+    <ol><li><b>放進來</b>：拖放或選擇 PDF、JPG、PNG，可以一次加入多個。手機拍的照片會自動轉正。</li><li><b>整理頁面</b>：點選頁面後可以旋轉、刪除、排除；拖曳可以調整順序。</li><li><b>加工</b>：需要時加上頁碼、浮水印、頁面尺寸、裁切或清除文件資訊，可以隨時關掉；浮水印和裁切範圍可以直接在預覽上拖曳。縮圖會顯示加工後的樣子。</li><li><b>輸出</b>：選擇 PDF、拆成多個 PDF、圖片、文字或內嵌圖片，然後下載。有照片時可以選頁面大小和畫質，預設會移除拍攝地點等隱藏資訊。</li></ol>
+    <p class="hint">手機和平板上，「加工」和「輸出」在畫面底部，點一下會從下方打開。</p>
     <h3>快速鍵</h3>
     <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li></ul>
     <p class="hint">檔案只在這台裝置上處理，不會上傳。開過一次後，沒有網路也能使用。</p>
@@ -141,7 +142,16 @@ function preload(){
   if('requestIdleCallback'in window)requestIdleCallback(go,{timeout:2500});else setTimeout(go,1200);
 }
 
+// The error bar's height, so the 加工 / 輸出 panel can stick below it.
+function trackAlertBar(){
+  const slot=$('#alertSlot');
+  if(!slot||!window.ResizeObserver)return;
+  new ResizeObserver(()=>document.documentElement.style.setProperty('--alert-h',`${slot.offsetHeight}px`)).observe(slot);
+}
+
 applyTheme(readTheme());
+trackAlertBar();
+setReportContext(`Qu's PDF 工作台 ${APP_VERSION}`);
 $('#theme').onclick=()=>{const dark=!document.documentElement.classList.contains('dark');applyTheme(dark);try{localStorage.setItem('qpdf-theme',dark?'dark':'light')}catch{}};
 $('#help').onclick=openHelp;
 bindGlobalDrop();

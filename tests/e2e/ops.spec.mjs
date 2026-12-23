@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { addOp, addPdf, choose, closeEditor, exportFile, installHelpers, makeSolidPng, openApp, pdfInfo } from './helpers.mjs';
+import { addOp, addPdf, choose, closeEditor, closePanel, exportFile, installHelpers, makeSolidPng, openApp, openPanel, pdfInfo } from './helpers.mjs';
 
 // 加工: optional steps added from 新增加工, edited with a live preview, switched on and off.
 
@@ -36,6 +36,7 @@ test('頁碼: skip the cover page; only the chosen pages get a watermark', async
   await page.locator('#opForm input[name="skipFirst"]').check();
   await expect(page.locator('#pvNote')).toHaveText('第 1 頁設定為不加頁碼。');
   await closeEditor(page);
+  await closePanel(page); // phones: back to the pages
 
   await page.locator('.page').nth(1).click();
   await page.locator('.page').nth(2).click();
@@ -64,10 +65,12 @@ test('a switched-off step keeps its settings and is skipped; 移除 takes it awa
   await expect(page.locator('.op-row[data-op="watermark"]')).toContainText('已關閉');
   expect((await pdfInfo((await exportFile(page)).bytes)).images).toEqual([0]);
 
+  await openPanel(page, 'ops');
   await toggle.click();
   await expect(page.locator('.op-row[data-op="watermark"] .op-summary')).toContainText('「DRAFT」');
   expect((await pdfInfo((await exportFile(page)).bytes)).images).toEqual([1]);
 
+  await openPanel(page, 'ops');
   await page.locator('[data-edit="watermark"]').click();
   await page.locator('#opRemove').click();
   await expect(page.locator('.op-row')).toHaveCount(0);
@@ -157,6 +160,7 @@ test('清除文件資訊 removes the producer, title and author; it is added wit
   await addPdf(page, { pages: 1 });
   let info = await pdfInfo((await exportFile(page)).bytes);
   expect(info.creator).not.toBe('');
+  await openPanel(page, 'ops');
   await page.locator('#addOp').click();
   await page.locator('[data-add="meta"]').click();
   await expect(page.locator('dialog.editor')).toHaveCount(0);
@@ -267,6 +271,7 @@ test('頁碼: start from 0 behind a cover page; Chinese styles are drawn on the 
   let bytes = (await exportFile(page)).bytes;
   expect((await texts(page, bytes)).map(t => t.filter(s => /^\d+$/.test(s)))).toEqual([[], ['1'], ['2']]);
 
+  await openPanel(page, 'ops');
   await page.locator('[data-edit="pagenum"]').click();
   await page.locator('#opForm select[name="fmt"]').selectOption('zhOf');
   await closeEditor(page);

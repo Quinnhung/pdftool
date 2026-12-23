@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { addPdf, choose, dropFiles, exportFile, installHelpers, makePdfBytes, makePngBytes, openApp, pdfInfo, zipFiles } from './helpers.mjs';
+import { addPdf, choose, closePanel, dropFiles, exportFile, installHelpers, makePdfBytes, makePngBytes, openApp, openPanel, pdfInfo, zipFiles } from './helpers.mjs';
 
 // 輸出: one format at a time, with the few options it needs.
 
@@ -66,6 +66,7 @@ test('拆成多個 PDF: every N pages, custom ranges and the 第 N 份 labels', 
   expect(Object.keys(files).sort()).toEqual(['report_part01.pdf', 'report_part02.pdf', 'report_part03.pdf']);
   expect((await pdfInfo(files['report_part03.pdf'])).pages).toBe(1);
 
+  await openPanel(page, 'out');
   await page.locator('#splitMethod').selectOption('ranges');
   await page.locator('#splitRanges').fill('1-2; 4');
   await expect(page.locator('#splitHint')).toContainText('會產生 2 個 PDF');
@@ -76,6 +77,7 @@ test('拆成多個 PDF: every N pages, custom ranges and the 第 N 份 labels', 
   const second = await page.evaluate(data => window.__t.texts(data), Array.from(files['report_part02.pdf']));
   expect(second).toEqual([['E2E page 4']]);
 
+  await openPanel(page, 'out');
   await page.locator('#splitRanges').fill('1-9');
   await expect(page.locator('#splitHint')).toContainText('超出範圍');
   await expect(page.locator('#export')).toBeDisabled();
@@ -95,6 +97,7 @@ test('圖片: one image per page in a ZIP, or a single file for one page', async
   expect([...files['slides_p001.jpg'].subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
 
   await choose(page, 'imgFmt', 'png');
+  await closePanel(page);
   await page.locator('.page').nth(1).click();
   await page.locator('#exc').click();
   await expect(page.locator('#export')).toHaveText(/下載圖片/);
@@ -119,6 +122,7 @@ test('文字: plain text and Markdown, page by page', async ({ page }) => {
 test('內嵌圖片: images come out in a ZIP; a file without images says so', async ({ page }) => {
   await addPdf(page, { pages: 1, name: 'plain.pdf' });
   await choose(page, 'fmt', 'embed');
+  await closePanel(page);
   await page.locator('#export').click();
   await expect(page.locator('#statusText')).toContainText('沒有可以取出的內嵌圖片');
   await expect(page.locator('#export')).toBeEnabled();

@@ -1,5 +1,6 @@
 import {openPdf,closePdf} from './core.js';
 import {normalizeRotation,visualTransform,preservedTransform,drawOptions,visibleBox} from './pdf-geometry.js';
+import {preparePhoto,photoPageSize,photoOptions,PHOTO_MARGIN} from './photo.js';
 
 const A4={portrait:[595.28,841.89],landscape:[841.89,595.28]};
 
@@ -47,7 +48,9 @@ async function renderRasterPage(pdfjsDoc,index){
 // Build the Organizer output. PDF pages stay vector (text stays searchable, page size
 // unchanged): untouched pages are copied as they are, rotated / mirrored pages are
 // embedded and transformed. Only PDFs that pdf-lib cannot read are rasterised.
-export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,margin=12,normalize=true,forceRaster=false}){
+// photo: how JPG / PNG pages are made (see photo.js): {page:'fit'|'a4', size, strip}.
+export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,margin=12,normalize=true,forceRaster=false,photo={}}){
+  const photoOpts=photoOptions({photoPage:photo.page,photoSize:photo.size,photoStrip:photo.strip});
   if(!pages?.length)throw Error('沒有可匯出的頁面');
   const out=await PDFLib.PDFDocument.create();
   const sources=new Map();
@@ -76,7 +79,8 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
           items.push({kind:'image',bytes:raster.bytes,png:true,width:raster.width,height:raster.height,rotation:normalizeRotation(raster.rotation+userRotation),mirror});
         }
       }else{
-        items.push({kind:'image',bytes:await p.file.arrayBuffer(),png:p.file.type==='image/png',rotation:userRotation,mirror});
+        const ph=await preparePhoto(p.file,photoOpts),size=photoPageSize(ph.width,ph.height);
+        items.push({kind:'image',bytes:ph.bytes,png:ph.png,width:size.width,height:size.height,rotation:userRotation,mirror,onPaper:photoOpts.page==='a4'});
       }
     }
 
@@ -104,6 +108,13 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
     if(oneUp){
       for(const item of items){
         if(item.copy){out.addPage(item.copied).setRotation(PDFLib.degrees(item.rotation));continue}
+        if(item.onPaper){
+          // A photo on A4, turned to suit the photo, with a white margin.
+          const t=visualTransform(item.width,item.height,item.rotation,item.mirror),[W,H]=t.width>t.height?A4.landscape:A4.portrait;
+          const s=Math.min((W-2*PHOTO_MARGIN)/t.width,(H-2*PHOTO_MARGIN)/t.height);
+          place(out.addPage([W,H]),item,t.matrix,s,(W-t.width*s)/2,(H-t.height*s)/2);
+          continue;
+        }
         const t=normalize?visualTransform(item.width,item.height,item.rotation,item.mirror):preservedTransform(item.width,item.height,item.rotation,item.mirror);
         const target=out.addPage([t.width,t.height]);
         place(target,item,t.matrix);

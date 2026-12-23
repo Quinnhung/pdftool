@@ -157,7 +157,9 @@ test('files can be reordered and removed; duplicates and move-to-front work on p
   expect(name).toBe('b.pdf');
 });
 
-test('a broken file is skipped and the others still load', async ({ page }) => {
+test('a broken file is skipped and the others still load; the error stays until closed and can be copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.clock.install();
   await openApp(page);
   await dropFiles(page, [
     { name: 'broken.pdf', bytes: Buffer.from('this is not a pdf') },
@@ -168,6 +170,28 @@ test('a broken file is skipped and the others still load', async ({ page }) => {
   await expect(page.locator('#statusText')).toContainText('已加入 1 個檔案');
   await expect(page.locator('#statusText')).toContainText('無法讀取：broken.pdf');
   await expect(page.locator('#statusText')).toContainText('略過 1 個不支援的檔案');
+  const status = page.locator('#status');
+  await expect(status).toHaveClass(/toast-error/);
+  await expect(status).toHaveAttribute('aria-live', 'assertive');
+  // A bar below the header: the page moves down instead of being covered.
+  await expect(page.locator('#alertSlot > #status')).toBeVisible();
+  await page.locator('#clear').click({ trial: true });
+  await page.clock.fastForward(30_000);
+  await expect(status).toHaveClass(/show/);
+  await status.getByRole('button', { name: '複製' }).click();
+  await expect(status.getByRole('button', { name: '已複製' })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('無法讀取：broken.pdf');
+  expect(copied).toMatch(/Qu's PDF 工作台 V\d+\.\d+\.\d+；Mozilla/);
+  await status.getByRole('button', { name: '關閉訊息' }).click();
+  await expect(status).not.toHaveClass(/show/);
+  await expect(page.locator('#alertSlot')).toBeEmpty();
+  // Ordinary messages still go away by themselves.
+  await page.locator('#rot').evaluate(b => b.click());
+  await expect(page.locator('#statusText')).toHaveText('請先點選頁面');
+  await expect(status).not.toHaveClass(/toast-error/);
+  await page.clock.fastForward(10_000);
+  await expect(status).not.toHaveClass(/show/);
 });
 
 test('only PDF, JPG and PNG are accepted', async ({ page }) => {
