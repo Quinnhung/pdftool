@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Playwright 1.66 supports Ubuntu 26.04, so ubuntu-latest works again.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Automated regression tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Verify production output
+        shell: bash
+        run: |
+          test -f dist/index.html
+          test -d dist/assets
+          test "$(find dist/assets -type f | wc -l)" -gt 0
+          test -f dist/.vite/manifest.json
+          test -f dist/_headers
+          test -f dist/pdfjs/wasm/openjpeg.wasm
+          test -f dist/pdfjs/wasm/jbig2.wasm
+          test -f dist/pdfjs/cmaps/UniCNS-UCS2-H.bcmap
+          test -f dist/pdfjs/standard_fonts/FoxitFixed.pfb
+          ! ls dist/pdfjs/wasm | grep -q quickjs
+          echo "Production output verified."
+      - name: Verify lazy-loading entry
+        shell: bash
+        run: |
+          ! grep -E "from ['\"](pdfjs-dist|pdf-lib|jszip|sortablejs)" src/main.js
+          ! grep -E "from ['\"](pdfjs-dist|pdf-lib|jszip|sortablejs)" js/app.js
+          test -f src/pdf-engine.js
+          test -f src/utility-vendor.js
+          echo "Lazy-loading entry verified."
+      - name: Verify lazy-loading manifest
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const manifest = JSON.parse(fs.readFileSync('dist/.vite/manifest.json', 'utf8'));
+          const entries = Object.values(manifest);
+          const dynamicImports = entries.flatMap(item => item.dynamicImports ?? []);
+          const hasDynamicTools = dynamicImports.some(name => /js\/.*\.js$/.test(name));
+          const hasPdfChunk = entries.some(item => /pdf-engine/i.test(item.file) || (item.imports ?? []).some(x => /pdf-engine/i.test(x)));
+          if (!hasDynamicTools) throw new Error('No dynamic tool imports found in Vite manifest');
+          if (!hasPdfChunk) throw new Error('PDF engine chunk not found in Vite manifest');
+          console.log(`Manifest verified: ${dynamicImports.length} dynamic imports, PDF engine chunk present.`);
+          NODE
+      - name: Check bundle performance budget
+        run: node scripts/check-bundle.mjs
+      - name: Verify security headers source and build copy
+        shell: bash
+        run: |
+          test -f public/_headers
+          grep -F "Content-Security-Policy:" public/_headers >/dev/null
+          grep -F "frame-ancestors 'none'" public/_headers >/dev/null
+          grep -F "X-Content-Type-Options: nosniff" public/_headers >/dev/null
+          grep -F "Cache-Control: public, max-age=31536000, immutable" public/_headers >/dev/null
+          cmp public/_headers dist/_headers
+          echo "Security headers source and dist copy verified."
+      - name: Install Chromium for E2E
+        run: npx playwright install --with-deps chromium
+      - name: Browser E2E smoke tests
+        run: npm run test:e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
