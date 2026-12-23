@@ -259,13 +259,13 @@ function openEditor(type,isNew){
     if(t.id!=='wmImage')return;
     const f=t.files?.[0];
     if(!f)return;
-    if(!/^image\/(png|jpeg)$/.test(f.type)){toast('浮水印圖片只支援 PNG 或 JPG');return}
+    if(!/^image\/(png|jpeg)$/.test(f.type)){toast('浮水印圖片只支援 PNG 或 JPG',{kind:'error'});return}
     try{
       const bytes=new Uint8Array(await f.arrayBuffer()),bmp=await createImageBitmap(f),ratio=bmp.height/bmp.width;
       bmp.close?.();
       Object.assign(draft,{imageBytes:bytes,imageType:f.type,imageName:f.name,imageRatio:ratio});
       renderForm();drawOverlay();schedule(0);
-    }catch(err){console.warn(err);toast('無法讀取這張圖片，請換一張 PNG 或 JPG')}
+    }catch(err){console.warn(err);toast('無法讀取這張圖片，請換一張 PNG 或 JPG',{kind:'error'})}
   });
   form.addEventListener('submit',e=>e.preventDefault());
   form.addEventListener('click',e=>{
@@ -288,7 +288,7 @@ function openEditor(type,isNew){
     if(b.id==='presetSave'){
       const input=form.querySelector('#presetName'),name=input?.value.trim();
       if(!name){toast('請先輸入樣式名稱');input?.focus();return}
-      if(!savePreset(name,draft)){toast('無法儲存樣式（瀏覽器不允許儲存資料）');return}
+      if(!savePreset(name,draft)){toast('無法儲存樣式（瀏覽器不允許儲存資料）',{kind:'error'});return}
       renderForm();
       const det=form.querySelector('details[data-key="presets"]');if(det)det.open=true;
       toast(`已儲存樣式「${name}」`);
@@ -396,7 +396,7 @@ function openEditor(type,isNew){
     try{
       // The crop box is drawn on the page before cropping; everything else shows the result.
       const boxMode=type==='crop'&&!ui.cropResult,ops=boxMode?{}:{...state.ops,[type]:{on:true,settings:{...draft}}};
-      const bytes=await previewPage(pages[pv.index],ops,{index:pv.index,total:pages.length,ids:ctx.ids,normalize:ctx.normalize});
+      const bytes=await previewPage(pages[pv.index],ops,{index:pv.index,total:pages.length,ids:ctx.ids,normalize:ctx.normalize,photo:ctx.photo});
       if(token!==pv.token)return;
       const doc=await openPdf(bytes.slice());
       try{
@@ -436,7 +436,7 @@ function openEditor(type,isNew){
   $d('#opCancel').onclick=close;
   $d('#opDone').onclick=()=>{
     const p=opProblem(type,draft);
-    if(p){toast(p);return}
+    if(p){toast(p,{kind:'error'});return}
     if(isNew){state.ops[type]={on:true,settings:draft};if(!state.opsOrder.includes(type))state.opsOrder.push(type)}
     else{state.ops[type].settings=draft;state.ops[type].on=true}
     d.close();

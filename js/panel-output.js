@@ -1,8 +1,10 @@
 import {state,esc} from './core.js';
 import {icon} from './icons.js';
 import {outputGroups} from './pipeline.js';
+import {PHOTO_PAGES,PHOTO_SIZES} from './photo.js';
 
 // 輸出: pick one format, then its few options. Advanced options stay folded away.
+export const FORMAT_SHORT={pdf:'PDF',split:'拆分',image:'圖片',text:'文字',embed:'內嵌圖片'};
 const FORMATS=[
   ['pdf','PDF','合成一個檔案','file'],
   ['split','拆成多個 PDF','依頁數或範圍拆開','split'],
@@ -53,12 +55,26 @@ function optionsHtml(o,count){
   return `<p class="hint">取出 PDF 裡原本放進去的圖片：JPEG 保留原始檔案，其他存成 PNG；重複出現的圖片只存一次。照片頁面會還原成原本的照片。</p>`;
 }
 
-export function renderOutputPanel(box,{keptCount,onChange}){
+// Options for JPG / PNG pages; shown only when the document has photos.
+// 圖片 output draws every page again at the chosen 清晰度 (and keeps no hidden details), so only
+// the page choice matters there; 內嵌圖片 takes the photos out, so the page choice does not.
+function photoHtml(o){
+  if(o.fmt==='text')return '';
+  const opt=(list,v)=>list.map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('');
+  return `<fieldset class="field photo-opts" id="photoOpts"><legend>照片</legend>
+    ${o.fmt!=='embed'?`<label class="field">頁面<select id="photoPage">${opt(PHOTO_PAGES,o.photoPage)}</select></label>`:''}
+    ${o.fmt!=='image'?`<label class="field">畫質<select id="photoSize">${opt(PHOTO_SIZES,o.photoSize)}</select></label>
+    <label class="check"><input id="photoStrip" type="checkbox"${o.photoStrip!==false?' checked':''}>移除照片的拍攝地點、相機型號、拍攝時間等隱藏資訊</label>`:''}
+    <p class="hint">手機照片會依拍攝方向自動轉正${o.fmt!=='image'&&o.photoStrip===false?'；照片需要轉正或縮小時，重新存檔後這些資訊仍會消失':''}。</p>
+  </fieldset>`;
+}
+
+export function renderOutputPanel(box,{keptCount,onChange,hasPhotos=()=>false}){
   const o=state.output;
   box.innerHTML=`<div class="panel-title"><h3 id="outTitle">輸出</h3></div>
     <fieldset class="formats"><legend class="vh">輸出格式</legend>${FORMATS.map(([v,name,desc,ic])=>`<label class="fmt"><input class="vh" type="radio" name="fmt" value="${v}"${o.fmt===v?' checked':''}><span class="fmt-icon">${icon(ic)}</span><span class="fmt-text"><b>${name}</b><small>${desc}</small></span></label>`).join('')}</fieldset>
-    <div id="outOptions" class="panel-section">${optionsHtml(o,keptCount())}</div>`;
-  const rerenderOptions=()=>{const keepOpen=box.querySelector('details.adv')?.open;box.querySelector('#outOptions').innerHTML=optionsHtml(o,keptCount());const d=box.querySelector('details.adv');if(d&&keepOpen)d.open=true};
+    <div id="outOptions" class="panel-section">${optionsHtml(o,keptCount())}${hasPhotos()?photoHtml(o):''}</div>`;
+  const rerenderOptions=()=>{const keepOpen=box.querySelector('details.adv')?.open;box.querySelector('#outOptions').innerHTML=optionsHtml(o,keptCount())+(hasPhotos()?photoHtml(o):'');const d=box.querySelector('details.adv');if(d&&keepOpen)d.open=true};
   const num=(v,min,max,d)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.min(max,Math.max(min,n)):d};
   box.onchange=e=>{
     const t=e.target;
@@ -74,6 +90,9 @@ export function renderOutputPanel(box,{keptCount,onChange}){
     else if(t.id==='gap'){o.gap=num(t.value,0,40,8);t.value=o.gap}
     else if(t.id==='margin'){o.margin=num(t.value,0,40,12);t.value=o.margin}
     else if(t.id==='splitN'){o.splitN=num(t.value,1,999,1);t.value=o.splitN;updateSplitHint()}
+    else if(t.id==='photoPage')o.photoPage=t.value;
+    else if(t.id==='photoSize')o.photoSize=t.value;
+    else if(t.id==='photoStrip'){o.photoStrip=t.checked;rerenderOptions()}
     else return;
     onChange(t.name||t.id);
   };

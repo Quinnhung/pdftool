@@ -108,10 +108,31 @@ export async function addPdf(page, options = {}) {
   await expect(page.locator('.page')).toHaveCount(before + pages);
 }
 
+// On phones and tablets 加工 and 輸出 open as a sheet from the bar; on wide screens they are always shown.
+export async function openPanel(page, which) {
+  const panel = page.locator(which === 'ops' ? '#opsPanel' : '#outPanel');
+  if (await panel.isVisible()) return;
+  await closePanel(page);
+  await page.locator(which === 'ops' ? '#sheetOps' : '#sheetOut').click();
+  await expect(page.locator('#sheet')).toBeVisible();
+  await expect(panel).toBeVisible();
+}
+export async function closePanel(page) {
+  const sheet = page.locator('#sheet');
+  if (!(await sheet.isVisible())) return;
+  await sheet.locator('.sheet-done').click();
+  await expect(sheet).toBeHidden();
+}
+
 // Radio buttons are styled labels: click the label that wraps the input.
-export const choose = (page, name, value, root = page) => root.locator(`label:has(> input[name="${name}"][value="${value}"])`).click();
+const OUTPUT_CHOICES = new Set(['fmt', 'layout', 'size', 'imgFmt', 'textFmt']);
+export async function choose(page, name, value, root = page) {
+  if (root === page && OUTPUT_CHOICES.has(name)) await openPanel(page, 'out');
+  await root.locator(`label:has(> input[name="${name}"][value="${value}"])`).click();
+}
 
 export async function addOp(page, type) {
+  await openPanel(page, 'ops');
   await page.locator('#addOp').click();
   await page.locator(`[data-add="${type}"]`).click();
   if (type !== 'meta') await expect(page.locator('#pvCanvas[data-page]')).toBeAttached();
@@ -122,6 +143,7 @@ export async function closeEditor(page, button = '#opDone') {
 }
 
 export async function exportFile(page) {
+  await closePanel(page);
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
   const bytes = Buffer.concat(await (await download.createReadStream()).toArray());
   await expect(page.locator('#export')).not.toHaveAttribute('aria-busy', 'true');

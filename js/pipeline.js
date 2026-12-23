@@ -6,6 +6,7 @@ import {cleanMetadata} from './metadata.js';
 import {splitGroups} from './split.js';
 import {pdfText} from './text-extract.js';
 import {collectImages} from './extract-images.js';
+import {photoOptions} from './photo.js';
 
 // One document, four steps: the pages the user kept (in order) → 加工 → the chosen output.
 // The editor preview runs the very same steps on a single page.
@@ -20,8 +21,8 @@ async function loadZip(){const {loadJSZip}=await import('../src/utility-vendor.j
 const pad=(n,w=2)=>String(n).padStart(w,'0');
 
 // Pages as one PDF (1-up, as viewers show them), then the switched-on 加工 in order.
-export async function processPages(pages,ops,{normalize=true,withOps=true,offset=0,total,ids}={}){
-  const base=await buildOrganizerPdf({pages,mode:1,normalize});
+export async function processPages(pages,ops,{normalize=true,withOps=true,offset=0,total,ids,photo}={}){
+  const base=await buildOrganizerPdf({pages,mode:1,normalize,photo});
   let bytes=base.bytes;
   if(withOps){
     const ctx={offset,total:total??pages.length,ids:ids??pages.map(p=>p.id)};
@@ -94,7 +95,7 @@ export async function runExport(docs,output,ops,{onProgress}={}){
   const base=outputName(docs),notes=[];
   const step=(label)=>onProgress?.(label);
   step('整理頁面中…');
-  const processed=await processPages(pages,ops,{normalize:output.normalize!==false,withOps:opsApply(output.fmt)});
+  const processed=await processPages(pages,ops,{normalize:output.normalize!==false,withOps:opsApply(output.fmt),photo:photoOptions(output)});
   if(processed.rasterPages)notes.push(`${processed.rasterPages} 頁來自無法直接讀取的檔案（例如加密），改以影像輸出`);
   let bytes=processed.bytes;
 
@@ -163,11 +164,11 @@ export async function runExport(docs,output,ops,{onProgress}={}){
 // only the 加工 run again while settings are edited. Callers must not hand the returned bytes
 // to pdf.js directly (it takes ownership of the buffer): pass a copy.
 const previewBases=new Map();
-export async function previewPage(page,ops,{index=0,total=1,ids=[],normalize=true}={}){
-  const f=page.file,key=[f.name,f.size,f.lastModified,page.sourceIndex,page.rotation||0,page.mirror||'none',normalize].join('|');
+export async function previewPage(page,ops,{index=0,total=1,ids=[],normalize=true,photo=photoOptions()}={}){
+  const f=page.file,key=[f.name,f.size,f.lastModified,page.sourceIndex,page.rotation||0,page.mirror||'none',normalize,photo.page,photo.size,photo.strip].join('|');
   let bytes=previewBases.get(key);
   if(!bytes){
-    bytes=(await buildOrganizerPdf({pages:[page],mode:1,normalize})).bytes;
+    bytes=(await buildOrganizerPdf({pages:[page],mode:1,normalize,photo})).bytes;
     previewBases.set(key,bytes);
     if(previewBases.size>8)previewBases.delete(previewBases.keys().next().value);
   }

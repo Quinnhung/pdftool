@@ -1,8 +1,9 @@
 import {$,$$,state,toast,flat,checkpoint,esc,prunePDFCache,getPDF,undo,redo,download,humanError,openPdf,closePdf} from './core.js';
 import {icon} from './icons.js';
 import {renderOpsPanel} from './panel-ops.js';
-import {renderOutputPanel} from './panel-output.js';
+import {renderOutputPanel,FORMAT_SHORT} from './panel-output.js';
 import {keptPages,outputGroups,downloadLabel,opsApply,runExport,processPages} from './pipeline.js';
+import {photoOptions} from './photo.js';
 import {opProblem,OP_LABELS} from './ops.js';
 
 // 整理頁面: the pages of every file, page actions, and the bar with the download button.
@@ -67,11 +68,18 @@ function build(){
   <footer class="ws-bar">
     <span id="summary" class="summary"></span>
     <div class="ws-bar-actions">
+      <button id="sheetOps" class="btn btn-secondary sheet-btn" type="button" aria-haspopup="dialog">加工<span id="sheetOpsCount" class="sheet-count" hidden></span></button>
+      <button id="sheetOut" class="btn btn-secondary sheet-btn" type="button" aria-haspopup="dialog"></button>
       <button id="undo" class="btn btn-secondary btn-icon" type="button" aria-label="復原（Ctrl+Z）" title="復原">${icon('undo')}</button>
       <button id="redo" class="btn btn-secondary btn-icon" type="button" aria-label="重做（Ctrl+Shift+Z）" title="重做">${icon('redo')}</button>
-      <button id="export" class="btn btn-primary" type="button">${icon('download')}<span id="exportLabel"></span></button>
+      <button id="export" class="btn btn-primary" type="button">${icon('download')}<span id="exportLabel"></span><span class="export-short">下載</span></button>
     </div>
-  </footer>`;
+  </footer>
+  <dialog id="sheet" class="sheet">
+    <div class="sheet-head"><span class="sheet-grip" aria-hidden="true"></span><button class="btn btn-ghost btn-icon sheet-close" type="button" aria-label="關閉">${icon('x')}</button></div>
+    <div class="sheet-body"></div>
+    <div class="sheet-foot"><button class="btn btn-primary sheet-done" type="button">完成</button></div>
+  </dialog>`;
   const on=(id,fn)=>{el.querySelector('#'+id).onclick=fn};
   on('all',toggleSelectAll);
   on('add',()=>ctx.openPicker());
@@ -91,39 +99,84 @@ function build(){
   on('undo',()=>undo(rerender));
   on('redo',()=>redo(rerender));
   on('export',doExport);
+  on('sheetOps',()=>openSheet('ops'));
+  on('sheetOut',()=>openSheet('out'));
+  bindSheet(el.querySelector('#sheet'));
   if(!keysBound){
     keysBound=true;
     document.addEventListener('keydown',onKey);
     document.addEventListener('click',e=>{if(!e.target.closest?.('.menu-wrap'))closeMirrorMenu()});
+    // Back on a wide screen the panel is shown beside the pages again.
+    matchMedia(SHEET_MEDIA).addEventListener?.('change',e=>{if(!e.matches)closeSheet()});
   }
   return el;
+}
+
+// ---------- 加工 / 輸出 sheets (phones and tablets) ----------
+// Below 1024px the panel is not shown beside the pages; the bar opens it as a sheet instead.
+// The panel element itself moves into the sheet and back, so nothing is drawn twice.
+const SHEET_MEDIA='(max-width:1023px)';
+const sheetMode=()=>matchMedia(SHEET_MEDIA).matches;
+function openSheet(which){
+  const d=root?.querySelector('#sheet');
+  if(!d||!d.isConnected)return;
+  if(d.open){if(d.dataset.for===which)return;d.close()}
+  const panel=root.querySelector(which==='ops'?'#opsPanel':'#outPanel');
+  d.querySelector('.sheet-body').append(panel);
+  d.dataset.for=which;
+  d.setAttribute('aria-labelledby',which==='ops'?'opsTitle':'outTitle');
+  d.showModal();
+  d.querySelector('.sheet-body').scrollTop=0;
+}
+function closeSheet(){const d=root?.querySelector('#sheet');if(d?.open)d.close()}
+function bindSheet(d){
+  const outside=e=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
+  let downOutside=false;
+  d.addEventListener('pointerdown',e=>{downOutside=e.target===d&&outside(e)});
+  d.addEventListener('click',e=>{if(downOutside&&e.target===d&&outside(e))d.close();downOutside=false});
+  d.querySelector('.sheet-close').onclick=()=>d.close();
+  d.querySelector('.sheet-done').onclick=()=>d.close();
+  // Esc first closes the 新增加工 menu, then the sheet.
+  let menuOpen=false;
+  d.addEventListener('keydown',e=>{if(e.key==='Escape')menuOpen=!!d.querySelector('#opMenu:not([hidden])')});
+  d.addEventListener('cancel',e=>{if(menuOpen){e.preventDefault();menuOpen=false;d.querySelector('#addOp')?.focus()}});
+  d.addEventListener('close',()=>{
+    const inner=root?.querySelector('.ws-panel-inner'),panel=d.querySelector('.sheet-body > section');
+    if(inner&&panel){if(panel.id==='opsPanel')inner.prepend(panel);else inner.append(panel)}
+    delete d.dataset.for;
+  });
 }
 
 function renderAll(){renderPages();renderPanels();updateBar();updateSelection()}
 
 function context(){
   const pages=keptPages(state.docs),ids=pages.map(p=>p.id);
-  return {pages,ids,selectedIds:ids.filter(id=>state.selected.has(id)),normalize:state.output.normalize!==false};
+  return {pages,ids,selectedIds:ids.filter(id=>state.selected.has(id)),normalize:state.output.normalize!==false,photo:photoOptions(state.output)};
 }
 
 function renderPanels(){
   const opsChanged=()=>{updateBar();refreshThumbs()};
+  // A task shortcut that adds 加工 opens the 加工 sheet, where the menu of 加工 is.
+  if(state.pendingAddOp&&sheetMode())openSheet('ops');
   renderOpsPanel($('#opsPanel'),{context,onChange:opsChanged,applies:opsApply(state.output.fmt)});
-  renderOutputPanel($('#outPanel'),{keptCount:()=>keptPages(state.docs).length,onChange:kind=>{
+  renderOutputPanel($('#outPanel'),{keptCount:()=>keptPages(state.docs).length,hasPhotos,onChange:kind=>{
     if(kind==='fmt')renderOpsPanel($('#opsPanel'),{context,onChange:opsChanged,applies:opsApply(state.output.fmt)});
     refreshGroups();updateBar();
-    if(kind==='fmt'||kind==='normalize')refreshThumbs();
+    if(kind==='fmt'||kind==='normalize'||kind==='photoPage')refreshThumbs();
   }});
 }
 
 // ---------- thumbnails with 加工 ----------
+const hasPhotos=()=>state.docs.some(d=>d.file.type!=='application/pdf');
 function thumbKey(){
   if(!opsApply(state.output.fmt))return '';
   const on=state.opsOrder.filter(t=>t!=='meta'&&state.ops[t]?.on&&!opProblem(t,state.ops[t].settings));
+  // Of the photo options only the page choice changes how pages look.
+  const photoPage=photoOptions(state.output).page,onPaper=photoPage==='a4'&&hasPhotos();
   const kept=keptPages(state.docs);
-  if(!on.length||!kept.length||kept.length>THUMB_LIMIT)return '';
+  if((!on.length&&!onPaper)||!kept.length||kept.length>THUMB_LIMIT)return '';
   const sig=s=>JSON.stringify(s,(k,v)=>k==='imageBytes'?(v?v.length:0):v);
-  return JSON.stringify([state.output.normalize!==false,kept.map(p=>[p.id,p.rotation||0,p.mirror||'none']),on.map(t=>[t,sig(state.ops[t].settings)])]);
+  return JSON.stringify([state.output.normalize!==false,photoPage,kept.map(p=>[p.id,p.rotation||0,p.mirror||'none']),on.map(t=>[t,sig(state.ops[t].settings)])]);
 }
 // The processed copy of a page, if it is up to date with how the page is turned and mirrored.
 function processedEntry(pg){
@@ -140,7 +193,9 @@ function setThumbState(s){
   const el=$('#thumbState');
   if(!el)return;
   el.hidden=!s;
-  el.textContent=s==='busy'?'更新縮圖中…':s==='ready'?'縮圖已套用加工':s==='error'?'縮圖暫時無法顯示加工':'';
+  // Photos on A4 change the thumbnails too, with or without any 加工.
+  const what=state.opsOrder.some(t=>t!=='meta'&&state.ops[t]?.on)?'加工':'照片版面';
+  el.textContent=s==='busy'?'更新縮圖中…':s==='ready'?`縮圖已套用${what}`:s==='error'?`縮圖暫時無法顯示${what}`:'';
   el.classList.toggle('chip-warn',s==='error');
   el.dataset.state=s;
 }
@@ -158,7 +213,7 @@ async function buildThumbs(key){
   if(key!==thumbKey())return;
   const token=++thumbs.token,kept=keptPages(state.docs);
   try{
-    const {bytes}=await processPages(kept,state.ops,{normalize:state.output.normalize!==false,total:kept.length,ids:kept.map(p=>p.id)});
+    const {bytes}=await processPages(kept,state.ops,{normalize:state.output.normalize!==false,total:kept.length,ids:kept.map(p=>p.id),photo:photoOptions(state.output)});
     if(token!==thumbs.token||key!==thumbKey())return;
     const doc=await openPdf(bytes);
     if(token!==thumbs.token||key!==thumbKey()){closePdf(doc);return}
@@ -212,12 +267,13 @@ function renderPages(){
       <div class="page-grid" data-doc="${di}">${d.pages.map((pg,i)=>{
         const label=pageLabel(d,pg,i),rot=normalizeAngle(pg.rotation||0),mir=pg.mirror&&pg.mirror!=='none'?pg.mirror:'';
         const sel=state.selected.has(pg.id),nums=map?.get(pg.id),showGroup=map&&pg.keep,proc=!!processedEntry(pg);
-        const extra=[rot?`已轉 ${rot}°`:'',mir?mirrorText(mir):'',pg.keep?'':'已排除'].filter(Boolean);
-        return `<div class="page${sel?' selected':''}${pg.keep?'':' excluded'}" data-id="${pg.id}" role="button" tabindex="0" aria-pressed="${sel}" aria-label="${esc(label+(extra.length?`，${extra.join('，')}`:''))}">
+        // The name read out is the text on the tile (第 n 份, 第 n 頁, the badges), so it is the
+        // same as what people see and can say to voice control.
+        return `<div class="page${sel?' selected':''}${pg.keep?'':' excluded'}" data-id="${pg.id}" role="button" tabindex="0" aria-pressed="${sel}">
           <span class="page-group${nums?.length&&nums[0]%2===1?' odd':''}"${showGroup?'':' hidden'}>${showGroup?groupLabel(nums):''}</span>
           <span class="page-check">${icon('check',14)}</span>
           <div class="page-thumb"><canvas data-di="${di}" data-pi="${i}"${proc?' data-proc="1"':mir?` style="transform:${mirrorCss(mir)}"`:''}></canvas></div>
-          <div class="page-label">${label}${rot?`<span class="badge">${rot}°</span>`:''}${mir?`<span class="badge">${mirrorText(mir)}</span>`:''}${pg.keep?'':'<span class="badge badge-warn">已排除</span>'}</div>
+          <div class="page-label">${label}${rot?` <span class="badge">${rot}°</span>`:''}${mir?` <span class="badge">${mirrorText(mir)}</span>`:''}${pg.keep?'':' <span class="badge badge-warn">已排除</span>'}</div>
         </div>`;
       }).join('')}</div>
     </section>`;
@@ -284,6 +340,10 @@ function updateBar(){
   const u=$('#undo'),r=$('#redo');
   if(u)u.disabled=!state.undo.length;
   if(r)r.disabled=!state.redo.length;
+  const on=state.opsOrder.filter(t=>state.ops[t]?.on).length,c=$('#sheetOpsCount'),so=$('#sheetOps'),out=$('#sheetOut');
+  if(c){c.hidden=!on;c.textContent=on||''}
+  if(so)so.setAttribute('aria-label',on?`加工（${on} 項開啟）`:'加工');
+  if(out){const t=`輸出：${FORMAT_SHORT[state.output.fmt]||'PDF'}`;if(out.textContent!==t)out.textContent=t}
 }
 
 function setExportLabel(text){const s=$('#exportLabel');if(s&&s.textContent!==text)s.textContent=text}
@@ -421,13 +481,13 @@ async function preview(pg,c){
 async function doExport(){
   if(exporting)return;
   const blocked=state.opsOrder.filter(t=>state.ops[t]?.on&&opProblem(t,state.ops[t].settings));
-  if(blocked.length&&opsApply(state.output.fmt)){toast(`「${OP_LABELS[blocked[0]]}」${opProblem(blocked[0],state.ops[blocked[0]].settings)}，請先編輯或關掉它`);return}
+  if(blocked.length&&opsApply(state.output.fmt)){toast(`「${OP_LABELS[blocked[0]]}」${opProblem(blocked[0],state.ops[blocked[0]].settings)}，請先編輯或關掉它`,{kind:'error'});return}
   const btn=$('#export');
   exporting=true;btn.disabled=true;btn.setAttribute('aria-busy','true');setExportLabel('處理中…');
   try{
     const res=await runExport(state.docs,state.output,state.ops,{onProgress:setExportLabel});
     download(res.blob,res.name);
     toast([`${res.message}：${res.name}`,...res.notes].join('。'));
-  }catch(e){console.error(e);toast(humanError(e))}
+  }catch(e){console.error(e);toast(humanError(e),{kind:'error'})}
   finally{exporting=false;btn.removeAttribute('aria-busy');updateBar()}
 }
