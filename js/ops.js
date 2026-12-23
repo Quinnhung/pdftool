@@ -1,5 +1,5 @@
 import {addPageNumbers,PAGE_NUMBER_FORMATS,PAGE_NUMBER_POSITIONS} from './pagenum.js';
-import {applyWatermark,WATERMARK_DEFAULTS,WATERMARK_POSITIONS,localDate} from './watermark.js';
+import {applyWatermark,WATERMARK_DEFAULTS,WATERMARK_POSITIONS,localDate,pagePosCount} from './watermark.js';
 import {buildSizedPdf} from './size.js';
 import {cropByMargins} from './crop.js';
 
@@ -18,7 +18,7 @@ export const OP_DEFAULTS={
   pagenum:{pos:'bottom-center',fmt:'n',start:1,size:10,skipFirst:false,scope:'all',ids:[]},
   watermark:{...WATERMARK_DEFAULTS,scope:'all',ids:[]},
   size:{paper:'A4',orientation:'auto',mode:'contain'},
-  crop:{top:10,right:10,bottom:10,left:10,scope:'all',ids:[]},
+  crop:{top:10,right:10,bottom:10,left:10,ratio:'free',scope:'all',ids:[]},
   meta:{}
 };
 // Trim first, then put the pages on the chosen paper, then draw on the final pages.
@@ -51,7 +51,7 @@ export function opSummary(type,s,ids=[]){
   const scope=scopeText(type,s,ids);
   if(type==='pagenum')return `${label(PAGE_NUMBER_POSITIONS,s.pos)} · ${label(PAGE_NUMBER_FORMATS,s.fmt)} · 從 ${s.start} 開始${s.skipFirst?' · 第 1 頁不加':''} · ${scope}`;
   if(type==='watermark'){
-    const where=label(WATERMARK_POSITIONS,s.pos);
+    const n=pagePosCount(s),where=(s.pos==='custom'?'自訂位置':label(WATERMARK_POSITIONS,s.pos))+(n?`（另有 ${n} 頁個別位置）`:'');
     if(s.type==='image')return `圖片${s.imageName?`「${s.imageName}」`:'（尚未選擇）'} · ${where} · ${scope}`;
     if(s.type==='date')return `${s.stamp||'日期章'} ${s.date||localDate()} · ${where} · ${scope}`;
     return `「${s.text}」 · ${where} · ${scope}`;
@@ -73,8 +73,8 @@ export function opProblem(type,s){
 export async function applyOp(type,bytes,s,{offset=0,total,ids=[]}={}){
   const only=scopeIndices(type,s,ids);
   if(only&&!only.some(i=>i>=offset))return bytes;
-  if(type==='pagenum')return addPageNumbers(bytes,{start:Number(s.start)||1,size:Number(s.size)||10,fmt:s.fmt,pos:s.pos,offset,total,only});
-  if(type==='watermark')return applyWatermark(bytes,s,{offset,only});
+  if(type==='pagenum')return addPageNumbers(bytes,{start:Number.isFinite(Number(s.start))?Number(s.start):1,size:Number(s.size)||10,fmt:s.fmt,pos:s.pos,offset,total,only});
+  if(type==='watermark')return applyWatermark(bytes,s,{offset,only,ids});
   if(type==='size')return buildSizedPdf(bytes,{paper:s.paper,mode:s.mode,orientation:s.orientation});
   if(type==='crop')return cropByMargins(bytes,s,only&&only.map(i=>i-offset).filter(i=>i>=0));
   return bytes;

@@ -131,6 +131,9 @@ button{cursor:pointer}
 .panel-title{display:flex;align-items:center;gap:8px}
 .panel-title h3{margin:0;font-size:16px;font-weight:700}
 .chip{font-size:12px;color:var(--text-soft);background:var(--surface-sunken);border-radius:6px;padding:0 6px}
+.ws-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ws-title .chip{line-height:22px}
+.chip-warn{color:var(--warning);background:var(--warning-soft)}
 .hint{margin:0;font-size:13px;color:var(--text-muted)}
 .hint-warn{color:var(--warning)}
 .divider{height:1px;background:var(--border);border:0;margin:0}
@@ -236,10 +239,29 @@ details.adv>div{display:flex;flex-direction:column;gap:12px;margin-top:8px}
 .editor-body{flex:1;min-height:0;display:flex;flex-wrap:wrap;overflow:auto}
 .editor-preview{flex:999 1 420px;min-width:0;background:var(--surface-sunken);padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px}
 .preview-stage{position:relative;flex:1;width:100%;min-height:300px;display:flex;align-items:center;justify-content:center}
-.preview-stage canvas{max-width:100%;max-height:min(58vh,600px);background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.18);border-radius:4px}
+.pv-wrap{position:relative;display:inline-block;line-height:0;max-width:100%}
+.preview-stage canvas{display:block;max-width:100%;height:auto;background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.18);border-radius:4px}
+.pv-overlay{position:absolute;inset:0;overflow:hidden;border-radius:4px}
+.pv-overlay.interactive{touch-action:none;cursor:crosshair}
+.wm-box{position:absolute;border:2px dashed var(--accent);border-radius:4px;background:rgba(37,99,235,.06);cursor:move;transform-origin:center}
+.pv-overlay.dragging .wm-box{background:rgba(37,99,235,.2)}
+.wm-box:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.crop-box{position:absolute;outline:2px solid var(--accent);box-shadow:0 0 0 9999px rgba(15,23,42,.42);cursor:move}
+/* Handles sit just inside the box, so they stay visible and easy to grab at the page edges. */
+.crop-box .h{position:absolute;width:14px;height:14px;background:#fff;border:2px solid var(--accent);border-radius:3px}
+.h-nw{left:-1px;top:-1px;cursor:nwse-resize}.h-se{right:-1px;bottom:-1px;cursor:nwse-resize}
+.h-ne{right:-1px;top:-1px;cursor:nesw-resize}.h-sw{left:-1px;bottom:-1px;cursor:nesw-resize}
+.h-n{left:50%;top:-1px;transform:translateX(-50%);cursor:ns-resize}.h-s{left:50%;bottom:-1px;transform:translateX(-50%);cursor:ns-resize}
+.h-w{left:-1px;top:50%;transform:translateY(-50%);cursor:ew-resize}.h-e{right:-1px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.crop-box.locked .h-n,.crop-box.locked .h-s,.crop-box.locked .h-e,.crop-box.locked .h-w{display:none}
+@media (pointer:coarse){.crop-box .h{width:24px;height:24px}}
 .preview-busy{position:absolute;top:8px;right:8px;font-size:12px;color:var(--text-muted)}
 .preview-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px}
 .editor-form{flex:1 1 320px;max-width:420px;min-width:0;padding:18px 20px;display:flex;flex-direction:column;gap:16px}
+/* Side by side: only the settings scroll, so the preview stays in view. */
+@media (min-width:900px){.editor-body{overflow:hidden;flex-wrap:nowrap}.editor-form{overflow-y:auto}}
+/* Stacked (tablet / phone upright): the preview stays at the top while the settings scroll under it. */
+@media (max-width:899px) and (min-height:600px){.editor-preview{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--border)}}
 .editor-foot{display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--border)}
 .editor-foot .spacer{flex:1}
 
@@ -288,7 +310,6 @@ dialog .toast{top:16px}
   .ws-head{align-items:center}
   .editor-preview{padding:12px}
   .preview-stage{min-height:200px}
-  .preview-stage canvas{max-height:42vh}
   .field-row-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:380px){.page-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

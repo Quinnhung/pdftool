@@ -67,6 +67,9 @@ test('page thumbnails render only near the viewport and free rendered pages', as
   assert.match(source, /previewObserver\?\.unobserve\(entry\.target\)/);
   assert.match(source, /page\.cleanup\?\.\(\)/);
   assert.match(source, /renderTask\?\.cancel|task\?\.cancel\?\.\(\)/);
+  // With 加工 switched on, thumbnails come from the same steps as the download.
+  assert.match(source, /await processPages\(kept,state\.ops,/);
+  assert.match(source, /const THUMB_LIMIT=\d+/);
 });
 
 test('the workspace prunes the PDF cache whenever files or pages leave it', async () => {

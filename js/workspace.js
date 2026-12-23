@@ -1,8 +1,8 @@
-import {$,$$,state,toast,flat,checkpoint,esc,prunePDFCache,getPDF,undo,redo,download,humanError} from './core.js';
+import {$,$$,state,toast,flat,checkpoint,esc,prunePDFCache,getPDF,undo,redo,download,humanError,openPdf,closePdf} from './core.js';
 import {icon} from './icons.js';
 import {renderOpsPanel} from './panel-ops.js';
 import {renderOutputPanel} from './panel-output.js';
-import {keptPages,outputGroups,downloadLabel,opsApply,runExport} from './pipeline.js';
+import {keptPages,outputGroups,downloadLabel,opsApply,runExport,processPages} from './pipeline.js';
 import {opProblem,OP_LABELS} from './ops.js';
 
 // 整理頁面: the pages of every file, page actions, and the bar with the download button.
@@ -10,6 +10,11 @@ import {opProblem,OP_LABELS} from './ops.js';
 let ctx=null,root=null,keysBound=false,exporting=false;
 const previewTasks=new Map();
 let previewObserver=null;
+
+// Thumbnails show the 加工 (crop, page size, watermark, page numbers): the kept pages are run
+// through the same steps as the download, shortly after any change, and drawn from that copy.
+const THUMB_LIMIT=200;
+const thumbs={key:'',doc:null,map:new Map(),token:0,timer:0};
 
 export const normalizeAngle=a=>((a%360)+360)%360;
 export function mirrorCss(mode){return mode==='horizontal'?'scaleX(-1)':mode==='vertical'?'scaleY(-1)':mode==='both'?'scale(-1,-1)':''}
@@ -19,7 +24,7 @@ export function mount(app,c){
   if(!root||!app.contains(root)){app.innerHTML='';root=build();app.append(root)}
   renderAll();
 }
-export function unmount(){cancelPreviews();root=null}
+export function unmount(){cancelPreviews();dropThumbs();root=null}
 
 function rerender(){ctx.render()}
 
@@ -29,7 +34,7 @@ function build(){
   el.innerHTML=`<div class="ws-body">
     <section class="ws-main" aria-labelledby="pagesTitle">
       <div class="ws-head">
-        <div><h2 id="pagesTitle">整理頁面</h2><p><span class="for-mouse">點選頁面可以旋轉、刪除或排除；拖曳可以調整順序。</span><span class="for-touch">點一下選取頁面；長按後拖曳可以調整順序。</span></p></div>
+        <div><div class="ws-title"><h2 id="pagesTitle">整理頁面</h2><span id="thumbState" class="chip" aria-live="polite" hidden></span></div><p><span class="for-mouse">點選頁面可以旋轉、刪除或排除；拖曳可以調整順序。</span><span class="for-touch">點一下選取頁面；長按後拖曳可以調整順序。</span></p></div>
         <button id="all" class="btn btn-ghost" type="button">全選</button>
         <button id="add" class="btn btn-secondary" type="button">${icon('plus',16)}加入檔案</button>
         <button id="clear" class="btn btn-ghost" type="button">重新開始</button>
@@ -102,11 +107,68 @@ function context(){
 }
 
 function renderPanels(){
-  renderOpsPanel($('#opsPanel'),{context,onChange:()=>updateBar(),applies:opsApply(state.output.fmt)});
+  const opsChanged=()=>{updateBar();refreshThumbs()};
+  renderOpsPanel($('#opsPanel'),{context,onChange:opsChanged,applies:opsApply(state.output.fmt)});
   renderOutputPanel($('#outPanel'),{keptCount:()=>keptPages(state.docs).length,onChange:kind=>{
-    if(kind==='fmt')renderOpsPanel($('#opsPanel'),{context,onChange:()=>updateBar(),applies:opsApply(state.output.fmt)});
+    if(kind==='fmt')renderOpsPanel($('#opsPanel'),{context,onChange:opsChanged,applies:opsApply(state.output.fmt)});
     refreshGroups();updateBar();
+    if(kind==='fmt'||kind==='normalize')refreshThumbs();
   }});
+}
+
+// ---------- thumbnails with 加工 ----------
+function thumbKey(){
+  if(!opsApply(state.output.fmt))return '';
+  const on=state.opsOrder.filter(t=>t!=='meta'&&state.ops[t]?.on&&!opProblem(t,state.ops[t].settings));
+  const kept=keptPages(state.docs);
+  if(!on.length||!kept.length||kept.length>THUMB_LIMIT)return '';
+  const sig=s=>JSON.stringify(s,(k,v)=>k==='imageBytes'?(v?v.length:0):v);
+  return JSON.stringify([state.output.normalize!==false,kept.map(p=>[p.id,p.rotation||0,p.mirror||'none']),on.map(t=>[t,sig(state.ops[t].settings)])]);
+}
+// The processed copy of a page, if it is up to date with how the page is turned and mirrored.
+function processedEntry(pg){
+  const e=thumbs.doc&&pg.keep?thumbs.map.get(pg.id):null;
+  return e&&e.rotation===(pg.rotation||0)&&e.mirror===(pg.mirror||'none')?e:null;
+}
+function dropThumbs(){
+  clearTimeout(thumbs.timer);thumbs.token++;
+  const old=thumbs.doc;
+  thumbs.doc=null;thumbs.map=new Map();thumbs.key='';
+  if(old)closePdf(old);
+}
+function setThumbState(s){
+  const el=$('#thumbState');
+  if(!el)return;
+  el.hidden=!s;
+  el.textContent=s==='busy'?'更新縮圖中…':s==='ready'?'縮圖已套用加工':s==='error'?'縮圖暫時無法顯示加工':'';
+  el.classList.toggle('chip-warn',s==='error');
+  el.dataset.state=s;
+}
+// Returns true when the processed copy was dropped, so the pages must be drawn again.
+function syncThumbs(){
+  const key=thumbKey();
+  if(!key){const had=!!thumbs.doc;clearTimeout(thumbs.timer);if(had)dropThumbs();thumbs.key='';setThumbState('');return had}
+  if(key===thumbs.key){clearTimeout(thumbs.timer);setThumbState('ready');return false}
+  clearTimeout(thumbs.timer);setThumbState('busy');
+  thumbs.timer=setTimeout(()=>buildThumbs(key),350);
+  return false;
+}
+function refreshThumbs(){if(syncThumbs())renderPages()}
+async function buildThumbs(key){
+  if(key!==thumbKey())return;
+  const token=++thumbs.token,kept=keptPages(state.docs);
+  try{
+    const {bytes}=await processPages(kept,state.ops,{normalize:state.output.normalize!==false,total:kept.length,ids:kept.map(p=>p.id)});
+    if(token!==thumbs.token||key!==thumbKey())return;
+    const doc=await openPdf(bytes);
+    if(token!==thumbs.token||key!==thumbKey()){closePdf(doc);return}
+    const old=thumbs.doc;
+    thumbs.doc=doc;thumbs.key=key;
+    thumbs.map=new Map(kept.map((p,i)=>[p.id,{i,rotation:p.rotation||0,mirror:p.mirror||'none'}]));
+    renderPages();
+    if(old)closePdf(old);
+    setThumbState('ready');
+  }catch(e){console.warn(e);if(token===thumbs.token)setThumbState('error')}
 }
 
 // "第 n 份" labels while 拆成多個 PDF is chosen.
@@ -136,6 +198,7 @@ function renderPages(){
   cancelPreviews();
   const box=$('#pages');
   if(!box)return;
+  if(thumbs.doc&&!thumbKey())dropThumbs();
   const map=groupMap();
   box.innerHTML=state.docs.map((d,di)=>{
     const isPdf=d.file.type==='application/pdf',count=isPdf?`${d.pages.length} 頁`:`${d.pages.length} 張`;
@@ -148,12 +211,12 @@ function renderPages(){
         </div></div>
       <div class="page-grid" data-doc="${di}">${d.pages.map((pg,i)=>{
         const label=pageLabel(d,pg,i),rot=normalizeAngle(pg.rotation||0),mir=pg.mirror&&pg.mirror!=='none'?pg.mirror:'';
-        const sel=state.selected.has(pg.id),nums=map?.get(pg.id),showGroup=map&&pg.keep;
+        const sel=state.selected.has(pg.id),nums=map?.get(pg.id),showGroup=map&&pg.keep,proc=!!processedEntry(pg);
         const extra=[rot?`已轉 ${rot}°`:'',mir?mirrorText(mir):'',pg.keep?'':'已排除'].filter(Boolean);
         return `<div class="page${sel?' selected':''}${pg.keep?'':' excluded'}" data-id="${pg.id}" role="button" tabindex="0" aria-pressed="${sel}" aria-label="${esc(label+(extra.length?`，${extra.join('，')}`:''))}">
           <span class="page-group${nums?.length&&nums[0]%2===1?' odd':''}"${showGroup?'':' hidden'}>${showGroup?groupLabel(nums):''}</span>
           <span class="page-check">${icon('check',14)}</span>
-          <div class="page-thumb"><canvas data-di="${di}" data-pi="${i}"${mir?` style="transform:${mirrorCss(mir)}"`:''}></canvas></div>
+          <div class="page-thumb"><canvas data-di="${di}" data-pi="${i}"${proc?' data-proc="1"':mir?` style="transform:${mirrorCss(mir)}"`:''}></canvas></div>
           <div class="page-label">${label}${rot?`<span class="badge">${rot}°</span>`:''}${mir?`<span class="badge">${mirrorText(mir)}</span>`:''}${pg.keep?'':'<span class="badge badge-warn">已排除</span>'}</div>
         </div>`;
       }).join('')}</div>
@@ -173,6 +236,7 @@ function renderPages(){
     canvases.forEach(c=>previewObserver.observe(c));
   }else canvases.forEach(draw);
   bindSorting();
+  syncThumbs();
 }
 
 function selectCard(card,ev){
@@ -327,8 +391,16 @@ async function preview(pg,c){
   if(!pg)return;
   let renderTask;
   try{
-    const file=pg.file;
-    if(file.type==='application/pdf'){
+    const file=pg.file,proc=c.dataset.proc?processedEntry(pg):null;
+    if(proc){
+      // Already turned and mirrored in the processed copy.
+      const page=await thumbs.doc.getPage(proc.i+1),v=page.getViewport({scale:.4});
+      if(!c.isConnected)return;
+      c.width=v.width;c.height=v.height;
+      renderTask=page.render({canvasContext:c.getContext('2d'),viewport:v});
+      previewTasks.set(c,renderTask);
+      await renderTask.promise;page.cleanup?.();
+    }else if(file.type==='application/pdf'){
       const d=await getPDF(file),page=await d.getPage(pg.sourceIndex+1),v=page.getViewport({scale:.4,rotation:(page.rotate+(pg.rotation||0))%360});
       if(!c.isConnected)return;
       c.width=v.width;c.height=v.height;

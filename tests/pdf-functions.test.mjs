@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
 import { parseSplitGroup, splitGroups } from '../js/split.js';
-import { PAGE_NUMBER_FORMATS, labelPosition, pageNumberText } from '../js/pagenum.js';
-import { WATERMARK_DEFAULTS, deletePreset, presetToSettings, readPresets, savePreset, watermarkCenter } from '../js/watermark.js';
-import { MM, cropRectsFromMargins } from '../js/crop.js';
+import { PAGE_NUMBER_FORMATS, isStandardFontText, labelPosition, pageNumberText } from '../js/pagenum.js';
+import { WATERMARK_DEFAULTS, deletePreset, pagePosCount, presetToSettings, readPresets, savePreset, watermarkCenter, watermarkPoint } from '../js/watermark.js';
+import { MM, cropRectsFromMargins, dragRect, drawRect, fitRatio, marginsToRect, ratioValue, rectToMargins } from '../js/crop.js';
 import { APPLY_ORDER, OP_DEFAULTS, newOp, opProblem, opSummary, scopeIndices, scopeText } from '../js/ops.js';
 import { downloadLabel, keptPages, opsApply, outputGroups, outputName } from '../js/pipeline.js';
 
@@ -41,14 +41,17 @@ test('拆成多個 PDF: every N pages, ranges, odd/even and halves', () => {
   assert.throws(() => splitGroups('ranges', 4, { ranges: '1-9' }), /超出範圍/);
 });
 
-test('page number labels use ASCII only (they are drawn with a standard PDF font)', () => {
+test('page number labels: ASCII ones use the standard PDF font, Chinese ones are drawn', () => {
   assert.equal(pageNumberText('n', 3, 12), '3');
   assert.equal(pageNumberText('of', 3, 12), '3 / 12');
   assert.equal(pageNumberText('dash', 3, 12), '- 3 -');
   assert.equal(pageNumberText('page', 3, 12), 'Page 3');
+  assert.equal(pageNumberText('zh', 3, 12), '第 3 頁');
+  assert.equal(pageNumberText('zhOf', 3, 12), '第 3 頁，共 12 頁');
   for (const [fmt, sample] of PAGE_NUMBER_FORMATS) {
-    assert.match(pageNumberText(fmt, 1, 12), /^[\x20-\x7e]+$/);
-    assert.match(sample, /^[\x20-\x7e]+$/);
+    const chinese = fmt.startsWith('zh');
+    assert.equal(isStandardFontText(pageNumberText(fmt, 1, 12)), !chinese, fmt);
+    assert.equal(isStandardFontText(sample), !chinese, fmt);
   }
   assert.deepEqual(labelPosition('top-left', 600, 800, 20, 10), { x: 18, y: 28 });
   assert.deepEqual(labelPosition('bottom-right', 600, 800, 20, 10), { x: 562, y: 782 });
@@ -100,11 +103,24 @@ test('watermark positions keep the turned watermark inside the page', () => {
   assert.deepEqual(watermarkCenter('top-left', 600, 800, 900, 40, 0), { x: 300, y: 50 }); // too wide: centred across
 });
 
+test('watermark spots: a dragged spot for one page, a shared custom spot, or one of the nine', () => {
+  const s = { ...WATERMARK_DEFAULTS, pos: 'custom', cx: 0.25, cy: 0.75, pagePos: { p2: [0.9, 0.1], bad: [2, -1] } };
+  assert.deepEqual(watermarkPoint(s, 600, 800, 100, 40, 'p1'), { x: 150, y: 600 });
+  assert.deepEqual(watermarkPoint(s, 600, 800, 100, 40, 'p2'), { x: 540, y: 80 });
+  assert.deepEqual(watermarkPoint(s, 600, 800, 100, 40, 'bad'), { x: 600, y: 0 }); // kept on the page
+  const preset = { ...s, pos: 'top-left' };
+  assert.deepEqual(watermarkPoint(preset, 600, 800, 100, 40, 'p1'), watermarkCenter('top-left', 600, 800, 100, 40, preset.rotate));
+  assert.deepEqual(watermarkPoint(preset, 600, 800, 100, 40, 'p2'), { x: 540, y: 80 });
+  assert.equal(pagePosCount(s), 2);
+  assert.equal(opSummary('watermark', { ...s, text: 'A', pagePos: { p2: [0.9, 0.1] } }, ['p1', 'p2']), '「A」 · 自訂位置（另有 1 頁個別位置） · 全部頁面');
+});
+
 test('saved watermark styles round-trip and styles saved by the old tool still load', () => {
-  const style = { ...WATERMARK_DEFAULTS, type: 'date', stamp: '收文', after: '第 3 科', pos: 'middle-right', stampTextColor: '#123456', stampBorderColor: '#654321', imageWidth: 33 };
+  const style = { ...WATERMARK_DEFAULTS, type: 'date', stamp: '收文', after: '第 3 科', pos: 'custom', cx: 0.8, cy: 0.15, stampTextColor: '#123456', stampBorderColor: '#654321', imageWidth: 33, pagePos: { p1: [0, 0] } };
   assert.equal(savePreset('收文章', style), true);
   const loaded = presetToSettings(readPresets()['收文章']);
-  for (const key of ['type', 'stamp', 'after', 'pos', 'stampTextColor', 'stampBorderColor', 'imageWidth']) assert.equal(loaded[key], style[key], key);
+  for (const key of ['type', 'stamp', 'after', 'pos', 'cx', 'cy', 'stampTextColor', 'stampBorderColor', 'imageWidth']) assert.equal(loaded[key], style[key], key);
+  assert.equal(loaded.pagePos, undefined); // spots for one document's pages are not part of a style
   // Written by the previous watermark tool (no v2 block).
   const legacy = presetToSettings({ wmType: 'text', wmText: 'DRAFT', wmPos: 'top', wmTC: '#ff0000', wmSize: '36', wmOpacity: '0.5', wmRotate: '30' });
   assert.deepEqual([legacy.type, legacy.text, legacy.pos, legacy.textColor, legacy.size, legacy.opacity, legacy.rotate], ['text', 'DRAFT', 'top-center', '#ff0000', 36, 0.5, 30]);
@@ -121,6 +137,28 @@ test('crop margins are millimetres on the page as shown, and always keep 10% of 
   assert.deepEqual(second.rect, { x: 0, y: 0, w: 595.28, h: 841.89 });
   const [tiny] = cropRectsFromMargins([frames[0]], { left: 400, right: 400, top: 0, bottom: 0 });
   assert.ok(Math.abs(tiny.rect.w - 59.528) < 1e-6, String(tiny.rect.w));
+});
+
+test('crop box: margins ↔ box, ratios turned to match, and dragging keeps it on the page', () => {
+  const W = 595.28, H = 841.89, near = (a, b) => Math.abs(a - b) < 1e-6;
+  const r = marginsToRect(W, H, { top: 10, right: 20, bottom: 30, left: 40 });
+  assert.deepEqual(rectToMargins(W, H, r), { top: 10, right: 20, bottom: 30, left: 40 });
+  assert.equal(ratioValue('free', r), 0);
+  assert.ok(near(ratioValue('a4', { w: 300, h: 100 }), 297 / 210));
+  assert.ok(near(ratioValue('a4', { w: 100, h: 300 }), 210 / 297));
+  const sq = fitRatio({ x: 0, y: 0, w: 400, h: 200 }, 'square');
+  assert.deepEqual(sq, { x: 100, y: 0, w: 200, h: 200 });
+  const moved = dragRect({ x: 100, y: 100, w: 200, h: 200 }, 'move', -500, 900, W, H);
+  assert.ok(near(moved.x, 0) && near(moved.y, H - 200) && moved.w === 200);
+  const grown = dragRect({ x: 100, y: 100, w: 200, h: 200 }, 'se', 100, 10, W, H, 'square');
+  assert.ok(near(grown.x, 100) && near(grown.y, 100) && near(grown.w, 300) && near(grown.h, 300), JSON.stringify(grown));
+  const fromTopLeft = dragRect({ x: 100, y: 100, w: 200, h: 200 }, 'nw', -400, 0, W, H, 'square');
+  assert.ok(near(fromTopLeft.x + fromTopLeft.w, 300) && near(fromTopLeft.w, 300) && near(fromTopLeft.y, 0), JSON.stringify(fromTopLeft));
+  const tiny = dragRect({ x: 100, y: 100, w: 200, h: 200 }, 'e', -1000, 0, W, H);
+  assert.ok(near(tiny.w, W * 0.1));
+  assert.deepEqual(drawRect({ x: 300, y: 300 }, { x: 100, y: 200 }, W, H), { x: 100, y: 200, w: 200, h: 100 });
+  const minimum = drawRect({ x: 10, y: 10 }, { x: 12, y: 11 }, W, H);
+  assert.ok(near(minimum.w, W * 0.1) && near(minimum.h, H * 0.1));
 });
 
 test('outputs: kept pages, download labels, file names and which outputs take 加工', () => {
