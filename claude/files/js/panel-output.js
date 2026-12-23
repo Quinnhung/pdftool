@@ -1,0 +1,91 @@
+import {state,esc} from './core.js';
+import {icon} from './icons.js';
+import {outputGroups} from './pipeline.js';
+
+// 輸出: pick one format, then its few options. Advanced options stay folded away.
+const FORMATS=[
+  ['pdf','PDF','合成一個檔案','file'],
+  ['split','拆成多個 PDF','依頁數或範圍拆開','split'],
+  ['image','圖片','每頁一張，打包下載','image'],
+  ['text','文字','TXT 或 Markdown','text'],
+  ['embed','內嵌圖片','取出 PDF 裡的原圖','images']
+];
+
+const seg=(name,list,value,cols=list.length,disabled=()=>false)=>`<div class="seg" role="radiogroup" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${list.map(([v,label])=>`<label><input class="vh" type="radio" name="${name}" value="${v}"${String(value)===String(v)?' checked':''}${disabled(v)?' disabled':''}><span>${label}</span></label>`).join('')}</div>`;
+
+function splitSummary(o,count){
+  try{
+    const groups=outputGroups(o,count).filter(g=>g.length);
+    return {ok:true,text:groups.length>1?`會產生 ${groups.length} 個 PDF，打包成一個 ZIP 下載。頁面上會標示每頁在第幾份。`:'只有 1 份，會直接下載一個 PDF。'};
+  }catch(e){return {ok:false,text:e.message}}
+}
+
+function optionsHtml(o,count){
+  if(o.fmt==='pdf')return `
+    <fieldset class="field"><legend>每張紙放幾頁</legend>${seg('layout',[[1,'1 頁'],[2,'2 頁'],[4,'4 頁']],o.layout)}</fieldset>
+    <fieldset class="field"><legend>檔案大小</legend>${seg('size',[['orig','原始'],['mid','平衡'],['min','最小']],o.size)}
+      <p class="hint${o.size==='orig'?'':' hint-warn'}" id="sizeHint">${o.size==='orig'?'保留文字與向量，畫質不變。':'「平衡」和「最小」會把頁面轉成影像，文字無法再搜尋或複製。'}</p></fieldset>
+    <details class="adv"${Number(o.layout)>1?' open':''}><summary>進階設定</summary><div>
+      ${Number(o.layout)>1?`<label class="field">紙張方向<select id="orientation"><option value="auto"${o.orientation==='auto'?' selected':''}>自動（依頁面選最合適的）</option><option value="portrait"${o.orientation==='portrait'?' selected':''}>直向</option><option value="landscape"${o.orientation==='landscape'?' selected':''}>橫向</option></select></label>
+      <div class="field-row"><label class="field">間距<span class="unit-input"><input id="gap" type="number" min="0" max="40" inputmode="numeric" value="${o.gap}"><span>pt</span></span></label>
+      <label class="field">邊界<span class="unit-input"><input id="margin" type="number" min="0" max="40" inputmode="numeric" value="${o.margin}"><span>pt</span></span></label></div>`:''}
+      <label class="check"><input id="normalize" type="checkbox"${o.normalize!==false?' checked':''}>把旋轉角度寫進頁面內容（建議；取消則保留 PDF 原本的旋轉記錄）</label>
+    </div></details>`;
+  if(o.fmt==='split'){
+    const sum=splitSummary(o,count);
+    return `
+    <label class="field">拆分方式<select id="splitMethod">
+      <option value="every"${o.splitMethod==='every'?' selected':''}>每幾頁一份</option>
+      <option value="ranges"${o.splitMethod==='ranges'?' selected':''}>自訂範圍</option>
+      <option value="oddEven"${o.splitMethod==='oddEven'?' selected':''}>奇數頁、偶數頁各一份</option>
+      <option value="halves"${o.splitMethod==='halves'?' selected':''}>前半、後半各一份</option></select></label>
+    ${o.splitMethod==='every'?`<label class="field">每份頁數<span class="unit-input"><input id="splitN" type="number" min="1" max="999" inputmode="numeric" value="${o.splitN}"><span>頁</span></span></label>`:''}
+    ${o.splitMethod==='ranges'?`<label class="field">頁碼範圍<input id="splitRanges" class="input" value="${esc(o.splitRanges)}" placeholder="例如：1-3; 4-6; 8,10" aria-describedby="splitHint"></label>`:''}
+    <p class="hint${sum.ok?'':' hint-warn'}" id="splitHint">${esc(sum.text)}${o.splitMethod==='ranges'&&sum.ok?' 用分號分開每一份；同一份裡可以用逗號和連字號。':''}</p>`;
+  }
+  if(o.fmt==='image')return `
+    <fieldset class="field"><legend>圖片格式</legend>${seg('imgFmt',[['jpg','JPG'],['png','PNG'],['webp','WebP']],o.imgFmt)}</fieldset>
+    <label class="field">清晰度<select id="imgDpi"><option value="150"${Number(o.imgDpi)===150?' selected':''}>標準（150 DPI）</option><option value="300"${Number(o.imgDpi)===300?' selected':''}>高（300 DPI，適合列印）</option><option value="96"${Number(o.imgDpi)===96?' selected':''}>小檔（96 DPI，適合傳訊息）</option></select></label>
+    <p class="hint">${count>1?`${count} 張圖片，打包成一個 ZIP 下載。`:'下載一張圖片。'}輸出的圖片不含拍攝地點等隱藏資訊。</p>`;
+  if(o.fmt==='text')return `
+    <fieldset class="field"><legend>文字格式</legend>${seg('textFmt',[['txt','純文字 TXT'],['md','Markdown']],o.textFmt,2)}</fieldset>
+    <p class="hint">掃描檔只有影像、沒有文字，會抓不到內容（需要另外做文字辨識）。</p>`;
+  return `<p class="hint">取出 PDF 裡原本放進去的圖片：JPEG 保留原始檔案，其他存成 PNG；重複出現的圖片只存一次。照片頁面會還原成原本的照片。</p>`;
+}
+
+export function renderOutputPanel(box,{keptCount,onChange}){
+  const o=state.output;
+  box.innerHTML=`<div class="panel-title"><h3 id="outTitle">輸出</h3></div>
+    <fieldset class="formats"><legend class="vh">輸出格式</legend>${FORMATS.map(([v,name,desc,ic])=>`<label class="fmt"><input class="vh" type="radio" name="fmt" value="${v}"${o.fmt===v?' checked':''}><span class="fmt-icon">${icon(ic)}</span><span class="fmt-text"><b>${name}</b><small>${desc}</small></span></label>`).join('')}</fieldset>
+    <div id="outOptions" class="panel-section">${optionsHtml(o,keptCount())}</div>`;
+  const rerenderOptions=()=>{const keepOpen=box.querySelector('details.adv')?.open;box.querySelector('#outOptions').innerHTML=optionsHtml(o,keptCount());const d=box.querySelector('details.adv');if(d&&keepOpen)d.open=true};
+  const num=(v,min,max,d)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.min(max,Math.max(min,n)):d};
+  box.onchange=e=>{
+    const t=e.target;
+    if(t.name==='fmt'){o.fmt=t.value;rerenderOptions();onChange('fmt');return}
+    if(t.name==='layout'){o.layout=Number(t.value);rerenderOptions()}
+    else if(t.name==='size'){o.size=t.value;rerenderOptions()}
+    else if(t.name==='imgFmt')o.imgFmt=t.value;
+    else if(t.name==='textFmt')o.textFmt=t.value;
+    else if(t.id==='orientation')o.orientation=t.value;
+    else if(t.id==='normalize')o.normalize=t.checked;
+    else if(t.id==='imgDpi')o.imgDpi=Number(t.value);
+    else if(t.id==='splitMethod'){o.splitMethod=t.value;rerenderOptions()}
+    else if(t.id==='gap'){o.gap=num(t.value,0,40,8);t.value=o.gap}
+    else if(t.id==='margin'){o.margin=num(t.value,0,40,12);t.value=o.margin}
+    else if(t.id==='splitN'){o.splitN=num(t.value,1,999,1);t.value=o.splitN;updateSplitHint()}
+    else return;
+    onChange(t.name||t.id);
+  };
+  box.oninput=e=>{
+    const t=e.target;
+    if(t.id==='splitRanges'){o.splitRanges=t.value;updateSplitHint();onChange('split')}
+    else if(t.id==='splitN'&&t.value!==''){o.splitN=num(t.value,1,999,1);updateSplitHint();onChange('split')}
+  };
+  function updateSplitHint(){
+    const h=box.querySelector('#splitHint');if(!h)return;
+    const sum=splitSummary(o,keptCount());
+    h.textContent=sum.text+(o.splitMethod==='ranges'&&sum.ok?' 用分號分開每一份；同一份裡可以用逗號和連字號。':'');
+    h.classList.toggle('hint-warn',!sum.ok);
+  }
+}
