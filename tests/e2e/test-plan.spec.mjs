@@ -14,7 +14,7 @@ test('test plan page renders the checklist and exports Markdown', async ({ page 
   await expect(page.locator('#summary')).toContainText('2 /');
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
   const text = await (await download.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString('utf8'));
-  expect(download.suggestedFilename()).toMatch(/^PDF_TEST_V3\.3\.0_\d{4}-\d{2}-\d{2}\.md$/);
+  expect(download.suggestedFilename()).toMatch(/^PDF_TEST_V4\.0\.0_\d{4}-\d{2}-\d{2}\.md$/);
   expect(text).toContain('修改意見：縮圖方向錯誤');
   expect(errors).toEqual([]);
 });

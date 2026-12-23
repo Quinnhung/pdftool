@@ -177,3 +177,101 @@ test('加工 also apply to split and image outputs, but not to text', async ({ p
   await choose(page, 'fmt', 'pdf');
   await expect(page.locator('#opsPanel')).not.toContainText('不會套用加工');
 });
+
+test('thumbnails show the 加工 and go back to the original pages when it is switched off', async ({ page }) => {
+  await addPdf(page, { pages: 2 });
+  const ratio = () => page.evaluate(() => { const c = document.querySelector('.page canvas'); return { r: c.width / c.height, proc: c.dataset.proc || '' }; });
+  expect((await ratio()).r).toBeCloseTo(595.28 / 841.89, 1);
+  await addOp(page, 'crop');
+  for (const [side, mm] of [['left', '50'], ['right', '50'], ['top', '0'], ['bottom', '0']]) await page.locator(`#opForm input[name="${side}"]`).fill(mm);
+  await closeEditor(page);
+  await expect(page.locator('#thumbState')).toHaveText('縮圖已套用加工');
+  await expect.poll(async () => (await ratio()).proc).toBe('1');
+  expect((await ratio()).r).toBeCloseTo((595.28 - 100 * 72 / 25.4) / 841.89, 1);
+  await page.locator('[data-toggle="crop"]').click();
+  await expect(page.locator('#thumbState')).toBeHidden();
+  await expect.poll(async () => (await ratio()).proc).toBe('');
+  expect((await ratio()).r).toBeCloseTo(595.28 / 841.89, 1);
+});
+
+// Drag `from` (a locator, held at fractions `grab` of its box) to fractions (fx, fy) of `to`.
+async function dragTo(page, from, to, fx, fy, grab = [0.5, 0.5]) {
+  await to.scrollIntoViewIfNeeded(); // on phones the settings scroll the preview away
+  const a = await from.boundingBox(), b = await to.boundingBox();
+  await page.mouse.move(a.x + a.width * grab[0], a.y + a.height * grab[1]);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * fx, b.y + b.height * fy, { steps: 8 });
+  await page.mouse.up();
+}
+
+test('浮水印: drag it on the preview, for every page or just one', async ({ page }) => {
+  await addPdf(page, { pages: 2 });
+  await addOp(page, 'watermark');
+  await choose(page, 'type', 'image', page.locator('#opForm'));
+  await page.locator('#wmImage').setInputFiles({ name: 'blue.png', mimeType: 'image/png', buffer: makeSolidPng(60, 40, [0, 0, 255]) });
+  await page.locator('#opForm input[name="opacity"]').fill('100');
+  await page.locator('#opForm input[name="imageWidth"]').fill('20');
+  await expect(page.locator('#wmBox')).toBeVisible();
+  await dragTo(page, page.locator('#wmBox'), page.locator('#pvOverlay'), 0.25, 0.25);
+  await expect(page.locator('#posLabel')).toHaveText('自訂位置');
+  // Page 2 only: a click on the preview puts the watermark there.
+  await page.locator('#pvNext').click();
+  await expect(page.locator('#pvCanvas')).toHaveAttribute('data-page', '2');
+  await page.locator('#wmOnlyThis').check();
+  await page.locator('#pvOverlay').scrollIntoViewIfNeeded();
+  const overlay = await page.locator('#pvOverlay').boundingBox();
+  await page.mouse.click(overlay.x + overlay.width * 0.75, overlay.y + overlay.height * 0.75);
+  await expect(page.locator('#opForm')).toContainText('已個別調整 1 頁');
+  await closeEditor(page);
+  await expect(page.locator('.op-row[data-op="watermark"] .op-summary')).toContainText('自訂位置（另有 1 頁個別位置）');
+  const data = Array.from((await exportFile(page)).bytes);
+  const at = (n, x, y) => page.evaluate(([d, n, x, y]) => window.__t.pixel(d, n, x, y), [data, n, x, y]);
+  const blue = c => c[2] > 200 && c[0] < 60;
+  expect(blue(await at(1, 0.25, 0.25))).toBe(true);
+  expect(blue(await at(1, 0.5, 0.5))).toBe(false);
+  expect(blue(await at(2, 0.75, 0.75))).toBe(true);
+  expect(blue(await at(2, 0.25, 0.25))).toBe(false);
+});
+
+test('裁切: drag the box on the preview and lock a ratio', async ({ page }) => {
+  await addPdf(page, { pages: 1 });
+  await addOp(page, 'crop');
+  await page.locator('#opForm [data-all="0"]').click();
+  await expect(page.locator('#cropBox')).toBeVisible();
+  // Pull the bottom-right corner (held at its outer corner) to the middle of the page.
+  await dragTo(page, page.locator('#cropBox .h-se'), page.locator('#pvOverlay'), 0.5, 0.5, [0.8, 0.8]);
+  const right = Number(await page.locator('#opForm input[name="right"]').inputValue());
+  const bottom = Number(await page.locator('#opForm input[name="bottom"]').inputValue());
+  // The pointer holds the handle a few pixels inside its corner, so allow a little slack.
+  expect(Math.abs(right - 105)).toBeLessThan(5);
+  expect(Math.abs(bottom - 148.5)).toBeLessThan(5);
+  await choose(page, 'ratio', 'square', page.locator('#opForm'));
+  const box = await page.locator('#cropBox').boundingBox();
+  expect(Math.abs(box.width - box.height)).toBeLessThan(2);
+  await expect(page.locator('#cropBox .h-e')).toBeHidden(); // with a ratio only the corners resize
+  await page.locator('#cropResult').check();
+  await expect(page.locator('#cropBox')).toHaveCount(0);
+  await closeEditor(page);
+  const side = Math.min(595.28 - right * 72 / 25.4, 841.89 - bottom * 72 / 25.4); // the square fits in the box
+  const [[w, h]] = (await pdfInfo((await exportFile(page)).bytes)).sizes;
+  expect(Math.abs(w - h)).toBeLessThanOrEqual(1);
+  expect(Math.abs(w - side)).toBeLessThan(2);
+});
+
+test('頁碼: start from 0 behind a cover page; Chinese styles are drawn on the page', async ({ page }) => {
+  await addPdf(page, { pages: 3 });
+  await addOp(page, 'pagenum');
+  await page.locator('#opForm input[name="start"]').fill('0');
+  await page.locator('#opForm input[name="skipFirst"]').check();
+  await closeEditor(page);
+  let bytes = (await exportFile(page)).bytes;
+  expect((await texts(page, bytes)).map(t => t.filter(s => /^\d+$/.test(s)))).toEqual([[], ['1'], ['2']]);
+
+  await page.locator('[data-edit="pagenum"]').click();
+  await page.locator('#opForm select[name="fmt"]').selectOption('zhOf');
+  await closeEditor(page);
+  await expect(page.locator('.op-row[data-op="pagenum"] .op-summary')).toContainText('第 1 頁，共 12 頁');
+  bytes = (await exportFile(page)).bytes;
+  expect((await pdfInfo(bytes)).images).toEqual([0, 1, 1]);
+  expect((await texts(page, bytes)).flat().join('')).not.toContain('第');
+});

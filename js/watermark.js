@@ -18,7 +18,10 @@ export const WATERMARK_POSITIONS=[
 export const WATERMARK_DEFAULTS={
   type:'text',text:'CONFIDENTIAL',textColor:'#334155',size:48,opacity:0.22,rotate:-45,pos:'center',
   imageWidth:40,imageBytes:null,imageType:'',imageName:'',imageRatio:1,
-  stamp:'收件章',date:'',after:'',shape:'round',stampTextColor:'#b91c1c',stampBorderColor:'#b91c1c',border:2,g1:8,g2:8
+  stamp:'收件章',date:'',after:'',shape:'round',stampTextColor:'#b91c1c',stampBorderColor:'#b91c1c',border:2,g1:8,g2:8,
+  // pos 'custom': centre at (cx, cy) as fractions of the page as shown. pagePos: per-page centres
+  // by page id, set by dragging one page in the preview; other pages keep the shared position.
+  cx:0.5,cy:0.5,pagePos:{}
 };
 
 const FONT='"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",sans-serif';
@@ -99,9 +102,20 @@ export function watermarkCenter(pos,W,H,w,h,rotate=0){
   return {x:bw>W-2*m?W/2:x,y:bh>H-2*m?H/2:y};
 }
 
+const unit=v=>Math.min(1,Math.max(0,Number(v)||0));
+// Centre of the watermark on one page: its own dragged spot, else the shared custom spot,
+// else one of the nine positions.
+export function watermarkPoint(s,W,H,w,h,pageId){
+  const own=pageId!=null?s.pagePos?.[pageId]:null;
+  if(Array.isArray(own))return {x:unit(own[0])*W,y:unit(own[1])*H};
+  if(s.pos==='custom')return {x:unit(s.cx)*W,y:unit(s.cy)*H};
+  return watermarkCenter(s.pos,W,H,w,h,s.rotate);
+}
+export const pagePosCount=s=>Object.keys(s?.pagePos||{}).length;
+
 // Draw the watermark on every page (or the pages in `only`, counted from `offset`), at the same
-// visual spot whatever the page's /Rotate.
-export async function applyWatermark(bytes,settings,{offset=0,only=null}={}){
+// visual spot whatever the page's /Rotate. `ids` (the output's page ids) finds per-page spots.
+export async function applyWatermark(bytes,settings,{offset=0,only=null,ids=[]}={}){
   const s={...WATERMARK_DEFAULTS,...settings},pdf=await PDFLib.PDFDocument.load(bytes),allow=only?new Set(only):null;
   let embedded,canvas=null;
   if(s.type==='image'){
@@ -113,7 +127,7 @@ export async function applyWatermark(bytes,settings,{offset=0,only=null}={}){
   }
   pdf.getPages().forEach((p,i)=>{
     if(allow&&!allow.has(offset+i))return;
-    const f=pageFrame(p),{w,h}=watermarkSize(s,f.width,canvas),{x,y}=watermarkCenter(s.pos,f.width,f.height,w,h,s.rotate);
+    const f=pageFrame(p),{w,h}=watermarkSize(s,f.width,canvas),{x,y}=watermarkPoint(s,f.width,f.height,w,h,ids[offset+i]);
     const at=placeOnPage(f,x,y,w,h,Number(s.rotate)||0);
     p.drawImage(embedded,{x:at.x,y:at.y,width:w,height:h,rotate:PDFLib.degrees(at.rotate),opacity:Math.min(1,Math.max(0,Number(s.opacity)))});
   });
@@ -140,7 +154,7 @@ export function savePreset(name,s){
   ps[name]={wmType:s.type,wmText:s.text,wmStamp:s.stamp,wmAfter:s.after,wmG1:s.g1,wmG2:s.g2,wmShape:s.shape,
     wmTC:s.type==='date'?s.stampTextColor:s.textColor,wmBC:s.stampBorderColor,wmBorder:s.border,wmSize:s.size,wmOpacity:s.opacity,wmRotate:s.rotate,
     wmPos:s.pos==='top-center'?'top':s.pos==='bottom-center'?'bottom':s.pos==='center'?'center':'custom',
-    v2:{pos:s.pos,imageWidth:s.imageWidth,textColor:s.textColor,stampTextColor:s.stampTextColor,stampBorderColor:s.stampBorderColor}};
+    v2:{pos:s.pos,cx:s.cx,cy:s.cy,imageWidth:s.imageWidth,textColor:s.textColor,stampTextColor:s.stampTextColor,stampBorderColor:s.stampBorderColor}};
   return writePresets(ps);
 }
 export function deletePreset(name){const ps=readPresets();delete ps[name];return writePresets(ps)}
