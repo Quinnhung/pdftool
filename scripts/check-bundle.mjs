@@ -56,12 +56,26 @@ if (initialBytes > MAX_INITIAL_JS) {
   throw new Error(`Initial JS budget exceeded: ${initialBytes} bytes > ${MAX_INITIAL_JS} bytes`);
 }
 
-const expectedTools = ['organize', 'split', 'image', 'text', 'pagenum', 'compress', 'size', 'markdown', 'metadata', 'extract-images', 'crop', 'watermark-v285'];
-const missingTools = expectedTools.filter((name) => !entries.some(([key, item]) => key.includes(`js/${name}.js`) || item.file.includes(`js/${name}.`)));
-if (missingTools.length) throw new Error(`Missing lazy tool chunks: ${missingTools.join(', ')}`);
+// The home screen loads the shell only. The workspace (page grid, 加工, outputs and all PDF
+// processing) is a separate chunk that loads once a file is opened.
+// Rollup may list a chunk under its source path or, when other chunks import from it, as `_name-hash.js`.
+const chunk = (name) => manifest[`js/${name}.js`] ?? entries.map(([, item]) => item).find((item) => item.name === name && item.isDynamicEntry);
+const lazyModules = ['app', 'workspace'];
+const notLazy = lazyModules.filter((name) => !chunk(name)?.isDynamicEntry || initialFiles.has(chunk(name).file));
+if (notLazy.length) throw new Error(`Modules expected to load on demand: ${notLazy.join(', ')}`);
+
+const homeFiles = new Set(initialFiles);
+(function collectStatic(item) {
+  if (!item) return;
+  if (item.file?.endsWith('.js')) homeFiles.add(item.file);
+  for (const imported of item.imports ?? []) collectStatic(manifest[imported]);
+})(chunk('app'));
+const homeHeavy = [...homeFiles].filter((file) => heavyPattern.test(file) || /PDFLib\./.test(fs.readFileSync(path.join(distDir, file), 'utf8')));
+if (homeHeavy.length) throw new Error(`PDF processing code is loaded by the home screen: ${homeHeavy.join(', ')}`);
+const homeBytes = [...homeFiles].reduce((sum, file) => sum + byteSize(file), 0);
 
 console.log('Bundle check passed.');
 console.log(`Initial JS: ${(initialBytes / 1024).toFixed(1)} KB across ${initialFiles.size} file(s)`);
 console.log(`Lazy JS: ${(dynamicBytes / 1024).toFixed(1)} KB across ${dynamicFiles.size} file(s)`);
-console.log(`Lazy tool modules detected: ${expectedTools.length}`);
+console.log(`Home screen JS (shell included): ${(homeBytes / 1024).toFixed(1)} KB across ${homeFiles.size} file(s)`);
 console.log(`Initial JS budget: ${MAX_INITIAL_JS / 1024} KB`);

@@ -5,55 +5,31 @@ import fs from 'node:fs/promises';
 const readTool = name => fs.readFile(new URL(`../js/${name}`, import.meta.url), 'utf8');
 const readSource = name => fs.readFile(new URL(`../${name}`, import.meta.url), 'utf8');
 
-test('crop geometry keeps coordinate and dimension bounds enforcement', async () => {
-  const source = await readTool('crop.js');
-  assert.match(source, /const clamp=\(v,min,max\)=>Math\.max\(min,Math\.min\(max,v\)\)/);
-  assert.match(source, /const norm=\(x,y,w,h,pw,ph\)=>/);
-  assert.match(source, /clamp\(x,0,pw\)/);
-  assert.match(source, /clamp\(y,0,ph\)/);
-  assert.match(source, /clamp\(w,1,pw-nx\)/);
-  assert.match(source, /clamp\(h,1,ph-ny\)/);
+test('the home screen loads only the shell; the workspace and PDF engines load on demand', async () => {
+  const app = await readTool('app.js');
+  const staticImports = [...app.matchAll(/^import .* from '([^']+)'/gm)].map(m => m[1]);
+  assert.deepEqual(staticImports.sort(), ['./core.js', './icons.js']);
+  assert.match(app, /import\('\.\/workspace\.js'\)/);
+  assert.match(app, /import\('\.\.\/src\/pdf-engine\.js'\)/);
+  const index = await readSource('index.html');
+  assert.doesNotMatch(index, /data-tool=/);
+  assert.doesNotMatch(index, /test-plan/); // the checklist page is reached by its URL only
+  assert.match(index, /<main id="app">/);
 });
 
-test('crop exposes fixed-ratio presets and PDF/image output controls', async () => {
-  const source = await readTool('crop.js');
-  for (const token of ['a4:[595.28,841.89]', 'square:[1,1]', 'ratio16_9:[16,9]', 'ratio4_3:[4,3]']) {
-    assert.match(source, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  }
-  assert.match(source, /option value="pdf"/);
-  assert.match(source, /option value="jpg"/);
-  assert.match(source, /option value="png"/);
+test('the home screen offers the six task shortcuts', async () => {
+  const app = await readTool('app.js');
+  for (const id of ['merge', 'compress', 'images', 'photos', 'stamp', 'text']) assert.match(app, new RegExp(`id:'${id}'`));
+  assert.match(app, /state\.pendingAddOp=!!t\.addOp/);
 });
 
-test('watermark keeps stamp, rotation, opacity and per-page controls', async () => {
-  const source = await readTool('watermark-v285.js');
-  assert.match(source, /日期章/);
-  assert.match(source, /旋轉/);
-  assert.match(source, /透明度/);
-  assert.match(source, /逐頁設定位置/);
-  assert.match(source, /45/);
-  assert.match(source, /wmPresetSave/);
+test('one broken file does not stop the others from loading', async () => {
+  const app = await readTool('app.js');
+  assert.match(app, /for\(const f of supported\)\{\s*try\{docs\.push\(\.\.\.await readFiles\(\[f\]\)\)\}/);
+  assert.match(app, /無法讀取：/);
 });
 
-test('page number keeps preview, six positions, formats and rotated-page placement', async () => {
-  const source = await readTool('pagenum.js');
-  for (const token of ['pnPreview', 'bottom-center', 'bottom-left', 'bottom-right', 'top-center', 'top-left', 'top-right']) {
-    assert.match(source, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  }
-  assert.match(source, /Page \$\{n\}/);
-  assert.match(source, /export async function addPageNumbers/);
-  assert.match(source, /pageFrame\(/);
-  assert.doesNotMatch(source, /pnRotateWarning/);
-});
-
-test('page size keeps paper presets, contain/cover modes and draws pages as viewers show them', async () => {
-  const source = await readTool('size.js');
-  for (const token of ['A4', 'A3', 'A5', 'Letter', 'contain', 'cover', 'export async function buildSizedPdf', 'visualTransform', 'embedPages']) {
-    assert.match(source, new RegExp(token));
-  }
-});
-
-test('text and markdown share the CJK-aware text joiner', async () => {
+test('text extraction keeps the CJK-aware joiner', async () => {
   const { itemsToText } = await import('../js/text-extract.js');
   assert.equal(itemsToText([{ str: '環境', transform: [10,0,0,10,0,700] }, { str: '保護', transform: [10,0,0,10,20,700] }]), '環境保護');
   assert.equal(itemsToText([{ str: 'Hello', transform: [10,0,0,10,0,700] }, { str: 'world', transform: [10,0,0,10,40,700] }]), 'Hello world');
@@ -61,7 +37,7 @@ test('text and markdown share the CJK-aware text joiner', async () => {
   assert.equal(itemsToText([{ str: 'A', transform: [10,0,0,10,0,700] }, { str: 'B', transform: [10,0,0,10,0,680] }]), 'A\nB');
   assert.equal(itemsToText([{ str: '第 1 \u2fb4：第\u2f00\u2f8f', transform: [10,0,0,10,0,700] }]), '第 1 頁：第一行');
   assert.equal(itemsToText([{ str: '中文，標點。', transform: [10,0,0,10,0,700] }]), '中文，標點。');
-  for (const name of ['text.js', 'markdown.js']) assert.match(await readTool(name), /pdfText\(/);
+  assert.match(await readTool('pipeline.js'), /pdfText\(doc\)/);
 });
 
 test('pdf.js engine loads the v6 legacy build and its matching worker', async () => {
@@ -72,84 +48,45 @@ test('pdf.js engine loads the v6 legacy build and its matching worker', async ()
   assert.ok(Number(pkg.dependencies['pdfjs-dist'].split('.')[0]) >= 6);
 });
 
-test('tools open and free pdf.js documents through the shared helpers', async () => {
-  for (const name of ['core.js', 'crop.js', 'organize-export-fix.js', 'pagenum.js', 'watermark-v285.js', 'watermark.js']) {
+test('pdf.js documents are opened and freed through the shared helpers', async () => {
+  for (const name of ['organize-export-fix.js', 'pipeline.js', 'panel-ops.js']) {
     const source = await readTool(name);
-    if (name !== 'core.js') assert.match(source, /openPdf\(/, name);
-    if (name !== 'core.js') assert.doesNotMatch(source, /\.destroy\?\.\(\)/, name);
+    assert.match(source, /openPdf\(/, name);
+    assert.match(source, /closePdf\(/, name);
+    assert.doesNotMatch(source, /\.destroy\?\.\(\)/, name);
   }
   assert.match(await readTool('core.js'), /loadingTasks\.get\(doc\)/);
+  // pdf.js takes ownership of the data it is given: the editor preview hands it a copy.
+  assert.match(await readTool('panel-ops.js'), /openPdf\(bytes\.slice\(\)\)/);
 });
 
-test('organizer prunes PDF cache after destructive file removal', async () => {
-  const source = await readTool('organize.js');
-  assert.match(source, /import .*prunePDFCache/);
-  assert.match(source, /state\.docs=\[\];state\.selected\.clear\(\);prunePDFCache\(\)/);
-  assert.match(source, /state\.docs\.splice\(di,1\);state\.selected\.clear\(\);prunePDFCache\(\)/);
-});
-
-test('organizer renders thumbnails only near the viewport and cleans rendered PDF pages', async () => {
-  const source = await readTool('organize.js');
+test('page thumbnails render only near the viewport and free rendered pages', async () => {
+  const source = await readTool('workspace.js');
   assert.match(source, /IntersectionObserver/);
-  assert.match(source, /rootMargin:'500px 0px'/);
-  assert.match(source, /previewObserver\.observe\(c\)/);
-  assert.match(source, /previewObserver\.unobserve\(c\)/);
+  assert.match(source, /rootMargin:'600px 0px'/);
+  assert.match(source, /previewObserver\?\.unobserve\(entry\.target\)/);
   assert.match(source, /page\.cleanup\?\.\(\)/);
+  assert.match(source, /renderTask\?\.cancel|task\?\.cancel\?\.\(\)/);
 });
 
-test('organizer export releases source PDF cache at last use', async () => {
-  const source = await readTool('organize.js');
-  assert.match(source, /const lastUse=new Map\(\)/);
-  assert.ok(source.includes("lastUse.set(x.p.file.name+'|'+x.p.file.size+'|'+x.p.file.lastModified,i)"));
-  assert.match(source, /if\(lastUse\.get\(k\)===i\)srcCache\.delete\(k\)/);
-  assert.match(source, /srcCache\.clear\(\);download\(/);
-});
-
-test('organizer page cards defer offscreen layout work', async () => {
-  const source = await readSource('src/styles.css');
-  assert.match(source, /\.page\{[^}]*content-visibility:auto/);
-  assert.match(source, /contain-intrinsic-size:320px 420px/);
-});
-
-test('shared file drop supports tool-specific accept types and single-file mode', async () => {
-  const source = await readTool('core.js');
-  assert.match(source, /export function bindDrop\(id,cb,accept='application\/pdf,image\/jpeg,image\/png',multiple=true\)/);
-  assert.match(source, /const accepted=String\(accept\)\.split\(','\)/);
-  assert.match(source, /valid=f=>accepted\.some/);
-  assert.match(source, /const good=files\.filter\(valid\)/);
-  assert.match(source, /檔案格式不符合此工具需求/);
-  assert.match(source, /cb\(multiple\?good:good\.slice\(0,1\)\)/);
-  assert.match(source, /pick\(multiple,accept,handleFiles\)/);
-});
-
-test('all PDF file-driven tools use the shared drop helper', async () => {
-  const tools = [
-    ['split.js','splitDrop'],
-    ['compress.js','cpDrop'],
-    ['size.js','szDrop'],
-    ['image.js','imgDrop'],
-    ['text.js','textDrop'],
-    ['pagenum.js','pnDrop'],
-    ['markdown.js','mdDrop'],
-    ['metadata.js','metaDrop'],
-    ['extract-images.js','exDrop'],
-    ['crop.js','cropDrop'],
-    ['watermark-v285.js','wmDrop']
-  ];
-  for (const [name,id] of tools) {
-    const source = await readTool(name);
-    assert.match(source, /bindDrop/);
-    assert.match(source, new RegExp(`bindDrop\\('${id}'`));
+test('the workspace prunes the PDF cache whenever files or pages leave it', async () => {
+  const source = await readTool('workspace.js');
+  for (const fn of ['deleteSelected', 'clearAll', 'removeFile']) {
+    const body = source.slice(source.indexOf(`function ${fn}(`), source.indexOf('\n}', source.indexOf(`function ${fn}(`)));
+    assert.match(body, /prunePDFCache\(\)/, fn);
+    assert.match(body, /checkpoint\(\)/, fn); // and can be undone
   }
 });
 
-test('organizer integrates page mirror controls and vector transforms', async () => {
-  const source = await readTool('organize.js');
-  for (const token of ['mirrorH','mirrorV','mirrorB','mirrorReset','horizontal','vertical','both','xScale','yScale','target.drawPage','mirrorTransform','mirrorCss']) {
-    assert.match(source, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+test('page actions include every mirror mode and the keyboard shortcuts', async () => {
+  const source = await readTool('workspace.js');
+  for (const id of ['rot', 'mirror', 'mirrorH', 'mirrorV', 'mirrorB', 'mirrorReset', 'dup', 'exc', 'front', 'back', 'del', 'clearSel', 'all', 'add', 'clear', 'undo', 'redo', 'export', 'summary', 'pages']) {
+    assert.match(source, new RegExp(`id="${id}"`), id);
   }
-  assert.match(source, /state\.selected\.size/);
-  assert.match(source, /p\.mirror='none'/);
+  const onKey = source.slice(source.indexOf('function onKey('));
+  for (const token of ["e.key==='Delete'", "e.key==='Backspace'", "k==='z'", "k==='y'", "k==='a'", "k==='escape'", "dialog[open]", 'input,textarea,select']) {
+    assert.ok(onKey.includes(token), token);
+  }
 });
 
 test('organizer export keeps PDF pages as vectors and rasterises only as a fallback', async () => {
@@ -163,41 +100,34 @@ test('organizer export keeps PDF pages as vectors and rasterises only as a fallb
   assert.doesNotMatch(source, /mirrorCanvas/);
 });
 
-test('organizer export supports 1-up, 2-up and 4-up A4 layouts', async () => {
+test('N-up output supports 1, 2 and 4 pages per A4 sheet', async () => {
   const source = await readTool('organize-export-fix.js');
-  for (const token of ['nupMode','nupOrientation','nupGap','nupMargin','A4','portrait','landscape','auto','gridFor','fitIntoCell','cols:2,rows:1','cols:1,rows:2','cols:2,rows:2']) {
-    assert.match(source, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  for (const token of ['A4', 'portrait', 'landscape', 'auto', 'gridFor', 'fitIntoCell', 'cols:2,rows:1', 'cols:1,rows:2', 'cols:2,rows:2']) {
+    assert.ok(source.includes(token), token);
   }
-  assert.match(source, /mode===1/);
   assert.match(source, /mode===2/);
   assert.match(source, /mode===4/);
   assert.match(source, /target\.drawPage\(/);
 });
 
-test('organizer UX groups page actions and disables selection-dependent actions', async () => {
-  const source = await readTool('organize-ux.js');
-  assert.match(source, /makeGroup\('選取'/);
-  assert.match(source, /makeGroup\('排序'/);
-  assert.match(source, /makeGroup\('頁面變形'/);
-  assert.match(source, /makeGroup\('頁面管理'/);
-  assert.match(source, /\['front','back','rot','mirrorH','mirrorV','mirrorB','mirrorReset','dup','exc'\]/);
-  assert.match(source, /button\.disabled=count===0/);
-  assert.match(source, /已選取，可直接套用頁面操作/);
+test('the pipeline applies 加工 before N-up and compression, and clears document information last', async () => {
+  const source = await readTool('pipeline.js');
+  const pdf = source.slice(source.indexOf("if(output.fmt==='pdf'){"), source.indexOf("if(output.fmt==='split'){"));
+  const order = ['nUp(', 'compress(', 'finishPdf('].map(token => pdf.indexOf(token));
+  assert.ok(order.every(i => i > 0) && order[0] < order[1] && order[1] < order[2], String(order));
+  assert.match(pdf, /if\(small\.length<bytes\.length\)bytes=small/); // compression never makes the file bigger
+  assert.match(source, /for\(const type of APPLY_ORDER\)/);
 });
 
-test('app keeps mirror out of the top-level lazy tool registry and composes organizer UX layers', async () => {
-  const source = await readTool('app.js');
-  assert.doesNotMatch(source, /mirror:\(\)=>import\('\.\/mirror\.js'\)/);
-  assert.match(source, /organize:\(\)=>Promise\.all\(\[import\('\.\/organize\.js'\),import\('\.\/organize-export-fix\.js'\),import\('\.\/organize-ux\.js'\)\]\)/);
-  assert.match(source, /ux\.wrapOrganize\(fix\.wrapOrganize\(base\.renderOrganize\)\)/);
+test('page size keeps paper presets, fit modes and draws pages as viewers show them', async () => {
+  const source = await readTool('size.js');
+  for (const token of ['A4', 'A3', 'A5', 'Letter', 'contain', 'cover', "orientation==='auto'", 'export async function buildSizedPdf', 'visualTransform', 'embedPages']) {
+    assert.ok(source.includes(token), token);
+  }
 });
 
-test('page mirror is integrated into the organizer rather than main navigation', async () => {
-  const index = await readSource('index.html');
-  const organize = await readTool('organize.js');
-  assert.doesNotMatch(index, /data-tool="mirror"/);
-  assert.match(index, /data-tool="organize"[^>]*>整理 \/ 合併<\/button>/);
-  assert.match(organize, /水平鏡像/);
-  assert.match(organize, /垂直鏡像/);
-  assert.match(organize, /雙向鏡像/);
+test('page cards defer offscreen layout work', async () => {
+  const source = await readSource('src/styles.css');
+  assert.match(source, /\.page\{[^}]*content-visibility:auto/);
+  assert.match(source, /contain-intrinsic-size:150px 230px/);
 });

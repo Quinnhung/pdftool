@@ -1,8 +1,9 @@
 import zlib from 'node:zlib';
 import { expect } from '@playwright/test';
+import JSZip from 'jszip';
 import pdfLib from 'pdf-lib';
 
-const { PDFDocument, StandardFonts } = pdfLib;
+const { PDFDocument, PDFName, StandardFonts, degrees } = pdfLib;
 
 // 1×1 PNG used by the watermark image tests.
 export const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
@@ -51,47 +52,106 @@ export function makePngBytes(width = 32, height = 24) {
   ]);
 }
 
-// A structurally valid A4 PDF. The previous hand-written bytes had no xref
-// table, so PDF.js rejected them with "Invalid PDF structure".
-export async function makePdfBytes({ pages = 2, withImage = false } = {}) {
+// One-colour PNG (e.g. a watermark that is easy to find on a rendered page).
+export function makeSolidPng(width, height, [r, g, b]) {
+  const stride = 1 + width * 3;
+  const raw = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) raw.set([r, g, b], y * stride + 1 + x * 3);
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('IHDR', header), pngChunk('IDAT', zlib.deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
+}
+
+// A structurally valid PDF (A4 unless `sizes` says otherwise). The previous hand-written bytes
+// had no xref table, so PDF.js rejected them with "Invalid PDF structure".
+export async function makePdfBytes({ pages = 2, withImage = false, rotate = 0, sizes = null, title = '', author = '' } = {}) {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const image = withImage ? await doc.embedPng(makePngBytes()) : null;
   for (let i = 1; i <= pages; i++) {
-    const page = doc.addPage([595.28, 841.89]);
-    page.drawText(`E2E page ${i}`, { x: 72, y: 760, size: 24, font });
-    if (image) page.drawImage(image, { x: 72, y: 520, width: 192, height: 144 });
+    const [w, h] = sizes?.[i - 1] ?? [595.28, 841.89];
+    const page = doc.addPage([w, h]);
+    page.drawText(`E2E page ${i}`, { x: 40, y: h - 60, size: 24, font });
+    if (image) page.drawImage(image, { x: 40, y: h - 260, width: 192, height: 144 });
+    if (rotate) page.setRotation(degrees(rotate));
   }
+  if (title) doc.setTitle(title);
+  if (author) doc.setAuthor(author);
   return Array.from(await doc.save());
 }
 
-// Tools are lazy-loaded, so wait for the tool's drop zone before using it.
-export async function openTool(page, tool, dropSelector) {
-  await page.locator(`[data-tool="${tool}"]`).click();
-  await page.locator(dropSelector).waitFor();
+// The home screen (#drop) appears first; the PDF engines load in the background shortly after.
+export async function openApp(page, { engine = true } = {}) {
+  await page.goto('/');
+  await page.locator('#drop').waitFor();
+  if (engine) await expect.poll(() => page.evaluate(() => Boolean(window.PDFLib && window.pdfjsLib))).toBe(true);
 }
 
-export async function dropFile(page, selector, { name, type = 'application/pdf', bytes }) {
-  await page.locator(selector).waitFor();
-  await page.evaluate(({ selector, name, type, bytes }) => {
+// Files can be dropped anywhere on the page.
+export async function dropFiles(page, files) {
+  await page.locator('#app > *').first().waitFor();
+  await page.evaluate(files => {
     const dt = new DataTransfer();
-    dt.items.add(new File([new Uint8Array(bytes)], name, { type, lastModified: 1 }));
-    document.querySelector(selector).dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
-  }, { selector, name, type, bytes });
+    for (const f of files) dt.items.add(new File([new Uint8Array(f.bytes)], f.name, { type: f.type, lastModified: 1 }));
+    document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  }, files.map(f => ({ name: f.name, type: f.type ?? 'application/pdf', bytes: Array.from(f.bytes) })));
+}
+export const dropFile = (page, _where, file) => dropFiles(page, [file]);
+
+export async function addPdf(page, options = {}) {
+  const { name = 'e2e.pdf', ...pdf } = options, pages = pdf.pages ?? 2;
+  const before = await page.locator('.page').count();
+  await dropFiles(page, [{ name, bytes: await makePdfBytes({ ...pdf, pages }) }]);
+  await expect(page.locator('.page')).toHaveCount(before + pages);
 }
 
-// The watermark tool parses the PDF asynchronously; wait until it reports the file.
-export async function addWatermarkPdf(page, name = 'e2e.pdf') {
-  await dropFile(page, '#wmDrop', { name, bytes: await makePdfBytes({ pages: 1 }) });
-  await expect(page.locator('#wmDrop')).toHaveClass(/has-file/);
-  await expect(page.locator('#wmFile')).toContainText(name);
+// Radio buttons are styled labels: click the label that wraps the input.
+export const choose = (page, name, value, root = page) => root.locator(`label:has(> input[name="${name}"][value="${value}"])`).click();
+
+export async function addOp(page, type) {
+  await page.locator('#addOp').click();
+  await page.locator(`[data-add="${type}"]`).click();
+  if (type !== 'meta') await expect(page.locator('#pvCanvas[data-page]')).toBeAttached();
+}
+export async function closeEditor(page, button = '#opDone') {
+  await page.locator(button).click();
+  await expect(page.locator('dialog.editor')).toHaveCount(0);
 }
 
-// On narrow screens the Organizer N-up settings sit behind a toggle.
-export async function openNupControls(page) {
-  await page.locator('#nupControls').waitFor({ state: 'attached' });
-  const toggle = page.locator('#nupToggle');
-  if (await toggle.isVisible() && (await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+export async function exportFile(page) {
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
+  const bytes = Buffer.concat(await (await download.createReadStream()).toArray());
+  await expect(page.locator('#export')).not.toHaveAttribute('aria-busy', 'true');
+  return { name: download.suggestedFilename(), bytes };
+}
+
+export async function zipFiles(bytes) {
+  const zip = await JSZip.loadAsync(bytes);
+  const out = {};
+  for (const entry of Object.values(zip.files)) if (!entry.dir) out[entry.name] = await entry.async('nodebuffer');
+  return out;
+}
+
+// Page count, sizes as shown (rounded), /Rotate, document information and image XObjects per page.
+export async function pdfInfo(bytes) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const images = page => {
+    const xobjects = page.node.Resources()?.lookupMaybe(PDFName.of('XObject'), pdfLib.PDFDict);
+    if (!xobjects) return 0;
+    return xobjects.keys().filter(key => xobjects.lookup(key)?.dict?.get(PDFName.of('Subtype'))?.toString() === '/Image').length;
+  };
+  return {
+    pages: doc.getPageCount(),
+    sizes: doc.getPages().map(p => { const { width, height } = p.getSize(); return [Math.round(width), Math.round(height)]; }),
+    rotations: doc.getPages().map(p => p.getRotation().angle),
+    images: doc.getPages().map(images),
+    title: doc.getTitle() ?? '',
+    author: doc.getAuthor() ?? '',
+    creator: doc.getCreator() ?? ''
+  };
 }
 
 // PDF.js-oracle helpers, run inside the page with page.evaluate(installHelpers).
@@ -171,6 +231,32 @@ export function installHelpers() {
           return r > 200 && g < 90 && b < 90;
         };
         return Object.entries({ TL: [0.25, 0.25], TR: [0.75, 0.25], BR: [0.75, 0.75], BL: [0.25, 0.75] }).filter(([, p]) => red(...p)).map(([k]) => k);
+      } finally {
+        await close(doc);
+      }
+    },
+    // Colour of one point of a page as viewers show it (fractions of the visible page).
+    async pixel(bytes, pageNumber, fx, fy) {
+      const doc = await open(bytes);
+      try {
+        const page = await doc.getPage(pageNumber);
+        const vp = page.getViewport({ scale: 0.5, rotation: page.rotate });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(vp.width);
+        canvas.height = Math.ceil(vp.height);
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        return Array.from(ctx.getImageData(Math.floor(canvas.width * fx), Math.floor(canvas.height * fy), 1, 1).data.slice(0, 3));
+      } finally {
+        await close(doc);
+      }
+    },
+    async texts(bytes) {
+      const doc = await open(bytes);
+      try {
+        const out = [];
+        for (let i = 1; i <= doc.numPages; i++) out.push((await (await doc.getPage(i)).getTextContent()).items.map(item => item.str).filter(s => s.trim()));
+        return out;
       } finally {
         await close(doc);
       }

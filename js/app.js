@@ -1,50 +1,150 @@
-import {$,$$,state,toast,undo,redo,readFiles,esc,getPDF,bindActionState} from './core.js';
+import {$,state,toast,pick,humanError,checkpoint,readFiles,undo,redo,OUTPUT_DEFAULTS} from './core.js';
+import {icon} from './icons.js';
 
-// V3.0.4: keep the application shell lightweight. Vendor engines are loaded
-// only when a tool actually needs them; feature modules remain dynamic imports.
-let pdfEnginePromise;
-let sortablePromise;
-let zipPromise;
-async function loadPdfEngine(){
-  return (pdfEnginePromise ??= import('../src/pdf-engine.js').then(({loadPdfEngine})=>loadPdfEngine()));
-}
-async function loadSortable(){
-  return (sortablePromise ??= import('../src/utility-vendor.js').then(({loadSortable})=>loadSortable()));
-}
-// PDF → 圖片 and 圖片擷取 build ZIP files with the JSZip global.
-async function loadJSZip(){
-  return (zipPromise ??= import('../src/utility-vendor.js').then(({loadJSZip})=>loadJSZip()));
-}
+// App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
+// The PDF engines and the workspace code load only once a file is opened.
+export const APP_VERSION='V3.3.0';
+const ACCEPT='application/pdf,image/jpeg,image/png';
 
-const toolLoaders={
- organize:()=>Promise.all([import('./organize.js'),import('./organize-export-fix.js'),import('./organize-ux.js')]).then(([base,fix,ux])=>ux.wrapOrganize(fix.wrapOrganize(base.renderOrganize))), split:()=>import('./split.js').then(m=>m.renderSplit), image:()=>import('./image.js').then(m=>m.renderImage), text:()=>import('./text.js').then(m=>m.renderText), pagenum:()=>import('./pagenum.js').then(m=>m.renderPageNum), compress:()=>import('./compress.js').then(m=>m.renderCompress), size:()=>import('./size.js').then(m=>m.renderSize), markdown:()=>import('./markdown.js').then(m=>m.renderMarkdown), metadata:()=>import('./metadata.js').then(m=>m.renderMetadata), extractImages:()=>import('./extract-images.js').then(m=>m.renderExtractImages), crop:()=>import('./crop.js').then(m=>m.renderCrop), watermark:()=>import('./watermark-v285.js').then(m=>m.renderWatermark)
-};
-const toolCache=new Map(),toolLoading=new Map();
-async function prepareTool(name){
-  await loadPdfEngine();
-  if(name==='organize')await loadSortable();
-  if(name==='image'||name==='extractImages')await loadJSZip();
-}
-async function getTool(name){if(toolCache.has(name))return toolCache.get(name);const loader=toolLoaders[name];if(!loader)return null;if(!toolLoading.has(name))toolLoading.set(name,loader().then(fn=>{toolCache.set(name,fn);toolLoading.delete(name);return fn}).catch(e=>{toolLoading.delete(name);throw e}));return toolLoading.get(name)}
+let enginePromise,sortablePromise,workspacePromise;
+export const loadPdfEngine=()=>(enginePromise??=import('../src/pdf-engine.js').then(m=>m.loadPdfEngine()).catch(e=>{enginePromise=null;throw e}));
+const loadSortable=()=>(sortablePromise??=import('../src/utility-vendor.js').then(m=>m.loadSortable()).catch(e=>{sortablePromise=null;throw e}));
+const loadWorkspace=()=>(workspacePromise??=import('./workspace.js').catch(e=>{workspacePromise=null;throw e}));
 
-function applyToolShell(name){
-  const panel=$('#panel');
-  if(!panel||name==='organize')return;
-  panel.classList.add('tool-shell');
-  const title=panel.querySelector(':scope > h2');
-  const desc=title?.nextElementSibling;
-  if(title)title.classList.add('tool-title');
-  if(desc?.tagName==='P')desc.classList.add('tool-description');
-  panel.querySelectorAll('.drop').forEach(el=>el.classList.add('tool-drop'));
-  panel.querySelectorAll('input,select,textarea').forEach(el=>el.classList.add('tool-control'));
-  const buttons=[...panel.querySelectorAll('button')].filter(b=>!b.classList.contains('mini'));
-  const primary=buttons.at(-1);
-  if(primary){primary.classList.add('tool-primary');bindActionState(primary)}
-  panel.querySelectorAll('#cropGoCurrent,#cropGoAll').forEach(b=>bindActionState(b));
+const TASKS=[
+  {id:'merge',name:'合併 PDF',desc:'多個檔案合成一份，順便調整頁面順序',icon:'layers',output:{fmt:'pdf'}},
+  {id:'compress',name:'壓縮檔案',desc:'附件太大寄不出去時，縮小檔案',icon:'shrink',output:{fmt:'pdf',size:'mid'}},
+  {id:'images',name:'轉成圖片',desc:'每頁存成 JPG 或 PNG',icon:'image',output:{fmt:'image'}},
+  {id:'photos',name:'照片做成 PDF',desc:'手機拍的單據、掃描圖合成一份',icon:'camera',output:{fmt:'pdf'},accept:'image/jpeg,image/png'},
+  {id:'stamp',name:'加頁碼或浮水印',desc:'正式文件、內部資料、收文章',icon:'hash',output:{fmt:'pdf'},addOp:true},
+  {id:'text',name:'抓出文字',desc:'複製內容，或轉成 Markdown',icon:'text',output:{fmt:'text'}}
+];
+
+let workspaceView=null;
+
+export async function render(){
+  const app=$('#app');
+  if(!state.docs.length){workspaceView?.unmount?.();renderHome(app);return}
+  try{
+    const [ws]=await Promise.all([loadWorkspace(),loadSortable(),loadPdfEngine()]);
+    workspaceView=ws;
+    ws.mount(app,{render,addFiles,openPicker});
+  }catch(e){
+    console.error(e);
+    app.innerHTML=`<div class="boot-error" role="alert"><b>工作台載入失敗</b><p>${humanError(e)}</p><button id="reload" class="btn btn-primary" type="button">重新整理</button></div>`;
+    $('#reload').onclick=()=>location.reload();
+  }
 }
 
-// Which tool the panel currently shows; switching shows a loading state instead of the previous tool.
-let renderedTool=null;
-export async function render(){const toolName=state.tool;$$('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===toolName));if(renderedTool!==toolName){renderedTool=null;const panel=$('#panel');if(panel){panel.classList.remove('tool-shell');panel.innerHTML='<div class="flex items-center gap-3 p-8 text-sm text-slate-500 dark:text-slate-400" role="status" aria-busy="true"><span class="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-blue-600"></span>載入工具中…</div>'}}let fn;try{await prepareTool(toolName);fn=await getTool(toolName)}catch(e){console.error(e);$('#panel').innerHTML=`<div class="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700"><b>此工具載入失敗</b><p class="mt-2 text-sm">${esc(e.message)}</p><p class="mt-2 text-xs">其他 PDF 工具仍可繼續使用。</p><button id="reload" class="mt-3 rounded-lg bg-red-600 px-4 py-2 text-white" type="button">重新整理</button></div>`;$('#reload').onclick=()=>location.reload();return}if(state.tool!==toolName)return;if(!fn){$('#panel').innerHTML='<div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-800">找不到此工具，請重新整理頁面。</div>';return}renderedTool=toolName;try{fn({render,addFiles,undo:()=>undo(render),redo:()=>redo(render),toast,esc,getPDF});applyToolShell(toolName)}catch(e){console.error(e);$('#panel').innerHTML=`<div class="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700"><b>工具初始化失敗</b><p class="mt-2 text-sm">${esc(e.message)}</p><button id="reload" class="mt-3 rounded-lg bg-red-600 px-4 py-2 text-white" type="button">重新整理</button></div>`;$('#reload').onclick=()=>location.reload()}}
-async function addFiles(files){try{await loadPdfEngine();const docs=await readFiles(files);state.undo.push(state.docs.map(d=>({file:d.file,name:d.name,pages:d.pages.map(p=>({...p}))})));state.redo=[];state.docs.push(...docs);render();toast('已加入 '+docs.length+' 個檔案')}catch(e){toast('讀取失敗：'+e.message)}}
-$$('.tool').forEach(b=>b.addEventListener('click',()=>{state.tool=b.dataset.tool;state.selected.clear();render()}));$('#theme').onclick=()=>document.documentElement.classList.toggle('dark');render();
+function renderHome(app){
+  app.innerHTML=`<section class="home" aria-labelledby="homeTitle">
+    <div class="home-head"><h2 id="homeTitle">把 PDF 或照片放進來</h2><p>合併、整理、加頁碼、轉格式，都在同一個地方完成。</p></div>
+    <button id="drop" class="dropzone" type="button"><span class="dropzone-icon">${icon('upload',28)}</span><strong>拖放 PDF 或照片到這裡</strong><span>或 <em>點擊選擇檔案</em>，可以一次選多個</span></button>
+    <ol class="steps" aria-label="使用步驟">${['放進來','整理頁面','加工','輸出'].map((n,i)=>`<li><span class="num">${i+1}</span>${n}${i<3?`<span class="chev">${icon('chevRight',14)}</span>`:''}</li>`).join('')}</ol>
+    <h3>或從想做的事開始</h3>
+    <div class="tasks">${TASKS.map(t=>`<button class="task" type="button" data-task="${t.id}"><span class="task-icon">${icon(t.icon)}</span><span><b>${t.name}</b><small>${t.desc}</small></span></button>`).join('')}</div>
+    <p class="home-foot">捷徑只是先幫你選好輸出方式，進去後一樣可以整理頁面、加上其他加工。支援 PDF、JPG、PNG。</p>
+  </section>`;
+  $('#drop').onclick=()=>openPicker();
+  app.querySelectorAll('.task').forEach(b=>b.onclick=()=>{
+    const t=TASKS.find(x=>x.id===b.dataset.task);
+    state.output={...OUTPUT_DEFAULTS,...t.output};
+    state.pendingAddOp=!!t.addOp;
+    openPicker(t.accept);
+  });
+}
+
+export function openPicker(accept=ACCEPT){pick(true,accept,addFiles)}
+
+// Add files to the workspace. Each file is read on its own, so one broken file does not stop the rest.
+export async function addFiles(files){
+  files=[...(files||[])];
+  if(!files.length)return;
+  const supported=files.filter(f=>/^(application\/pdf|image\/(jpeg|png))$/.test(f.type)),skipped=files.length-supported.length;
+  if(!supported.length){toast('只支援 PDF、JPG、PNG 檔案');return}
+  try{await loadPdfEngine()}catch(e){toast(humanError(e));return}
+  const docs=[],failed=[];
+  for(const f of supported){
+    try{docs.push(...await readFiles([f]))}
+    catch(e){failed.push(`${f.name}（${humanError(e)}）`)}
+  }
+  if(docs.length){checkpoint();state.docs.push(...docs);await render()}
+  const parts=[];
+  if(docs.length)parts.push(`已加入 ${docs.length} 個檔案`);
+  if(failed.length)parts.push(`無法讀取：${failed.join('、')}`);
+  if(skipped)parts.push(`略過 ${skipped} 個不支援的檔案`);
+  toast(parts.join('；'));
+}
+
+function openHelp(){
+  const d=document.createElement('dialog');
+  d.className='dialog';
+  d.setAttribute('aria-labelledby','helpTitle');
+  d.innerHTML=`<div class="dialog-body">
+    <h3 id="helpTitle">怎麼使用</h3>
+    <ol><li><b>放進來</b>：拖放或選擇 PDF、JPG、PNG，可以一次加入多個。</li><li><b>整理頁面</b>：點選頁面後可以旋轉、刪除、排除；拖曳可以調整順序。</li><li><b>加工</b>：需要時加上頁碼、浮水印、頁面尺寸、裁切或清除文件資訊，可以隨時關掉。</li><li><b>輸出</b>：選擇 PDF、拆成多個 PDF、圖片、文字或內嵌圖片，然後下載。</li></ol>
+    <h3>快速鍵</h3>
+    <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li></ul>
+    <p class="hint">檔案只在這台裝置上處理，不會上傳。開過一次後，沒有網路也能使用。</p>
+    <p class="hint">Qu's PDF 工作台 ${APP_VERSION}</p>
+  </div><form method="dialog" class="dialog-foot"><button class="btn btn-primary">知道了</button></form>`;
+  d.addEventListener('close',()=>d.remove(),{once:true});
+  document.body.append(d);d.showModal();
+}
+
+function readTheme(){try{const v=localStorage.getItem('qpdf-theme');if(v==='dark'||v==='light')return v==='dark'}catch{}return !!window.matchMedia?.('(prefers-color-scheme: dark)').matches}
+function applyTheme(dark){
+  document.documentElement.classList.toggle('dark',dark);
+  const b=$('#theme');
+  if(b){b.setAttribute('aria-pressed',String(dark));b.innerHTML=icon(dark?'sun':'moon');b.setAttribute('aria-label',dark?'切換成淺色模式':'切換成深色模式')}
+}
+
+// Drop files anywhere on the page.
+function bindGlobalDrop(){
+  const overlay=$('#dropOverlay');let depth=0;
+  const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+  document.addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();depth++;if(overlay)overlay.hidden=false});
+  document.addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy'});
+  document.addEventListener('dragleave',e=>{if(!hasFiles(e))return;depth=Math.max(0,depth-1);if(!depth&&overlay)overlay.hidden=true});
+  document.addEventListener('drop',e=>{
+    const files=[...(e.dataTransfer?.files||[])];
+    depth=0;if(overlay)overlay.hidden=true;
+    if(!files.length)return;
+    e.preventDefault();addFiles(files);
+  });
+}
+
+// Undo / redo also work from the home screen (e.g. right after 重新開始).
+function bindHistoryKeys(){
+  document.addEventListener('keydown',e=>{
+    if(state.docs.length||document.querySelector('dialog[open]'))return;
+    if(e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+    const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+    if(!mod||(k!=='z'&&k!=='y'))return;
+    e.preventDefault();
+    // The restored workspace mounts before the next listener runs; stop it from handling the same key.
+    e.stopImmediatePropagation();
+    (k==='y'||e.shiftKey?redo:undo)(render);
+  });
+}
+
+// Warm up in the background once the home screen is up: opening the first file is then quick,
+// and every chunk the workspace needs has been fetched (and cached by the service worker) for offline use.
+function preload(){
+  const go=()=>{
+    Promise.all([
+      loadWorkspace(),loadSortable(),
+      import('../src/utility-vendor.js').then(m=>m.loadJSZip()),
+      loadPdfEngine().then(()=>{const src=window.pdfjsLib?.GlobalWorkerOptions?.workerSrc;return src?fetch(src).catch(()=>{}):null})
+    ]).catch(()=>{});
+  };
+  if('requestIdleCallback'in window)requestIdleCallback(go,{timeout:2500});else setTimeout(go,1200);
+}
+
+applyTheme(readTheme());
+$('#theme').onclick=()=>{const dark=!document.documentElement.classList.contains('dark');applyTheme(dark);try{localStorage.setItem('qpdf-theme',dark?'dark':'light')}catch{}};
+$('#help').onclick=openHelp;
+bindGlobalDrop();
+bindHistoryKeys();
+render();
+preload();
