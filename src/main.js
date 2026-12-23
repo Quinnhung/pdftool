@@ -7,13 +7,12 @@ function registerServiceWorker() {
   });
 }
 
-// V3.0.1: keep the initial entry lightweight. Heavy PDF dependencies are
-// loaded only when a PDF file/tool actually needs them.
+// Keep the initial entry lightweight: the PDF engines load only when a file is opened.
 import('../js/app.js').catch(error => {
   console.error('PDF 工作台初始化失敗：', error);
-  const panel = document.querySelector('#panel');
-  if (panel) {
-    panel.innerHTML = '<div class="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700"><b>工作台初始化失敗</b><p class="mt-2 text-sm">核心工具載入失敗，請重新整理頁面。</p><button id="boot-reload" class="mt-3 rounded-lg bg-red-600 px-4 py-2 text-white" type="button">重新整理</button></div>';
+  const app = document.querySelector('#app');
+  if (app) {
+    app.innerHTML = '<div class="boot-error" role="alert"><b>工作台載入失敗</b><p>可能是網路中斷或網站剛更新。請重新整理頁面再試一次。</p><button id="boot-reload" class="btn btn-primary" type="button">重新整理</button></div>';
     document.querySelector('#boot-reload')?.addEventListener('click', () => location.reload());
   }
 });

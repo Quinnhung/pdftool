@@ -1,255 +1,102 @@
-import fs from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import JSZip from 'jszip';
-import { PNG_1X1, addWatermarkPdf, dropFile, makePdfBytes, openNupControls, openTool } from './helpers.mjs';
+import { addPdf, choose, dropFiles, exportFile, makePdfBytes, openApp, pdfInfo } from './helpers.mjs';
 
-const tools = ['organize','split','compress','size','crop','image','text','markdown','extractImages','metadata','watermark','pagenum'];
-const dropZones = { organize:'drop', split:'splitDrop', compress:'cpDrop', size:'szDrop', crop:'cropDrop', image:'imgDrop', text:'textDrop', markdown:'mdDrop', extractImages:'exDrop', metadata:'metaDrop', watermark:'wmDrop', pagenum:'pnDrop' };
-const viewports = [
-  { name: 'desktop-wide', width: 1440, height: 900 },
-  { name: 'laptop', width: 1280, height: 800 },
-  { name: 'mobile-portrait', width: 390, height: 844 },
-  { name: 'mobile-landscape', width: 844, height: 390 }
-];
+// The app shell, the home screen and 整理頁面 (one document, four steps).
 
-async function addOrganizerPdf(page, pages = 2) {
-  await dropFile(page, '#drop', { name: 'e2e.pdf', bytes: await makePdfBytes({ pages }) });
-  await expect(page.locator('.page')).toHaveCount(pages);
+function trackErrors(page) {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  return errors;
 }
 
-async function zipEntryCount(download) {
-  const zip = await JSZip.loadAsync(await fs.readFile(await download.path()));
-  return Object.values(zip.files).filter(entry => !entry.dir).length;
+test('home screen boots with the drop zone, the four steps and six shortcuts', async ({ page }) => {
+  const errors = trackErrors(page);
+  await openApp(page);
+  await expect(page.locator('#drop')).toBeVisible();
+  await expect(page.locator('.steps li')).toHaveText([/放進來/, /整理頁面/, /加工/, /輸出/]);
+  await expect(page.locator('.task')).toHaveCount(6);
+  await expect(page.locator('#dropOverlay')).toBeHidden();
+  await expect(page.locator('a[href*="test-plan"]')).toHaveCount(0); // the checklist page is reached by its URL only
+  expect(errors).toEqual([]);
+});
+
+for (const [task, check] of [
+  ['compress', async page => { await expect(page.locator('input[name="fmt"][value="pdf"]')).toBeChecked(); await expect(page.locator('input[name="size"][value="mid"]')).toBeChecked(); }],
+  ['images', async page => { await expect(page.locator('input[name="fmt"][value="image"]')).toBeChecked(); await expect(page.locator('#export')).toContainText('2 張圖片'); }],
+  ['text', async page => { await expect(page.locator('input[name="fmt"][value="text"]')).toBeChecked(); await expect(page.locator('#opsPanel')).toContainText('不會套用加工'); }],
+  ['stamp', async page => { await expect(page.locator('#opMenu')).toBeVisible(); await expect(page.locator('[data-add="pagenum"]')).toBeVisible(); }]
+]) {
+  test(`the 「${task}」 shortcut opens the file picker and sets up the output`, async ({ page }) => {
+    await openApp(page);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator(`[data-task="${task}"]`).click()]);
+    expect(chooser.isMultiple()).toBe(true);
+    await chooser.setFiles({ name: 'e2e.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makePdfBytes({ pages: 2 })) });
+    await expect(page.locator('.page')).toHaveCount(2);
+    await check(page);
+  });
 }
 
-test('homepage boots and exposes all PDF tools', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error));
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: "Qu's PDF 工作台" }).first()).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'PDF 工具' })).toBeVisible();
-  await expect(page.locator('[data-tool]')).toHaveCount(tools.length);
-  await expect(page.locator('[data-tool="organize"]')).toHaveClass(/active/);
-  expect(errors).toEqual([]);
-});
-
-test('every tool can be opened without a page error', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error));
-  await page.goto('/');
-  for (const tool of tools) {
-    const button = page.locator(`[data-tool="${tool}"]`);
-    await button.click();
-    await expect(button).toHaveClass(/active/);
-    await expect(page.locator('#panel')).not.toBeEmpty();
-  }
-  expect(errors).toEqual([]);
-});
-
-test('every PDF tool exposes its unified drop zone and loads the PDF engine', async ({ page }) => {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error));
-  await page.goto('/');
-  for (const tool of tools) {
-    await page.locator(`[data-tool="${tool}"]`).click();
-    await expect(page.locator(`#${dropZones[tool]}`)).toBeVisible();
-    await expect.poll(() => page.evaluate(() => Boolean(window.pdfjsLib && window.PDFLib))).toBe(true);
-  }
-  expect(errors).toEqual([]);
-});
-
-test('responsive smoke keeps the shell usable at all target viewports', async ({ page }) => {
-  for (const viewport of viewports) {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.goto('/');
-    await expect(page.getByRole('navigation', { name: 'PDF 工具' })).toBeVisible();
-    await expect(page.locator('#panel')).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow, `${viewport.name} has unexpected horizontal overflow`).toBeLessThanOrEqual(2);
-    await page.locator('[data-tool="watermark"]').click();
-    await expect(page.locator('#wmDrop')).toBeVisible();
-    await expect(page.locator('#wmGo')).toBeVisible();
-    await page.locator('[data-tool="crop"]').click();
-    await expect(page.locator('#cropDrop')).toBeVisible();
-  }
-});
-
-test('watermark and crop primary actions expose busy binding', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('[data-tool="watermark"]').click();
-  await expect(page.locator('#wmGo')).toHaveAttribute('data-action-state-bound', '1');
-  await page.locator('[data-tool="crop"]').click();
-  await expect(page.locator('#cropGoCurrent')).toHaveAttribute('data-action-state-bound', '1');
-  await expect(page.locator('#cropGoAll')).toHaveAttribute('data-action-state-bound', '1');
-});
-
-test('watermark image mode recovers from a broken image without reselecting the PDF', async ({ page }) => {
-  await page.goto('/');
-  await openTool(page, 'watermark', '#wmDrop');
-  await addWatermarkPdf(page);
-
-  await page.locator('#wmType').selectOption('image');
-  await expect(page.locator('#wmGo')).toBeDisabled();
-
-  await page.locator('#wmI').setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not a png') });
-  await expect(page.locator('#wmImageStatus')).toContainText('圖片載入失敗');
-  await expect(page.locator('#wmGo')).toBeDisabled();
-  await expect(page.locator('#wmDrop')).toHaveClass(/has-file/);
-  await expect(page.locator('#wmDrop')).toContainText('e2e.pdf');
-
-  await page.locator('#wmI').setInputFiles({ name: 'ok.png', mimeType: 'image/png', buffer: PNG_1X1 });
-  await expect(page.locator('#wmImageStatus')).toContainText('圖片已就緒');
-  await expect(page.locator('#wmGo')).toBeEnabled();
-});
-
-test('organizer exposes grouped page controls and N-up export controls', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.locator('#mirrorH')).toHaveCount(1);
-  await expect(page.locator('#mirrorV')).toHaveCount(1);
-  await expect(page.locator('#mirrorB')).toHaveCount(1);
-  await expect(page.locator('#mirrorReset')).toHaveCount(1);
-  await expect(page.locator('#nupControls')).toHaveCount(1);
-  await expect(page.locator('#nupMode')).toHaveValue('1');
-  await expect(page.locator('#nupMode option')).toHaveCount(3);
-  await expect(page.locator('#nupMode option[value="2"]')).toHaveText('2-up');
-  await expect(page.locator('#nupMode option[value="4"]')).toHaveText('4-up');
-  await expect(page.locator('#nupOrientation')).toHaveValue('auto');
-  await expect(page.locator('#nupGap')).toHaveValue('8');
-  await expect(page.locator('#nupMargin')).toHaveValue('12');
-  await expect(page.locator('#actions')).toContainText('水平鏡像');
-  await expect(page.locator('#actions')).toContainText('垂直鏡像');
-  await expect(page.locator('#actions')).toContainText('雙向鏡像');
-  await expect(page.locator('#actions')).toContainText('選取');
-  await expect(page.locator('#actions')).toContainText('排序');
-  await expect(page.locator('#actions')).toContainText('頁面變形');
-  await expect(page.locator('#actions')).toContainText('頁面管理');
-  await expect(page.locator('#selectionHint')).toHaveText('請先點選頁面');
-  await expect(page.locator('#rot')).toBeDisabled();
-  await expect(page.locator('#mirrorH')).toBeDisabled();
-  await expect(page.locator('#dup')).toBeDisabled();
-  await expect(page.locator('#panel')).toContainText('旋轉、鏡像、排除、複製與合併');
-});
-
-test('Organizer page lifecycle supports add → select → rotate → mirror → N-up → undo/redo → export', async ({ page }) => {
-  await page.goto('/');
-  await addOrganizerPdf(page);
-  const firstPage = page.locator('.page').first();
-  await firstPage.click();
+test('page lifecycle: select → rotate → mirror → undo / redo → export two pages per sheet', async ({ page }) => {
+  const errors = trackErrors(page);
+  await openApp(page);
+  await addPdf(page, { pages: 2 });
+  await expect(page.locator('#summary')).toHaveText('1 個檔案 · 2 頁 · 2 頁會輸出');
+  const first = page.locator('.page').first();
+  await first.click();
+  await expect(page.locator('#selbar')).toBeVisible();
   await expect(page.locator('#count')).toHaveText('1');
-
   await page.locator('#rot').click();
-  await expect(firstPage).toHaveClass(/selected/);
-  await expect(page.locator('.page').first()).toContainText('90°');
-
+  await expect(first).toContainText('90°');
+  await page.locator('#mirror').click();
   await page.locator('#mirrorH').click();
-  await expect(page.locator('.page').first()).toContainText('↔');
-
-  await openNupControls(page);
-  await page.locator('#nupMode').selectOption('2');
-  await page.locator('#nupOrientation').selectOption('landscape');
-  await expect(page.locator('#nupMode')).toHaveValue('2');
-  await expect(page.locator('#nupOrientation')).toHaveValue('landscape');
-
+  await expect(first).toContainText('水平鏡像');
   await page.locator('#undo').click();
-  await expect(page.locator('.page').first()).not.toContainText('↔');
-  await expect(page.locator('#nupMode')).toHaveValue('2');
-  await expect(page.locator('#nupOrientation')).toHaveValue('landscape');
+  await expect(first).not.toContainText('水平鏡像');
+  await expect(first).toContainText('90°');
   await page.locator('#redo').click();
-  await expect(page.locator('.page').first()).toContainText('↔');
-  await expect(page.locator('#nupMode')).toHaveValue('2');
+  await expect(first).toContainText('水平鏡像');
 
-  const downloadPromise = page.waitForEvent('download');
-  await page.locator('#export').click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('merged.pdf');
-  await expect(page.locator('#statusText')).toContainText('PDF 匯出完成（2-up');
-  await expect(page.locator('#export')).not.toHaveAttribute('aria-busy', 'true');
+  await choose(page, 'layout', '2');
+  const { name, bytes } = await exportFile(page);
+  expect(name).toBe('e2e.pdf');
+  await expect(page.locator('#statusText')).toContainText('PDF 已下載');
+  const info = await pdfInfo(bytes);
+  expect(info.pages).toBe(1); // two pages on one A4 sheet
+  expect([...info.sizes[0]].sort((a, b) => a - b)).toEqual([595, 842]);
+  expect(errors).toEqual([]);
 });
 
-test('Organizer export ignores a second click while it is still exporting', async ({ page }) => {
-  await page.goto('/');
-  await addOrganizerPdf(page);
+test('the download ignores a second click while it is still running', async ({ page }) => {
+  await openApp(page);
+  await addPdf(page, { pages: 2 });
   const downloads = [];
   page.on('download', download => downloads.push(download.suggestedFilename()));
-
-  await page.evaluate(() => {
-    const button = document.querySelector('#export');
-    button.click();
-    button.click();
-  });
-
-  await expect(page.locator('#statusText')).toContainText('PDF 匯出完成');
-  await page.waitForTimeout(1500);
-  expect(downloads).toEqual(['merged.pdf']);
+  await page.evaluate(() => { const b = document.querySelector('#export'); b.click(); b.click(); });
+  await expect(page.locator('#statusText')).toContainText('PDF 已下載');
+  await page.waitForTimeout(1000);
+  expect(downloads).toEqual(['e2e.pdf']);
   await expect(page.locator('#export')).toBeEnabled();
 });
 
-test('PDF → 圖片 downloads a ZIP with one JPG per page', async ({ page }) => {
-  await page.goto('/');
-  await openTool(page, 'image', '#imgDrop');
-  await dropFile(page, '#imgDrop', { name: 'e2e.pdf', bytes: await makePdfBytes({ pages: 2 }) });
-
-  const downloadPromise = page.waitForEvent('download');
-  await page.locator('#imgGo').click();
-  const download = await downloadPromise;
-
-  expect(download.suggestedFilename()).toBe('e2e_images.zip');
-  expect(await zipEntryCount(download)).toBe(2);
-  await expect(page.locator('#statusText')).toContainText('圖片 ZIP 完成');
+test('selection: click, Shift-click, Ctrl+A, Esc and 全選', async ({ page }) => {
+  await openApp(page);
+  await addPdf(page, { pages: 5 });
+  await page.locator('.page').nth(1).click();
+  await page.locator('.page').nth(3).click({ modifiers: ['Shift'] });
+  await expect(page.locator('.page.selected')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.page.selected')).toHaveCount(0);
+  await expect(page.locator('#selbar')).toBeHidden();
+  await page.keyboard.press('Control+a');
+  await expect(page.locator('#count')).toHaveText('5');
+  await expect(page.locator('#all')).toHaveText('取消全選');
+  await page.locator('#all').click();
+  await expect(page.locator('.page.selected')).toHaveCount(0);
 });
 
-test('圖片擷取 extracts embedded images into a ZIP', async ({ page }) => {
-  await page.goto('/');
-  await openTool(page, 'extractImages', '#exDrop');
-  await dropFile(page, '#exDrop', { name: 'e2e.pdf', bytes: await makePdfBytes({ pages: 1, withImage: true }) });
-
-  const downloadPromise = page.waitForEvent('download');
-  await page.locator('#exGo').click();
-  const download = await downloadPromise;
-
-  expect(download.suggestedFilename()).toBe('e2e_images.zip');
-  expect(await zipEntryCount(download)).toBe(1);
-  await expect(page.locator('#statusText')).toContainText('已擷取 1 張圖片');
-});
-
-test('N-up controls accept portrait and landscape selections', async ({ page }) => {
-  await page.goto('/');
-  await openNupControls(page);
-  await page.locator('#nupMode').selectOption('2');
-  await page.locator('#nupOrientation').selectOption('portrait');
-  await expect(page.locator('#nupMode')).toHaveValue('2');
-  await expect(page.locator('#nupOrientation')).toHaveValue('portrait');
-  await page.locator('#nupOrientation').selectOption('landscape');
-  await expect(page.locator('#nupOrientation')).toHaveValue('landscape');
-  await page.locator('#nupMode').selectOption('4');
-  await expect(page.locator('#nupMode')).toHaveValue('4');
-});
-
-test('theme toggle changes the document theme', async ({ page }) => {
-  await page.goto('/');
-  const before = await page.locator('html').getAttribute('class');
-  await page.getByRole('button', { name: '切換深色模式' }).click();
-  const after = await page.locator('html').getAttribute('class');
-  expect(after).not.toBe(before);
-});
-
-test('test-plan navigation remains reachable', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('link', { name: /測試驗收/ })).toHaveAttribute('href', './test-plan.html');
-});
-
-test('PWA manifest and service worker are available', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', './manifest.webmanifest');
-  await expect.poll(async () => page.evaluate(async () => {
-    const registration = await navigator.serviceWorker?.getRegistration();
-    return registration?.active?.scriptURL || '';
-  })).toContain('/sw.js');
-});
-
-test('Organizer deletes selected pages with the button or the Delete key, and Undo restores them', async ({ page }) => {
-  await page.goto('/');
-  await addOrganizerPdf(page, 3);
+test('delete with the button or the Delete key; undo restores, even from the home screen', async ({ page }) => {
+  await openApp(page);
+  await addPdf(page, { pages: 3 });
   await page.locator('.page').nth(1).click();
   await page.locator('#del').click();
   await expect(page.locator('.page')).toHaveCount(2);
@@ -259,9 +106,120 @@ test('Organizer deletes selected pages with the button or the Delete key, and Un
   await page.locator('.page').first().click();
   await page.keyboard.press('Delete');
   await expect(page.locator('.page')).toHaveCount(2);
-  await page.locator('#all').click();
+  await page.keyboard.press('Control+a');
   await page.locator('#del').click();
-  await expect(page.locator('.page')).toHaveCount(0); // the emptied file leaves the workspace
-  await page.locator('#undo').click();
+  await expect(page.locator('#drop')).toBeVisible(); // nothing left: back to the home screen
+  await page.keyboard.press('Control+z');
   await expect(page.locator('.page')).toHaveCount(2);
+});
+
+test('重新開始 clears the workspace and can be undone', async ({ page }) => {
+  await openApp(page);
+  await addPdf(page, { pages: 2 });
+  await page.locator('#clear').click();
+  await expect(page.locator('#drop')).toBeVisible();
+  await expect(page.locator('#statusText')).toContainText('已清空');
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('.page')).toHaveCount(2);
+});
+
+test('excluded pages stay visible but are not exported', async ({ page }) => {
+  await openApp(page);
+  await addPdf(page, { pages: 3 });
+  await page.locator('.page').nth(1).click();
+  await page.locator('#exc').click();
+  await expect(page.locator('.page').nth(1)).toHaveClass(/excluded/);
+  await expect(page.locator('#summary')).toContainText('2 頁會輸出');
+  await expect(page.locator('#exc')).toContainText('恢復');
+  const { bytes } = await exportFile(page);
+  expect((await pdfInfo(bytes)).pages).toBe(2);
+  await page.keyboard.press('Control+a');
+  await page.locator('#exc').click(); // every page excluded: nothing to download
+  await expect(page.locator('#export')).toBeDisabled();
+});
+
+test('files can be reordered and removed; duplicates and move-to-front work on pages', async ({ page }) => {
+  await openApp(page);
+  await addPdf(page, { pages: 1, name: 'a.pdf' });
+  await addPdf(page, { pages: 2, name: 'b.pdf' });
+  await expect(page.locator('.doc-name')).toHaveText(['a.pdf', 'b.pdf']);
+  await page.locator('.doc').nth(1).locator('.file-up').click();
+  await expect(page.locator('.doc-name')).toHaveText(['b.pdf', 'a.pdf']);
+  await page.locator('.page').nth(1).click();
+  await page.locator('#dup').click();
+  await expect(page.locator('.doc').first().locator('.page')).toHaveCount(3);
+  await page.locator('#front').click();
+  await expect(page.locator('.doc').first().locator('.page').first()).toHaveClass(/selected/);
+  await page.locator('.doc').nth(1).locator('.file-remove').click();
+  await expect(page.locator('.doc-name')).toHaveText(['b.pdf']);
+  await expect(page.locator('#statusText')).toContainText('已移除「a.pdf」');
+  const { name } = await exportFile(page);
+  expect(name).toBe('b.pdf');
+});
+
+test('a broken file is skipped and the others still load', async ({ page }) => {
+  await openApp(page);
+  await dropFiles(page, [
+    { name: 'broken.pdf', bytes: Buffer.from('this is not a pdf') },
+    { name: 'good.pdf', bytes: await makePdfBytes({ pages: 2 }) },
+    { name: 'notes.txt', type: 'text/plain', bytes: Buffer.from('hello') }
+  ]);
+  await expect(page.locator('.page')).toHaveCount(2);
+  await expect(page.locator('#statusText')).toContainText('已加入 1 個檔案');
+  await expect(page.locator('#statusText')).toContainText('無法讀取：broken.pdf');
+  await expect(page.locator('#statusText')).toContainText('略過 1 個不支援的檔案');
+});
+
+test('only PDF, JPG and PNG are accepted', async ({ page }) => {
+  await openApp(page);
+  await dropFiles(page, [{ name: 'notes.txt', type: 'text/plain', bytes: Buffer.from('hello') }]);
+  await expect(page.locator('#statusText')).toContainText('只支援 PDF、JPG、PNG 檔案');
+  await expect(page.locator('#drop')).toBeVisible();
+});
+
+test('theme choice is kept after a reload', async ({ page }) => {
+  await openApp(page, { engine: false });
+  const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+  await page.locator('#theme').click();
+  await expect(page.locator('#theme')).toHaveAttribute('aria-pressed', String(!dark));
+  await page.reload();
+  await page.locator('#drop').waitFor();
+  expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(!dark);
+});
+
+test('說明 shows the steps, the shortcuts and the version', async ({ page }) => {
+  await openApp(page, { engine: false });
+  await page.locator('#help').click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toContainText('怎麼使用');
+  await expect(dialog).toContainText('Delete');
+  await expect(dialog).toContainText(/V\d+\.\d+\.\d+/);
+  await dialog.getByRole('button', { name: '知道了' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
+test('no horizontal scrolling and the download button stays on screen at every target size', async ({ page }) => {
+  await openApp(page);
+  await addPdf(page, { pages: 4 });
+  for (const size of [{ width: 360, height: 740 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size);
+    await page.locator('.page').first().click();
+    const layout = await page.evaluate(() => {
+      const bar = document.querySelector('#export').getBoundingClientRect(), sel = document.querySelector('#selbar').getBoundingClientRect();
+      return { overflow: document.documentElement.scrollWidth - window.innerWidth, barVisible: bar.bottom <= window.innerHeight + 1 && bar.top >= 0, selRight: sel.right - window.innerWidth };
+    });
+    expect(layout.overflow, JSON.stringify(size)).toBeLessThanOrEqual(0);
+    expect(layout.barVisible, JSON.stringify(size)).toBe(true);
+    expect(layout.selRight, JSON.stringify(size)).toBeLessThanOrEqual(0);
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('PWA manifest and service worker are available', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', './manifest.webmanifest');
+  await expect.poll(async () => page.evaluate(async () => {
+    const registration = await navigator.serviceWorker?.getRegistration();
+    return registration?.active?.scriptURL || '';
+  })).toContain('/sw.js');
 });

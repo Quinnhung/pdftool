@@ -1,4 +1,3 @@
-import {$,toast,bindDrop,download,setDropFileState,setToolBusy} from './core.js';
 
 export function ascii85(bytes){
   const out=[];let group=[];
@@ -70,12 +69,4 @@ export async function collectImages(bytes,pdf){
     }
   }
   return files;
-}
-
-export function renderExtractImages(ctx){
- $('#panel').innerHTML=`<h2 class="text-xl font-bold">PDF 圖片擷取</h2><p class="mt-1 text-sm text-slate-500">擷取 PDF 頁面中的圖片；JPEG 圖片保留原始檔案，其他格式存成 PNG。重複使用的圖片只存一次。</p><div id="exDrop" class="drop mt-5 cursor-pointer rounded-2xl p-8 text-center"></div><button id="exGo" class="tool-primary mt-5 rounded-lg bg-blue-600 px-5 py-2.5 text-white">擷取圖片</button>`;
- let file=null;
- const go=$('#exGo');
- bindDrop('exDrop',f=>{file=f[0];if(file)setDropFileState('exDrop',file,'application/pdf')},'application/pdf',false);
- go.onclick=async()=>{if(!file)return toast('請先選擇 PDF');setToolBusy(go,true);try{const files=await collectImages(new Uint8Array(await file.arrayBuffer()),await ctx.getPDF(file));if(!files.length){toast('未找到可直接擷取的內嵌圖片；可使用「轉圖片」輸出每頁影像');return}const zip=new JSZip();files.forEach(f=>zip.file(f.name,f.data));download(await zip.generateAsync({type:'blob'}),file.name.replace(/\.pdf$/i,'')+'_images.zip');toast(`已擷取 ${files.length} 張圖片`)}catch(e){toast('擷取失敗：'+(e?.message||'未知錯誤'))}finally{setToolBusy(go,false)}};
 }
