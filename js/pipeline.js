@@ -139,7 +139,10 @@ export async function runExport(docs,output,ops,{onProgress}={}){
   if(output.fmt==='text'){
     step('擷取文字中…');
     const texts=await withPdfjs(bytes,doc=>pdfText(doc));
-    if(!texts.some(t=>t.trim()))notes.push('沒有抓到文字：這可能是掃描檔（只有影像），需要另外做文字辨識');
+    // A file of page headings only helps no one: say so instead (like 內嵌圖片 without images).
+    const empty=texts.filter(t=>!t.trim()).length;
+    if(empty===texts.length)throw new Error('沒有抓到任何文字：這份文件可能是掃描檔（只有影像），需要另外做文字辨識');
+    if(empty)notes.push(`有 ${empty} 頁沒有抓到文字（可能是掃描的頁面）`);
     if(output.textFmt==='md'){
       const md=[`# ${base}`,...texts.flatMap((t,i)=>['',`## 第 ${i+1} 頁`,'',t||''])].join('\n');
       return {blob:new Blob([md+'\n'],{type:'text/markdown;charset=utf-8'}),name:`${base}.md`,message:'Markdown 已下載',notes};

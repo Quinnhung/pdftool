@@ -3,7 +3,7 @@ import {icon} from './icons.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
-export const APP_VERSION='V4.1.0';
+export const APP_VERSION='V4.1.1';
 const ACCEPT='application/pdf,image/jpeg,image/png';
 
 let enginePromise,sortablePromise,workspacePromise;

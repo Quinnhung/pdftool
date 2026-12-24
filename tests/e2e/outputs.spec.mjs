@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { addPdf, choose, closePanel, dropFiles, exportFile, installHelpers, makePdfBytes, makePngBytes, openApp, openPanel, pdfInfo, zipFiles } from './helpers.mjs';
+import pdfLib from 'pdf-lib';
+import { addPdf, choose, closePanel, dropFiles, exportFile, installHelpers, makePdfBytes, makePngBytes, makeSolidPng, openApp, openPanel, pdfInfo, zipFiles } from './helpers.mjs';
 
 // 輸出: one format at a time, with the few options it needs.
 
@@ -117,6 +118,33 @@ test('文字: plain text and Markdown, page by page', async ({ page }) => {
   out = await exportFile(page);
   expect(out.name).toBe('notes.md');
   expect(out.bytes.toString('utf8')).toBe('# notes\n\n## 第 1 頁\n\nE2E page 1\n\n## 第 2 頁\n\nE2E page 2\n');
+});
+
+// A page that is only a picture, like a scan.
+async function scanPdf() {
+  const doc = await pdfLib.PDFDocument.create(), png = await doc.embedPng(makeSolidPng(40, 30, [0, 120, 0]));
+  doc.addPage([200, 200]).drawImage(png, { x: 20, y: 20, width: 160, height: 120 });
+  return Buffer.from(await doc.save());
+}
+
+test('文字: a scan without any text says so instead of downloading an empty file', async ({ page }) => {
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  await dropFiles(page, [{ name: 'scan.pdf', bytes: await scanPdf() }]);
+  await expect(page.locator('.page')).toHaveCount(1);
+  await choose(page, 'fmt', 'text');
+  await closePanel(page);
+  await page.locator('#export').click();
+  await expect(page.locator('#status.toast-error')).toContainText('沒有抓到任何文字');
+  expect(downloads).toBe(0);
+
+  // With some text, the file is made and the pages without text are counted.
+  await page.locator('#status').getByRole('button', { name: '關閉訊息' }).click();
+  await addPdf(page, { pages: 1, name: 'notes.pdf' });
+  await expect(page.locator('.page')).toHaveCount(2);
+  const out = await exportFile(page);
+  expect(out.bytes.toString('utf8')).toContain('E2E page 1');
+  await expect(page.locator('#statusText')).toContainText('有 1 頁沒有抓到文字');
 });
 
 test('內嵌圖片: images come out in a ZIP; a file without images says so', async ({ page }) => {

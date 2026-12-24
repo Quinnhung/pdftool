@@ -185,17 +185,18 @@ test('加工 also apply to split and image outputs, but not to text', async ({ p
 test('thumbnails show the 加工 and go back to the original pages when it is switched off', async ({ page }) => {
   await addPdf(page, { pages: 2 });
   const ratio = () => page.evaluate(() => { const c = document.querySelector('.page canvas'); return { r: c.width / c.height, proc: c.dataset.proc || '' }; });
-  expect((await ratio()).r).toBeCloseTo(595.28 / 841.89, 1);
+  // Thumbnails are drawn when they come into view, so wait for each drawing.
+  await expect.poll(async () => (await ratio()).r).toBeCloseTo(595.28 / 841.89, 1);
   await addOp(page, 'crop');
   for (const [side, mm] of [['left', '50'], ['right', '50'], ['top', '0'], ['bottom', '0']]) await page.locator(`#opForm input[name="${side}"]`).fill(mm);
   await closeEditor(page);
   await expect(page.locator('#thumbState')).toHaveText('縮圖已套用加工');
   await expect.poll(async () => (await ratio()).proc).toBe('1');
-  expect((await ratio()).r).toBeCloseTo((595.28 - 100 * 72 / 25.4) / 841.89, 1);
+  await expect.poll(async () => (await ratio()).r).toBeCloseTo((595.28 - 100 * 72 / 25.4) / 841.89, 1);
   await page.locator('[data-toggle="crop"]').click();
   await expect(page.locator('#thumbState')).toBeHidden();
   await expect.poll(async () => (await ratio()).proc).toBe('');
-  expect((await ratio()).r).toBeCloseTo(595.28 / 841.89, 1);
+  await expect.poll(async () => (await ratio()).r).toBeCloseTo(595.28 / 841.89, 1);
 });
 
 // Drag `from` (a locator, held at fractions `grab` of its box) to fractions (fx, fy) of `to`.
