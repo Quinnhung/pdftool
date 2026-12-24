@@ -38,6 +38,40 @@ test('JPEG 2000 images (common in scanned PDFs) render', async ({ page }) => {
   expect(result.bottomRight).toEqual([255, 255, 255]);
 });
 
+// Black-and-white scans: 64 × 64 with the top-left quarter black, as CCITT group 4 and as JBIG2
+// (a generic region coded with MMR, which is group 4 again inside JBIG2 segments).
+const G4_QUADRANT = 'JqDV///////////////4/////4AIAIA=';
+const JBIG2_QUADRANT = 'AAAAADAAAQAAABMAAABAAAAAQAAAAAAAAAAAAAAAAAAAAScAAQAAACkAAABAAAAAQAAAAAAAAAAAAAEmoNX///////////////j/////gAgAgA==';
+for (const [kind, b64, filter] of [
+  ['CCITT group 4', G4_QUADRANT, { Filter: 'CCITTFaxDecode', DecodeParms: { K: -1, Columns: 64, Rows: 64, BlackIs1: false } }],
+  ['JBIG2', JBIG2_QUADRANT, { Filter: 'JBIG2Decode' }]
+]) {
+  test(`${kind} black-and-white scans render`, async ({ page }) => {
+    await openApp(page);
+    const result = await page.evaluate(async ([b64, filter]) => {
+      const L = window.PDFLib, data = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const doc = await L.PDFDocument.create(), pg = doc.addPage([200, 200]);
+      const image = doc.context.register(doc.context.stream(data, { Type: 'XObject', Subtype: 'Image', Width: 64, Height: 64, ColorSpace: 'DeviceGray', BitsPerComponent: 1, ...filter }));
+      pg.node.setXObject(L.PDFName.of('Im0'), image);
+      pg.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(200, 0, 0, 200, 0, 0), L.drawObject('Im0'), L.popGraphicsState());
+      const { openPdf, closePdf } = await import('/js/core.js');
+      const pdf = await openPdf(await doc.save());
+      try {
+        const p = await pdf.getPage(1), vp = p.getViewport({ scale: 1 });
+        const canvas = document.createElement('canvas');
+        canvas.width = vp.width; canvas.height = vp.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        await p.render({ canvasContext: ctx, viewport: vp }).promise;
+        const at = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3));
+        return { topLeft: at(50, 50), topRight: at(150, 50), bottomRight: at(150, 150) };
+      } finally { closePdf(pdf); }
+    }, [b64, filter]);
+    expect(result.topLeft).toEqual([0, 0, 0]);
+    expect(result.topRight).toEqual([255, 255, 255]);
+    expect(result.bottomRight).toEqual([255, 255, 255]);
+  });
+}
+
 test('Chinese text in a non-embedded CNS font is extracted (needs the CJK CMaps)', async ({ page }) => {
   await openApp(page);
   const text = await page.evaluate(async () => {
