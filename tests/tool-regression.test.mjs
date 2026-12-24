@@ -36,6 +36,8 @@ test('text extraction keeps the CJK-aware joiner', async () => {
   assert.equal(itemsToText([{ str: 'Line 1', hasEOL: true, transform: [10,0,0,10,0,700] }, { str: 'Line 2', transform: [10,0,0,10,0,686] }]), 'Line 1\nLine 2');
   assert.equal(itemsToText([{ str: 'A', transform: [10,0,0,10,0,700] }, { str: 'B', transform: [10,0,0,10,0,680] }]), 'A\nB');
   assert.equal(itemsToText([{ str: '第 1 \u2fb4：第\u2f00\u2f8f', transform: [10,0,0,10,0,700] }]), '第 1 頁：第一行');
+  // Chrome-made PDFs with Noto CJK: radicals from the supplement block too (⻑ 長, ⻘ 青, ⻝ 食, ⻚ 页)
+  assert.equal(itemsToText([{ str: '\u2ed1方形、\u2ed8色、\u2edd物、\u2eda面', transform: [10,0,0,10,0,700] }]), '長方形、青色、食物、页面');
   assert.equal(itemsToText([{ str: '中文，標點。', transform: [10,0,0,10,0,700] }]), '中文，標點。');
   assert.match(await readTool('pipeline.js'), /pdfText\(doc\)/);
 });

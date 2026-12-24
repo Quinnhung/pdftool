@@ -58,7 +58,7 @@ function setMenu(open,focus=false){
   const box=panel?.box,menu=box?.querySelector('#opMenu'),btn=box?.querySelector('#addOp');
   if(!menu||!btn||!box.isConnected)return;
   menu.hidden=!open;btn.setAttribute('aria-expanded',String(!!open));
-  if(open&&focus){btn.scrollIntoView({block:'center',behavior:'smooth'});menu.querySelector('button')?.focus({preventScroll:true})}
+  if(open&&focus){btn.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});menu.querySelector('button')?.focus({preventScroll:true})}
 }
 
 function addOp(type){

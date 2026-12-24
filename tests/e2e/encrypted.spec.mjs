@@ -20,8 +20,9 @@ test('encrypted PDF asks for the password, retries on a wrong one, then exports 
   await dialog.locator('input').fill('wrong');
   await dialog.getByRole('button', { name: '開啟' }).click();
   await expect(page.locator('dialog[open]')).toContainText('密碼不正確');
+  // Enter in the password box opens the file (it used to press 取消, the first button).
   await page.locator('dialog[open] input').fill('test1234');
-  await page.locator('dialog[open]').getByRole('button', { name: '開啟' }).click();
+  await page.locator('dialog[open] input').press('Enter');
   await expect(page.locator('.page')).toHaveCount(2);
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);

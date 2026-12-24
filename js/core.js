@@ -156,10 +156,13 @@ const knownPasswords=[];
 export function askPassword(name,retry=false){return new Promise(resolve=>{
   const d=document.createElement('dialog');
   d.className='dialog';
-  d.innerHTML=`<form method="dialog"><div class="dialog-body"><h3>此 PDF 需要密碼</h3><p class="hint" data-name></p><p class="hint hint-warn" data-retry hidden>密碼不正確，請再試一次。</p><label class="field">密碼<input class="input" type="password" autocomplete="off" aria-label="PDF 密碼"></label><p class="hint">密碼只在這台裝置上用來開啟檔案，不會上傳。加密檔案輸出時，會以影像方式產生頁面。</p></div><div class="dialog-foot"><button value="cancel" class="btn btn-secondary">取消</button><button value="ok" class="btn btn-primary">開啟</button></div></form>`;
+  d.innerHTML=`<form method="dialog"><div class="dialog-body"><h3>此 PDF 需要密碼</h3><p class="hint" data-name></p><p class="hint hint-warn" data-retry hidden>密碼不正確，請再試一次。</p><label class="field">密碼<input class="input" type="password" autocomplete="off" aria-label="PDF 密碼"></label><p class="hint">密碼只在這台裝置上用來開啟檔案，不會上傳。加密檔案輸出時，會以影像方式產生頁面。</p></div><div class="dialog-foot"><button type="button" class="btn btn-secondary" data-cancel>取消</button><button value="ok" class="btn btn-primary">開啟</button></div></form>`;
   d.querySelector('[data-name]').textContent=name||'加密 PDF';
   d.querySelector('[data-retry]').hidden=!retry;
   const input=d.querySelector('input');
+  // 取消 is not a submit button, so Enter in the password box opens the file (the first submit
+  // button is the one Enter presses).
+  d.querySelector('[data-cancel]').onclick=()=>d.close('cancel');
   d.addEventListener('close',()=>{const ok=d.returnValue==='ok'&&input.value;d.remove();resolve(ok?input.value:null)},{once:true});
   document.body.append(d);d.showModal();input.focus();
 })}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qu-pdf-workspace-v4.1.0-s20';
+const CACHE_NAME = 'qu-pdf-workspace-v4.1.1-s21';
 const APP_SHELL = './';
 
 self.addEventListener('install', event => {

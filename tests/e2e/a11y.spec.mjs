@@ -7,7 +7,8 @@ import { ROT6_JPG } from '../photo-fixtures.mjs';
 // axe finds about a third of real problems; keyboard use and screen readers are checked by hand
 // (see test-plan.html).
 
-// The sheet slides in; check it after it has settled (contrast is measured on what is drawn).
+// With less motion asked for, nothing slides or fades, so axe measures colours as they end up
+// (in the middle of a fade, a button can look too pale).
 test.use({ reducedMotion: 'reduce' });
 
 async function problems(page) {
@@ -33,6 +34,7 @@ for (const theme of ['light', 'dark']) {
     await closePanel(page);
     await page.locator('#export').click();
     await expect(page.locator('#status.toast-error.show')).toBeVisible();
+    await expect(page.locator('#export')).toBeEnabled();
     expect(await problems(page), 'error message').toEqual([]);
     await page.locator('#status').getByRole('button', { name: '關閉訊息' }).click();
 
