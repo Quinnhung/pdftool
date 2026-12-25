@@ -1,5 +1,13 @@
 # Qu's PDF 工作台｜變更歷程
 
+## 2026-12-25 — V4.2.1 第二十三階段：裝好的 App 不能開 PDF 的修正
+- 版本改為 V4.2.1，Service Worker 快取 `v4.2.1-s23`。
+- 使用者回報：Windows 的 Edge 與 Chrome 裝好 App 後，右鍵、雙擊、拖到捷徑都不能開 PDF。
+- 可能原因：正式站前面有 Cloudflare 的真人檢查，通過後靠 Cookie 記住；瀏覽器讀 `manifest.webmanifest` 預設不帶 Cookie，會被擋下，App 就沒有登記可以開 PDF。用本機伺服器模擬可重現。
+- 修正：`index.html` 的 manifest 連結加上 `crossorigin="use-credentials"`，模擬環境中安裝與開檔恢復正常。
+- Service Worker：App 設定檔改為優先從網路讀取，離線時才用暫存，避免安裝到舊設定。
+- 說明視窗的按鈕名稱改清楚。
+
 ## 2026-12-25 — V4.2.0 第二十二階段：Windows App 第 1 包（從檔案直接開 PDF）
 - 版本改為 V4.2.0，Service Worker 快取 `v4.2.0-s22`。
 - 用電腦版 Edge 或 Chrome 把網站裝成 App 後，可以在 PDF 檔上按右鍵用它開啟，也可以設成 PDF 的預設程式；檔案直接進到工作台。`manifest.webmanifest` 登記 `file_handlers`（只登記 PDF），`js/app.js` 用 `launchQueue` 接收檔案，交給原本的加入檔案流程。

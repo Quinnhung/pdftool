@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qu-pdf-workspace-v4.2.0-s22';
+const CACHE_NAME = 'qu-pdf-workspace-v4.2.1-s23';
 const APP_SHELL = './';
 
 self.addEventListener('install', event => {
@@ -44,6 +44,23 @@ self.addEventListener('fetch', event => {
           return response;
         })
         .catch(() => caches.match(APP_SHELL))
+    );
+    return;
+  }
+
+  // The app settings (name, icon, file types) always come from the network first, so an install or
+  // an app update never uses an old copy.
+  if (url.pathname.endsWith('/manifest.webmanifest')) {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }
