@@ -18,10 +18,17 @@
       <span class="brand-mark" aria-hidden="true">Q</span>
       <h1>Qu's PDF 工作台</h1>
       <span class="brand-note">本機處理 · 免上傳 · 可離線</span>
+      <span id="docTitle" class="doc-title" hidden></span>
+    </div>
+    <div id="modes" class="modes" role="group" aria-label="檢視或編輯" hidden>
+      <button type="button" data-view="view" aria-pressed="false">檢視</button>
+      <button type="button" data-view="edit" aria-pressed="false">編輯</button>
     </div>
     <div class="header-actions">
+      <span id="docDirty" class="chip chip-warn" hidden>已修改，還沒下載</span>
+      <div id="viewTools" class="view-tools" role="toolbar" aria-label="檢視工具" hidden></div>
       <button id="theme" class="btn btn-ghost btn-icon" type="button" aria-label="切換深色模式" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
-      <button id="help" class="btn btn-ghost" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01"/></svg>說明</button>
+      <button id="help" class="btn btn-ghost" type="button" aria-label="說明"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01"/></svg><span>說明</span></button>
     </div>
   </header>
   <div id="alertSlot" class="alert-slot"></div>

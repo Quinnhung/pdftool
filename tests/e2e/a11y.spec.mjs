@@ -56,6 +56,15 @@ for (const theme of ['light', 'dark']) {
     await openPanel(page, 'out');
     await page.locator('label:has(> input[name="fmt"][value="split"])').click();
     expect(await problems(page), '輸出 panel with photo options').toEqual([]);
+
+    await closePanel(page);
+    await page.locator('#modes [data-view="view"]').click();
+    await expect(page.locator('.vw-page canvas').first()).toBeVisible();
+    await expect(page.locator('#vwNote')).toContainText('加工後的樣子');
+    expect(await problems(page), '檢視').toEqual([]);
+    if (!(await page.locator('#vwSide').isVisible())) await page.locator('#vwSideBtn').click();
+    await expect(page.locator('#vwSide canvas').first()).toBeVisible();
+    expect(await problems(page), '檢視 with thumbnails').toEqual([]);
   });
 }
 

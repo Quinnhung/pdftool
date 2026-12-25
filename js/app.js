@@ -3,13 +3,16 @@ import {icon} from './icons.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
-export const APP_VERSION='V4.2.1';
+export const APP_VERSION='V4.3.0';
 const ACCEPT='application/pdf,image/jpeg,image/png';
 
-let enginePromise,sortablePromise,workspacePromise;
+let enginePromise,sortablePromise,workspacePromise,viewerPromise;
 export const loadPdfEngine=()=>(enginePromise??=import('../src/pdf-engine.js').then(m=>m.loadPdfEngine()).catch(e=>{enginePromise=null;throw e}));
 const loadSortable=()=>(sortablePromise??=import('../src/utility-vendor.js').then(m=>m.loadSortable()).catch(e=>{sortablePromise=null;throw e}));
 const loadWorkspace=()=>(workspacePromise??=import('./workspace.js').catch(e=>{workspacePromise=null;throw e}));
+const loadViewer=()=>(viewerPromise??=import('./viewer.js').catch(e=>{viewerPromise=null;throw e}));
+// Installed on a computer: opening a PDF there is mostly about reading it.
+const isDesktopApp=()=>matchMedia('(display-mode: standalone) and (hover: hover) and (pointer: fine)').matches;
 
 const TASKS=[
   {id:'merge',name:'合併 PDF',desc:'多個檔案合成一份，順便調整頁面順序',icon:'layers',output:{fmt:'pdf'}},
@@ -20,20 +23,41 @@ const TASKS=[
   {id:'text',name:'抓出文字',desc:'複製內容，或轉成 Markdown',icon:'text',output:{fmt:'text'}}
 ];
 
-let workspaceView=null;
+let mounted=null; // the module showing the open document: 整理頁面 or 檢視
 
 export async function render(){
   const app=$('#app');
-  if(!state.docs.length){workspaceView?.unmount?.();renderHome(app);return}
+  renderHeader();
+  if(!state.docs.length){mounted?.unmount();mounted=null;state.view='edit';state.viewId=null;state.viewIndex=0;renderHome(app);renderHeader();return}
   try{
-    const [ws]=await Promise.all([loadWorkspace(),loadSortable(),loadPdfEngine()]);
-    workspaceView=ws;
-    ws.mount(app,{render,addFiles,openPicker});
+    const view=state.view;
+    const [mod]=await Promise.all([view==='view'?loadViewer():loadWorkspace(),loadSortable(),loadPdfEngine()]);
+    // Something else was asked for while the code was loading.
+    if(view!==state.view||!state.docs.length)return;
+    if(mounted&&mounted!==mod){mounted.unmount();app.innerHTML=''}
+    mounted=mod;
+    mod.mount(app,{render,addFiles,openPicker,setView});
   }catch(e){
     console.error(e);
     app.innerHTML=`<div class="boot-error" role="alert"><b>工作台載入失敗</b><p>${humanError(e)}</p><button id="reload" class="btn btn-primary" type="button">重新整理</button></div>`;
     $('#reload').onclick=()=>location.reload();
   }
+}
+
+// 檢視 / 編輯: two ways to look at the same open document.
+export function setView(view){
+  if(state.view===view||!state.docs.length)return;
+  if(view==='edit'&&state.viewIndex>0)state.seenId=state.viewId;
+  state.view=view;
+  return render();
+}
+function renderHeader(){
+  const open=!!state.docs.length,name=open?state.docs[0].file.name+(state.docs.length>1?` 等 ${state.docs.length} 個檔案`:''):'';
+  document.documentElement.classList.toggle('doc-open',open);
+  document.title=open?`${name}｜Qu's PDF 工作台`:"Qu's PDF 工作台";
+  const t=$('#docTitle');t.hidden=!open;t.textContent=name;t.title=name;
+  $('#modes').hidden=!open;
+  document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.view)));
 }
 
 function renderHome(app){
@@ -45,7 +69,7 @@ function renderHome(app){
     <div class="tasks">${TASKS.map(t=>`<button class="task" type="button" data-task="${t.id}"><span class="task-icon">${icon(t.icon)}</span><span><b>${t.name}</b><small>${t.desc}</small></span></button>`).join('')}</div>
     <p class="home-foot">捷徑只是先幫你選好輸出方式，進去後一樣可以整理頁面、加上其他加工。支援 PDF、JPG、PNG。</p>
   </section>`;
-  $('#drop').onclick=()=>openPicker();
+  $('#drop').onclick=()=>openPicker(ACCEPT,{read:isDesktopApp()});
   app.querySelectorAll('.task').forEach(b=>b.onclick=()=>{
     const t=TASKS.find(x=>x.id===b.dataset.task);
     state.output={...OUTPUT_DEFAULTS,...t.output};
@@ -54,11 +78,12 @@ function renderHome(app){
   });
 }
 
-export function openPicker(accept=ACCEPT){pick(true,accept,addFiles)}
+export function openPicker(accept=ACCEPT,options){pick(true,accept,files=>addFiles(files,options))}
 
 // Add files to the workspace. Each file is read on its own, so one broken file does not stop the rest.
 // `unread` names files that could not even be handed over (see bindFileLaunch).
-export async function addFiles(files,{unread=[]}={}){
+// `read`: PDFs opened from the home screen are shown in 檢視 first.
+export async function addFiles(files,{unread=[],read=false}={}){
   files=[...(files||[])];
   if(!files.length){
     if(unread.length)toast(`無法讀取：${unread.join('、')}`,{kind:'error'});
@@ -72,12 +97,17 @@ export async function addFiles(files,{unread=[]}={}){
     try{docs.push(...await readFiles([f]))}
     catch(e){failed.push(`${f.name}（${humanError(e)}）`)}
   }
-  if(docs.length){checkpoint();state.docs.push(...docs);await render()}
+  const reading=read&&!!docs.length&&!state.docs.length&&docs.every(d=>d.file.type==='application/pdf');
+  if(docs.length){
+    if(reading)state.view='view';
+    checkpoint();state.docs.push(...docs);await render();
+  }
   const parts=[];
-  if(docs.length)parts.push(`已加入 ${docs.length} 個檔案`);
+  // In 檢視 the first file is already on screen; a message would only cover it.
+  if(docs.length&&!(reading&&!failed.length))parts.push(`已加入 ${docs.length} 個檔案`);
   if(failed.length)parts.push(`無法讀取：${failed.join('、')}`);
   if(skipped)parts.push(`略過 ${skipped} 個不支援的檔案`);
-  toast(parts.join('；'),{kind:failed.length?'error':'info'});
+  if(parts.length)toast(parts.join('；'),{kind:failed.length?'error':'info'});
 }
 
 function openHelp(){
@@ -88,10 +118,12 @@ function openHelp(){
     <h3 id="helpTitle">怎麼使用</h3>
     <ol><li><b>放進來</b>：拖放或選擇 PDF、JPG、PNG，可以一次加入多個。手機拍的照片會自動轉正。</li><li><b>整理頁面</b>：點選頁面後可以旋轉、刪除、排除；拖曳可以調整順序。</li><li><b>加工</b>：需要時加上頁碼、浮水印、頁面尺寸、裁切或清除文件資訊，可以隨時關掉；浮水印和裁切範圍可以直接在預覽上拖曳。縮圖會顯示加工後的樣子。</li><li><b>輸出</b>：選擇 PDF、拆成多個 PDF、圖片、文字或內嵌圖片，然後下載。有照片時可以選頁面大小和畫質，預設會移除拍攝地點等隱藏資訊。</li></ol>
     <p class="hint">手機和平板上，「加工」和「輸出」在畫面底部，點一下會從下方打開。</p>
+    <h3>檢視和編輯</h3>
+    <p>畫面上方可以切換。「檢視」連續看整份文件，看到的就是加工後的樣子；「編輯」整理頁面、加工和輸出。兩邊是同一份文件，切換時會停在同一頁。</p>
     <h3>快速鍵</h3>
-    <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li></ul>
+    <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li><li>檢視時：<kbd>←</kbd> <kbd>→</kbd> 換頁，<kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> 縮放（或按住 <kbd>Ctrl</kbd> 滾動滑鼠），<kbd>Ctrl</kbd> + <kbd>0</kbd> 恢復原本大小</li></ul>
     <h3>裝成電腦的 App</h3>
-    <ul><li><b>安裝</b>：用電腦版 Edge 或 Chrome 開啟本站，按網址列右邊的安裝圖示。</li><li><b>直接開 PDF</b>：在 PDF 檔上按右鍵，從「開啟檔案」選擇「Qu's PDF 工作台」；第一次會問是否開啟，請按「開啟」或「允許」。每次開啟都是新的視窗，不會混進正在編輯的文件。</li><li><b>更新</b>：App 和網站是同一個版本，網站更新後 App 會自動跟著更新。</li></ul>
+    <ul><li><b>安裝</b>：用電腦版 Edge 或 Chrome 開啟本站，按網址列右邊的安裝圖示。</li><li><b>直接開 PDF</b>：在 PDF 檔上按右鍵，從「開啟檔案」選擇「Qu's PDF 工作台」；第一次會問是否開啟，請按「開啟」或「允許」。檔案會先用「檢視」打開，要改再按「編輯」。每次開啟都是新的視窗，不會混進正在編輯的文件。</li><li><b>更新</b>：App 和網站是同一個版本，網站更新後 App 會自動跟著更新。</li></ul>
     <p class="hint">檔案只在這台裝置上處理，不會上傳。開過一次後，沒有網路也能使用。</p>
     <p class="hint">Qu's PDF 工作台 ${APP_VERSION}</p>
   </div><form method="dialog" class="dialog-foot"><button class="btn btn-primary">知道了</button></form>`;
@@ -117,7 +149,7 @@ function bindGlobalDrop(){
     const files=[...(e.dataTransfer?.files||[])];
     depth=0;if(overlay)overlay.hidden=true;
     if(!files.length)return;
-    e.preventDefault();addFiles(files);
+    e.preventDefault();addFiles(files,{read:isDesktopApp()});
   });
 }
 
@@ -132,7 +164,7 @@ function bindFileLaunch(){
       try{files.push(await handle.getFile())}
       catch(e){unread.push(`${handle.name}（${humanError(e)}）`)}
     }
-    await addFiles(files,{unread});
+    await addFiles(files,{unread,read:true});
   });
 }
 
@@ -155,7 +187,7 @@ function bindHistoryKeys(){
 function preload(){
   const go=()=>{
     Promise.all([
-      loadWorkspace(),loadSortable(),
+      loadWorkspace(),loadViewer(),loadSortable(),
       import('../src/utility-vendor.js').then(m=>m.loadJSZip()),
       loadPdfEngine().then(()=>{const src=window.pdfjsLib?.GlobalWorkerOptions?.workerSrc;return src?fetch(src).catch(()=>{}):null})
     ]).catch(()=>{});
@@ -175,6 +207,7 @@ trackAlertBar();
 setReportContext(`Qu's PDF 工作台 ${APP_VERSION}`);
 $('#theme').onclick=()=>{const dark=!document.documentElement.classList.contains('dark');applyTheme(dark);try{localStorage.setItem('qpdf-theme',dark?'dark':'light')}catch{}};
 $('#help').onclick=openHelp;
+document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>setView(b.dataset.view));
 bindGlobalDrop();
 bindFileLaunch();
 bindHistoryKeys();
