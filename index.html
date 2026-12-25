@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="description" content="Qu's PDF 工作台：在瀏覽器裡合併、整理、加頁碼、轉格式，檔案不會上傳。">
   <meta name="theme-color" content="#0f172a">
-  <link rel="manifest" href="./manifest.webmanifest">
+  <!-- The host may ask visitors to prove they are human and remember it in a cookie. Without
+       use-credentials the browser asks for the manifest without that cookie and is turned away,
+       and the installed app then cannot open PDF files. -->
+  <link rel="manifest" crossorigin="use-credentials" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <title>Qu's PDF 工作台</title>
 </head>
