@@ -1,0 +1,52 @@
+import {state,toast,download,humanError} from './core.js';
+import {keptPages,opsApply,runExport} from './pipeline.js';
+import {photoOptions} from './photo.js';
+import {opProblem,OP_LABELS} from './ops.js';
+
+// What 檢視 and 整理頁面 share about the open document: how its pages look with the 加工, whether
+// it differs from the files that were opened, and the download itself.
+
+export const isPhoto=file=>file?.type!=='application/pdf';
+const sig=s=>JSON.stringify(s,(k,v)=>k==='imageBytes'?(v?v.length:0):v);
+export const activeOps=()=>state.opsOrder.filter(t=>state.ops[t]?.on&&!opProblem(t,state.ops[t].settings));
+
+// Changes whenever the pages would look different after 加工. '' = they look like the files themselves.
+// `photos`: photos always need the processed copy (整理頁面 can draw them from the file instead).
+export function lookKey({photos=false}={}){
+  const kept=keptPages(state.docs);
+  if(!kept.length)return '';
+  const applies=opsApply(state.output.fmt),on=applies?activeOps().filter(t=>t!=='meta'):[];
+  // Of the photo options only the page choice changes how pages look.
+  const photoPage=photoOptions(state.output).page,hasPhotos=kept.some(p=>isPhoto(p.file)),onPaper=applies&&photoPage==='a4'&&hasPhotos;
+  if(!on.length&&!onPaper&&!(photos&&hasPhotos))return '';
+  return JSON.stringify([state.output.normalize!==false,photoPage,kept.map(p=>[p.id,p.rotation||0,p.mirror||'none']),on.map(t=>[t,sig(state.ops[t].settings)])]);
+}
+
+// The document as it would be downloaded, for comparing.
+function contentKey(){
+  return JSON.stringify([state.output,state.docs.map(d=>d.pages.map(p=>[p.id,p.rotation||0,p.mirror||'none',p.keep])),activeOps().map(t=>[t,sig(state.ops[t].settings)])]);
+}
+// Every page of every file, in its own order and untouched, and no 加工: nothing to download yet.
+function untouched(){
+  return !activeOps().length&&state.docs.every(d=>d.pages.length===d.count&&d.pages.every((p,i)=>
+    p.file===d.file&&p.sourceIndex===i&&p.keep&&!(p.rotation%360)&&(!p.mirror||p.mirror==='none')));
+}
+export const hasUnsavedChanges=()=>!!state.docs.length&&!untouched()&&state.savedKey!==contentKey();
+
+let exporting=false;
+export const isExporting=()=>exporting;
+// Produce the chosen output and download it. Problems are shown as a message.
+export async function exportDocument({onProgress,onStart}={}){
+  if(exporting)return;
+  const blocked=state.opsOrder.filter(t=>state.ops[t]?.on&&opProblem(t,state.ops[t].settings));
+  if(blocked.length&&opsApply(state.output.fmt)){toast(`「${OP_LABELS[blocked[0]]}」${opProblem(blocked[0],state.ops[blocked[0]].settings)}，請先編輯或關掉它`,{kind:'error'});return}
+  exporting=true;onStart?.();
+  const key=contentKey();
+  try{
+    const res=await runExport(state.docs,state.output,state.ops,{onProgress});
+    download(res.blob,res.name);
+    state.savedKey=key;
+    toast([`${res.message}：${res.name}`,...res.notes].join('。'));
+  }catch(e){console.error(e);toast(humanError(e),{kind:'error'})}
+  finally{exporting=false}
+}
