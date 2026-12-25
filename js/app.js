@@ -3,7 +3,7 @@ import {icon} from './icons.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
-export const APP_VERSION='V4.1.1';
+export const APP_VERSION='V4.2.0';
 const ACCEPT='application/pdf,image/jpeg,image/png';
 
 let enginePromise,sortablePromise,workspacePromise;
@@ -57,13 +57,17 @@ function renderHome(app){
 export function openPicker(accept=ACCEPT){pick(true,accept,addFiles)}
 
 // Add files to the workspace. Each file is read on its own, so one broken file does not stop the rest.
-export async function addFiles(files){
+// `unread` names files that could not even be handed over (see bindFileLaunch).
+export async function addFiles(files,{unread=[]}={}){
   files=[...(files||[])];
-  if(!files.length)return;
+  if(!files.length){
+    if(unread.length)toast(`無法讀取：${unread.join('、')}`,{kind:'error'});
+    return;
+  }
   const supported=files.filter(f=>/^(application\/pdf|image\/(jpeg|png))$/.test(f.type)),skipped=files.length-supported.length;
   if(!supported.length){toast('只支援 PDF、JPG、PNG 檔案',{kind:'error'});return}
   try{await loadPdfEngine()}catch(e){toast(humanError(e),{kind:'error'});return}
-  const docs=[],failed=[];
+  const docs=[],failed=[...unread];
   for(const f of supported){
     try{docs.push(...await readFiles([f]))}
     catch(e){failed.push(`${f.name}（${humanError(e)}）`)}
@@ -86,6 +90,8 @@ function openHelp(){
     <p class="hint">手機和平板上，「加工」和「輸出」在畫面底部，點一下會從下方打開。</p>
     <h3>快速鍵</h3>
     <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li></ul>
+    <h3>裝成電腦的 App</h3>
+    <ul><li><b>安裝</b>：用電腦版 Edge 或 Chrome 開啟本站，按網址列右邊的安裝圖示。</li><li><b>直接開 PDF</b>：在 PDF 檔上按右鍵，從「開啟檔案」選擇「Qu's PDF 工作台」；第一次請按「允許」。每次開啟都是新的視窗，不會混進正在編輯的文件。</li><li><b>更新</b>：App 和網站是同一個版本，網站更新後 App 會自動跟著更新。</li></ul>
     <p class="hint">檔案只在這台裝置上處理，不會上傳。開過一次後，沒有網路也能使用。</p>
     <p class="hint">Qu's PDF 工作台 ${APP_VERSION}</p>
   </div><form method="dialog" class="dialog-foot"><button class="btn btn-primary">知道了</button></form>`;
@@ -112,6 +118,21 @@ function bindGlobalDrop(){
     depth=0;if(overlay)overlay.hidden=true;
     if(!files.length)return;
     e.preventDefault();addFiles(files);
+  });
+}
+
+// Installed as an app (Edge / Chrome on a computer): PDFs opened from Windows arrive here.
+// The manifest's launch_handler gives every launch its own window, so the file never lands in a
+// document that is already being edited. An ordinary launch has no files.
+function bindFileLaunch(){
+  if(!('launchQueue'in window))return;
+  window.launchQueue.setConsumer(async params=>{
+    const files=[],unread=[];
+    for(const handle of params?.files||[]){
+      try{files.push(await handle.getFile())}
+      catch(e){unread.push(`${handle.name}（${humanError(e)}）`)}
+    }
+    await addFiles(files,{unread});
   });
 }
 
@@ -155,6 +176,7 @@ setReportContext(`Qu's PDF 工作台 ${APP_VERSION}`);
 $('#theme').onclick=()=>{const dark=!document.documentElement.classList.contains('dark');applyTheme(dark);try{localStorage.setItem('qpdf-theme',dark?'dark':'light')}catch{}};
 $('#help').onclick=openHelp;
 bindGlobalDrop();
+bindFileLaunch();
 bindHistoryKeys();
 render();
 preload();
