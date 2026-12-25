@@ -15,7 +15,10 @@ export const state={
   output:{...OUTPUT_DEFAULTS},
   ops:{},          // type -> {on, settings}
   opsOrder:[],     // the order 加工 were added in, for the list
-  pendingAddOp:false
+  pendingAddOp:false,
+  view:'edit',     // 'edit' (整理頁面) or 'view' (檢視)
+  viewId:null,viewIndex:0,seenId:null, // the page being read; the page to point out in 整理頁面
+  savedKey:null    // what the last download contained (see doc-state.js)
 };
 export const cache=new Map();
 
@@ -198,10 +201,10 @@ export function prunePDFCache(){
   for(const [k,promise] of cache){if(!active.has(k)){cache.delete(k);Promise.resolve(promise).then(closePdf).catch(()=>{})}}
 }
 export function flat(){const a=[];state.docs.forEach((d,di)=>d.pages.forEach((p,pi)=>a.push({d,di,p,pi})));return a}
-function snap(){return state.docs.map(d=>({file:d.file,name:d.name,pages:d.pages.map(p=>({...p}))}))}
+function snap(){return state.docs.map(d=>({file:d.file,name:d.name,count:d.count,pages:d.pages.map(p=>({...p}))}))}
 export function checkpoint(){state.undo.push(snap());if(state.undo.length>30)state.undo.shift();state.redo=[]}
 export function restore(s,render){
-  state.docs=s.map(d=>({file:d.file,name:d.name,pages:d.pages.map(p=>({...p}))}));
+  state.docs=s.map(d=>({file:d.file,name:d.name,count:d.count,pages:d.pages.map(p=>({...p}))}));
   state.selected.clear();prunePDFCache();render();
 }
 export function undo(render){if(!state.undo.length)return toast('沒有可以復原的操作');state.redo.push(snap());restore(state.undo.pop(),render)}
@@ -211,6 +214,6 @@ export async function readFiles(files){
   if(!good.length)throw new Error('請選擇 PDF、JPG 或 PNG');
   return Promise.all(good.map(async f=>{
     const n=f.type==='application/pdf'?(await getPDF(f)).numPages:1;
-    return {file:f,name:f.name.replace(/\.[^.]+$/,''),pages:Array.from({length:n},(_,i)=>({id:'p'+(++state.seq),file:f,sourceIndex:i,rotation:0,mirror:'none',keep:true}))};
+    return {file:f,name:f.name.replace(/\.[^.]+$/,''),count:n,pages:Array.from({length:n},(_,i)=>({id:'p'+(++state.seq),file:f,sourceIndex:i,rotation:0,mirror:'none',keep:true}))};
   }));
 }

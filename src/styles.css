@@ -41,6 +41,24 @@ button{cursor:pointer}
 .brand-note{font-size:12px;color:var(--text-muted);white-space:nowrap}
 .header-actions{margin-left:auto;display:flex;gap:4px}
 
+.header-actions{align-items:center}
+.doc-title{display:none}
+.modes{display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--surface-sunken);flex-shrink:0}
+.modes button{min-height:32px;padding:0 16px;border:0;border-radius:8px;background:transparent;color:var(--text-soft);white-space:nowrap}
+.modes button[aria-pressed=true]{background:var(--surface);color:var(--text);font-weight:700;box-shadow:0 1px 2px rgba(15,23,42,.14)}
+.dark .modes button[aria-pressed=true]{background:#334155}
+/* With a document open its name takes the place of the app's (still there for screen readers). */
+/* 檢視 / 編輯 stays in the same place in both, so it can be pressed again without looking for it. */
+.doc-open .brand{flex:0 1 auto;max-width:clamp(150px,20vw,320px)}
+.doc-open .brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.doc-open .brand-note{display:none}
+.doc-open .doc-title:not([hidden]){display:block;min-width:0;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-open .header-actions{flex:1 1 0;justify-content:flex-end;margin-left:0}
+#docDirty{margin-right:auto;line-height:24px;white-space:nowrap}
+@media (min-width:1600px){.doc-open .brand{flex:1 1 0;max-width:none}}
+@media (max-width:1299px),(min-width:1600px) and (max-width:1879px){#docDirty{display:none}}
+@media (max-width:1299px){.doc-open #help span{display:none}}
+
 /* Buttons: primary (one per screen), secondary, ghost, danger text */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 14px;border-radius:var(--radius);border:1px solid transparent;background:transparent;color:var(--text);font-weight:600;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
 .btn svg{flex-shrink:0}
@@ -113,6 +131,46 @@ button{cursor:pointer}
 .page-group{position:absolute;top:6px;left:8px;font-size:11px;line-height:18px;padding:0 6px;border-radius:6px;font-weight:600;background:var(--surface-sunken);color:var(--text-soft);border:1px solid var(--border);white-space:nowrap}
 .page-group.odd{background:var(--accent-chip);color:var(--accent-chip-text);border-color:var(--accent-line)}
 .sortable-ghost{opacity:.25}
+.page.seen{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);content-visibility:visible}
+.page-seen{position:absolute;top:-10px;left:50%;transform:translateX(-50%);z-index:1;padding:0 10px;border-radius:8px;background:var(--accent-fill);color:#fff;font-size:12px;line-height:20px;font-weight:700;white-space:nowrap}
+
+/* 檢視 */
+.vw{position:relative;display:flex;height:calc(100vh - var(--header-h) - var(--alert-h,0px));height:calc(100dvh - var(--header-h) - var(--alert-h,0px));background:#E2E8F0}
+.dark .vw{background:#0B1424}
+.vw-scroll{flex:1;min-width:0;overflow:auto;scrollbar-gutter:stable}
+.vw-scroll:focus-visible{outline-offset:-3px}
+.vw-pages{display:flex;flex-direction:column;align-items:center;gap:16px;width:max-content;min-width:100%;padding:24px;box-sizing:border-box}
+.vw-page{position:relative;flex-shrink:0;overflow:hidden;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.24)}
+.vw-page canvas{display:block;width:100%;height:100%}
+.vw-bad{margin:0;padding:24px;color:#991B1B}
+.vw-side{display:none;flex-direction:column;align-items:center;gap:10px;position:relative;width:160px;flex-shrink:0;padding:16px 0;overflow-y:auto;background:var(--surface-muted);border-right:1px solid var(--border)}
+.with-side .vw-side{display:flex}
+.vw-file{width:100%;margin:4px 0 0;padding:0 10px;font-size:12px;font-weight:600;color:var(--text-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;flex-shrink:0}
+.vw-tab{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border:0;border-radius:8px;background:transparent;color:var(--text-soft);font-size:12px}
+.vw-thumb{display:flex;align-items:center;justify-content:center;min-width:80px;height:140px}
+.vw-thumb canvas{background:#fff;border-radius:3px;box-shadow:0 0 0 1px var(--border-strong)}
+.vw-tab:hover canvas{box-shadow:0 0 0 2px var(--border-strong)}
+.vw-tab[aria-current] canvas{box-shadow:0 0 0 3px var(--accent)}
+.vw-tabnum{padding:0 8px;border-radius:6px;line-height:18px}
+.vw-tab[aria-current] .vw-tabnum{background:var(--accent-fill);color:#fff;font-weight:700}
+.vw-note{position:absolute;right:28px;bottom:16px;max-width:calc(100% - 56px);padding:8px 14px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);color:var(--text);font-size:13px;box-shadow:var(--shadow);pointer-events:none}
+.vw-note.warn{color:var(--warning)}
+.vw-empty{margin:auto;padding:24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.vw-empty p{margin:0}
+.view-tools{display:flex;align-items:center;gap:2px}
+.view-tools .btn-icon{width:36px;min-height:36px}
+.vw-num{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.vw-num .input{width:46px;height:32px;padding:0 4px;text-align:center}
+.view-tools output{min-width:46px;text-align:center;font-size:13px}
+.vw-sep{width:1px;height:20px;margin:0 6px;background:var(--border)}
+#vwSave{margin:0 6px;min-height:36px}
+@media (max-width:1299px){.vw-sep{margin:0 2px}}
+/* Full screen: only the pages and a small bar. The header stays in place because the bar is in it. */
+.vw-full .app-header{position:static;height:0;padding:0;border:0}
+.vw-full .app-header>.brand,.vw-full .modes,.vw-full .header-actions>:not(.view-tools),.vw-full #vwSideBtn,.vw-full #vwSideBtn+.vw-sep,.vw-full #vwSave{display:none}
+.vw-full .vw{height:100vh;background:#1E293B}
+.vw-full .vw-note{display:none}
+.vw-full .view-tools{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;padding:6px 8px;border-radius:14px;background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--border)}
 
 /* Page actions: shown only while pages are selected */
 .selbar{position:sticky;bottom:calc(var(--bar-h) + 16px);z-index:30;align-self:center;display:flex;align-items:center;gap:2px;padding:6px 8px 6px 14px;background:var(--ink);color:var(--ink-text);border-radius:14px;box-shadow:var(--shadow);flex-wrap:wrap;max-width:100%}
@@ -319,9 +377,24 @@ dialog .toast{top:16px}
 @media (min-width:1024px){
   .ws-panel-inner{position:sticky;top:calc(var(--header-h) + var(--alert-h,0px));max-height:calc(100vh - var(--header-h) - var(--alert-h,0px) - var(--bar-h));overflow:auto}
 }
+@media (max-width:1023px){
+  .doc-open .brand{flex:1 1 0;max-width:none}
+  .doc-open .header-actions{flex:0 0 auto}
+  html:not(.vw-full) .view-tools{position:fixed;inset:auto 0 0 0;z-index:40;height:var(--bar-h);box-sizing:content-box;justify-content:center;padding:0 8px env(safe-area-inset-bottom);background:var(--surface);border-top:1px solid var(--border)}
+  html:not(.vw-full) .vw{height:calc(100vh - var(--header-h) - var(--alert-h,0px) - var(--bar-h));height:calc(100dvh - var(--header-h) - var(--alert-h,0px) - var(--bar-h) - env(safe-area-inset-bottom))}
+  .view-tools .btn-icon{width:44px;min-height:44px}
+  .vw-pages{padding:12px}
+  /* Over the pages, so they keep their size. */
+  .vw-side{position:absolute;inset:0 auto 0 0;z-index:5;box-shadow:var(--shadow)}
+  .vw-note{right:12px;bottom:12px;max-width:calc(100% - 24px)}
+}
 @media (max-width:860px){.tasks{grid-template-columns:repeat(2,minmax(0,1fr))}.selbar .label{display:none}}
 @media (max-width:640px){
   .brand-note{display:none}
+  .doc-open .app-header{gap:8px}
+  .doc-open .brand{gap:8px}
+  .modes button{padding:0 12px}
+  .view-tools .wide{display:none}
   .app-header{padding:0 8px 0 16px}
   .home{padding:20px 16px 32px;gap:14px}
   .dropzone{min-height:170px}

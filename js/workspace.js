@@ -1,14 +1,14 @@
-import {$,$$,state,toast,flat,checkpoint,esc,prunePDFCache,getPDF,undo,redo,download,humanError,openPdf,closePdf} from './core.js';
+import {$,$$,state,toast,flat,checkpoint,esc,prunePDFCache,getPDF,undo,redo,openPdf,closePdf} from './core.js';
 import {icon} from './icons.js';
 import {renderOpsPanel} from './panel-ops.js';
 import {renderOutputPanel,FORMAT_SHORT} from './panel-output.js';
-import {keptPages,outputGroups,downloadLabel,opsApply,runExport,processPages} from './pipeline.js';
+import {keptPages,outputGroups,downloadLabel,opsApply,processPages} from './pipeline.js';
 import {photoOptions} from './photo.js';
-import {opProblem,OP_LABELS} from './ops.js';
+import {lookKey,isPhoto,exportDocument,isExporting} from './doc-state.js';
 
 // 整理頁面: the pages of every file, page actions, and the bar with the download button.
 
-let ctx=null,root=null,keysBound=false,exporting=false;
+let ctx=null,root=null,keysBound=false;
 const previewTasks=new Map();
 let previewObserver=null;
 
@@ -24,8 +24,22 @@ export function mount(app,c){
   ctx=c;
   if(!root||!app.contains(root)){app.innerHTML='';root=build();app.append(root)}
   renderAll();
+  if(isExporting()){$('#export').disabled=true;setExportLabel('處理中…')}
+  showSeen();
 }
 export function unmount(){cancelPreviews();dropThumbs();root=null}
+
+// Coming from 檢視: scroll to the page that was being read and point it out until the next action.
+function showSeen(){
+  const card=state.seenId&&root.querySelector(`.page[data-id="${state.seenId}"]`);
+  state.seenId=null;
+  if(!card)return;
+  card.classList.add('seen');
+  card.insertAdjacentHTML('afterbegin','<span class="page-seen">剛才看到這裡</span>');
+  card.scrollIntoView({block:'center'});
+  const clear=()=>{card.classList.remove('seen');card.querySelector('.page-seen')?.remove();removeEventListener('pointerdown',clear,true);removeEventListener('keydown',clear,true)};
+  addEventListener('pointerdown',clear,true);addEventListener('keydown',clear,true);
+}
 
 function rerender(){ctx.render()}
 
@@ -167,16 +181,9 @@ function renderPanels(){
 }
 
 // ---------- thumbnails with 加工 ----------
-const hasPhotos=()=>state.docs.some(d=>d.file.type!=='application/pdf');
+const hasPhotos=()=>state.docs.some(d=>isPhoto(d.file));
 function thumbKey(){
-  if(!opsApply(state.output.fmt))return '';
-  const on=state.opsOrder.filter(t=>t!=='meta'&&state.ops[t]?.on&&!opProblem(t,state.ops[t].settings));
-  // Of the photo options only the page choice changes how pages look.
-  const photoPage=photoOptions(state.output).page,onPaper=photoPage==='a4'&&hasPhotos();
-  const kept=keptPages(state.docs);
-  if((!on.length&&!onPaper)||!kept.length||kept.length>THUMB_LIMIT)return '';
-  const sig=s=>JSON.stringify(s,(k,v)=>k==='imageBytes'?(v?v.length:0):v);
-  return JSON.stringify([state.output.normalize!==false,photoPage,kept.map(p=>[p.id,p.rotation||0,p.mirror||'none']),on.map(t=>[t,sig(state.ops[t].settings)])]);
+  return keptPages(state.docs).length>THUMB_LIMIT?'':lookKey();
 }
 // The processed copy of a page, if it is up to date with how the page is turned and mirrored.
 function processedEntry(pg){
@@ -330,7 +337,7 @@ function updateBar(){
   let groups=0,bad=false;
   if(state.output.fmt==='split'){try{groups=outputGroups(state.output,kept).filter(g=>g.length).length}catch{bad=true}}
   const btn=$('#export');
-  if(btn&&!exporting){
+  if(btn&&!isExporting()){
     // Only the label text changes: replacing the button's content between mousedown and mouseup
     // (e.g. a number field committing on blur) would swallow the click.
     setExportLabel(downloadLabel(state.output,{count:kept,groups}));
@@ -479,15 +486,8 @@ async function preview(pg,c){
 }
 
 async function doExport(){
-  if(exporting)return;
-  const blocked=state.opsOrder.filter(t=>state.ops[t]?.on&&opProblem(t,state.ops[t].settings));
-  if(blocked.length&&opsApply(state.output.fmt)){toast(`「${OP_LABELS[blocked[0]]}」${opProblem(blocked[0],state.ops[blocked[0]].settings)}，請先編輯或關掉它`,{kind:'error'});return}
   const btn=$('#export');
-  exporting=true;btn.disabled=true;btn.setAttribute('aria-busy','true');setExportLabel('處理中…');
-  try{
-    const res=await runExport(state.docs,state.output,state.ops,{onProgress:setExportLabel});
-    download(res.blob,res.name);
-    toast([`${res.message}：${res.name}`,...res.notes].join('。'));
-  }catch(e){console.error(e);toast(humanError(e),{kind:'error'})}
-  finally{exporting=false;btn.removeAttribute('aria-busy');updateBar()}
+  await exportDocument({onProgress:setExportLabel,onStart(){btn.disabled=true;btn.setAttribute('aria-busy','true');setExportLabel('處理中…')}});
+  if(isExporting())return;
+  btn.removeAttribute('aria-busy');updateBar();
 }
