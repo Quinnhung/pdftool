@@ -217,6 +217,7 @@ test('說明 shows the steps, the shortcuts and the version', async ({ page }) =
   const dialog = page.locator('dialog[open]');
   await expect(dialog).toContainText('怎麼使用');
   await expect(dialog).toContainText('Delete');
+  await expect(dialog).toContainText('裝成電腦的 App');
   await expect(dialog).toContainText(/V\d+\.\d+\.\d+/);
   await dialog.getByRole('button', { name: '知道了' }).click();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
