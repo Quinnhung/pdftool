@@ -5,6 +5,7 @@ import {photoOptions} from './photo.js';
 import {normalizeAngle,mirrorCss} from './workspace.js';
 import {isPhoto,activeOps,lookKey,hasUnsavedChanges,exportDocument,isExporting} from './doc-state.js';
 import {OP_LABELS} from './ops.js';
+import {addNavigation} from './navigation.js';
 import {foldRadicals,itemsToText} from './text-extract.js';
 import {indexPage,findInPage,matchParts,snippet} from './viewer-text.js';
 import {printPages} from './viewer-print.js';
@@ -325,7 +326,10 @@ async function syncLook(){
     // Let the first page appear before the work starts.
     await new Promise(r=>setTimeout(r,60));
     if(v!==mine)return;
-    const {bytes}=await processPages(pages,state.ops,{normalize:state.output.normalize!==false,withOps:opsApply(fmt),photo:photoOptions(state.output)});
+    const made=await processPages(pages,state.ops,{normalize:state.output.normalize!==false,withOps:opsApply(fmt),photo:photoOptions(state.output)});
+    if(v!==mine)return;
+    // Links as the download has them.
+    const bytes=await addNavigation(made.bytes,made.places);
     if(v!==mine)return;
     const doc=await openPdf(bytes);
     if(v!==mine){closePdf(doc);return}
@@ -444,14 +448,8 @@ const percent=(el,x,y,w,h,W,H)=>{el.style.left=`${x/W*100}%`;el.style.top=`${y/H
 async function linkLayer(i,s,vp){
   const list=(await s.page.getAnnotations()).filter(a=>a.subtype==='Link'&&(a.dest||a.url));
   if(!list.length)return null;
-  // In the processed copy a link inside the document no longer knows its page; the file does.
-  let own=list;
-  if(s.from==='look'){
-    const p=v.pages[i],raw=(await(await(await getPDF(p.file)).getPage(p.sourceIndex+1)).getAnnotations()).filter(a=>a.subtype==='Link'&&(a.dest||a.url));
-    if(raw.length===list.length)own=raw;
-  }
   const box=document.createElement('div');box.className='vw-links';
-  list.forEach((a,k)=>{
+  list.forEach(a=>{
     const [x1,y1]=vp.convertToViewportPoint(a.rect[0],a.rect[1]),[x2,y2]=vp.convertToViewportPoint(a.rect[2],a.rect[3]);
     let el;
     if(a.url){
@@ -460,7 +458,7 @@ async function linkLayer(i,s,vp){
       el.title=a.url;el.setAttribute('aria-label',`連結：${a.url}`);
     }else{
       el=document.createElement('button');el.type='button';el.title='跳到文件裡的這個位置';el.setAttribute('aria-label','跳到文件裡的位置');
-      el.onclick=()=>goToDest(v.pages[i].file,own[k].dest);
+      el.onclick=s.from==='look'?async()=>goTo(await s.doc.getPageIndex(a.dest[0])):()=>goToDest(v.pages[i].file,a.dest);
     }
     percent(el,Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1),vp.width,vp.height);
     box.append(el);

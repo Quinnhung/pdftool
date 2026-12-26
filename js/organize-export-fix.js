@@ -1,5 +1,5 @@
 import {openPdf,closePdf} from './core.js';
-import {normalizeRotation,visualTransform,preservedTransform,drawOptions,visibleBox} from './pdf-geometry.js';
+import {normalizeRotation,multiply,visualTransform,preservedTransform,drawOptions,visibleBox} from './pdf-geometry.js';
 import {preparePhoto,photoPageSize,photoOptions,PHOTO_MARGIN} from './photo.js';
 
 const A4={portrait:[595.28,841.89],landscape:[841.89,595.28]};
@@ -48,6 +48,7 @@ async function renderRasterPage(pdfjsDoc,index){
 // Build the Organizer output. PDF pages stay vector (text stays searchable, page size
 // unchanged): untouched pages are copied as they are, rotated / mirrored pages are
 // embedded and transformed. Only PDFs that pdf-lib cannot read are rasterised.
+// `places` tells where each page went, for links and the outline (see navigation.js).
 // photo: how JPG / PNG pages are made (see photo.js): {page:'fit'|'a4', size, strip}.
 export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,margin=12,normalize=true,forceRaster=false,photo={}}){
   const photoOpts=photoOptions({photoPage:photo.page,photoSize:photo.size,photoStrip:photo.strip});
@@ -105,8 +106,13 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
       else target.drawImage(item.image,{x:o.x,y:o.y,rotate,width:o.xScale*item.width,height:o.yScale*item.height});
     };
 
+    // From a point of the source page to the output page as it is shown.
+    const locate=(item,t)=>item.box?multiply(t.matrix,[1,0,0,1,-item.box.left,-item.box.bottom]):t.matrix;
+    const places=[];
     if(oneUp){
-      for(const item of items){
+      for(const [i,item] of items.entries()){
+        const seen=visualTransform(item.width,item.height,item.rotation,item.mirror);
+        if(!item.onPaper)places.push({page:pages[i],sheet:i,matrix:locate(item,seen),width:seen.width,height:seen.height});
         if(item.copy){out.addPage(item.copied).setRotation(PDFLib.degrees(item.rotation));continue}
         if(item.onPaper){
           // A photo on A4, turned to suit the photo, with a white margin.
@@ -133,9 +139,10 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
         const x=margin+col*(cellWidth+gap)+(cellWidth-fit.width)/2;
         const y=pageHeight-margin-row*(cellHeight+gap)-(cellHeight-fit.height)/2-fit.height;
         place(target,item,t.matrix,fit.scale,x,y);
+        places.push({page:pages[i],sheet:out.getPageCount()-1,scale:fit.scale,x,y,matrix:multiply([fit.scale,0,0,fit.scale,x,y],locate(item,t)),width:pageWidth,height:pageHeight});
       });
     }
-    return {bytes:await out.save(),rasterPages,sheet};
+    return {bytes:await out.save(),rasterPages,sheet,places};
   }finally{
     for(const src of sources.values())closePdf(src.raster);
   }

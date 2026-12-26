@@ -84,7 +84,10 @@ export async function makePdfBytes({ pages = 2, withImage = false, rotate = 0, s
 }
 
 // The home screen (#drop) appears first; the PDF engines load in the background shortly after.
-export async function openApp(page, { engine = true } = {}) {
+// `picker`: keep the browser's 另存新檔 window (a real one cannot be operated from a test).
+export const plainDownloads = page => page.addInitScript(() => { delete window.showSaveFilePicker; });
+export async function openApp(page, { engine = true, picker = false } = {}) {
+  if (!picker) await plainDownloads(page);
   await page.goto('/');
   await page.locator('#drop').waitFor();
   if (engine) await expect.poll(() => page.evaluate(() => Boolean(window.PDFLib && window.pdfjsLib))).toBe(true);
@@ -155,6 +158,32 @@ export async function zipFiles(bytes) {
   const out = {};
   for (const entry of Object.values(zip.files)) if (!entry.dir) out[entry.name] = await entry.async('nodebuffer');
   return out;
+}
+
+// A PDF with an outline (with a child entry) and links: on page 1 to page 4 and to a website.
+// Page n has the word `Target n` at the given place, where the outline leads.
+export async function makeLinkedPdf({ pages: count = 5, rotate = 0, secret = '', label = 'Part' } = {}) {
+  const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica), ctx = doc.context, pages = [];
+  const { PDFString, PDFHexString } = pdfLib;
+  for (let i = 1; i <= count; i++) {
+    const page = doc.addPage([595, 842]);
+    page.drawText(`Target ${i}`, { x: 100, y: 500, size: 20, font });
+    if (secret && i === 4) page.drawText(secret, { x: 60, y: 300, size: 14, font });
+    if (rotate) page.setRotation(degrees(rotate));
+    pages.push(page);
+  }
+  const link = (rect, extra) => ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: rect, Border: [0, 0, 0], ...extra }));
+  pages[0].node.set(PDFName.of('Annots'), ctx.obj([
+    link([100, 495, 200, 520], { Dest: [pages[Math.min(4, count) - 1].ref, 'XYZ', 100, 520, null] }),
+    link([100, 400, 200, 420], { A: { Type: 'Action', S: 'URI', URI: PDFString.of('https://example.com/rules') } })
+  ]));
+  const root = ctx.nextRef(), a = ctx.nextRef(), child = ctx.nextRef(), b = ctx.nextRef(), dest = n => [pages[n - 1].ref, 'XYZ', 100, 520, null];
+  ctx.assign(root, ctx.obj({ Type: 'Outlines', First: a, Last: b, Count: 3 }));
+  ctx.assign(a, ctx.obj({ Title: PDFHexString.fromText(`${label} 一`), Parent: root, Next: b, First: child, Last: child, Count: 1, Dest: dest(1) }));
+  ctx.assign(child, ctx.obj({ Title: PDFHexString.fromText('小節'), Parent: a, Dest: dest(3) }));
+  ctx.assign(b, ctx.obj({ Title: PDFHexString.fromText(`${label} 二`), Parent: root, Prev: a, Dest: dest(count) }));
+  doc.catalog.set(PDFName.of('Outlines'), root);
+  return Array.from(await doc.save());
 }
 
 // Page count, sizes as shown (rounded), /Rotate, document information and image XObjects per page.
