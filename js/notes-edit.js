@@ -4,14 +4,15 @@ import {applyMatrix,invert} from './pdf-geometry.js';
 import {FONT,LINE,noteColors,newId,canMove,noteMatrix,newMatrix,moveNote,MEMO,MEMO_INK,MEMO_SIZE,noteBox,mapBox,layoutText,baseline,arrowHead,strike,noteLabel} from './notes.js';
 import {foldRadicals} from './text-extract.js';
 import {askSignature} from './sign.js';
+import {FIELD_TOOLS,readNames,defaultRect,cellRect,makeField,copyField,snapPoint,convertFields,settingsHtml,applySettings,kindName} from './fields-edit.js';
 
 // The 標註 tools of 檢視: the bar, drawing and typing on the pages, choosing and changing a note.
 //
 // `host` is what 檢視 lends: root, scroll, sheets[], pages() , frames[] ({view, W, H} of the pages
 // that are drawn), frame(i) (the same, worked out when needed), current(), changed(), render().
 
-const TOOLS=[['cur','cursor','選取'],['text','type','文字'],['hl','marker','螢光筆'],['ul','underline','底線'],['st','strike','刪除線'],['line','line','線條'],['arrow','arrow','箭頭'],['box','box','方框'],['memo','memo','便利貼'],['sign','sign','簽名／蓋章']];
-const DRAWN=new Set(['hl','ul','st','line','arrow','box']);
+const TOOLS=[['cur','cursor','選取'],['text','type','文字'],['hl','marker','螢光筆'],['ul','underline','底線'],['st','strike','刪除線'],['line','line','線條'],['arrow','arrow','箭頭'],['box','box','方框'],['memo','memo','便利貼'],['sign','sign','簽名／蓋章'],['fields','form','表單欄位']];
+const DRAWN=new Set(['hl','ul','st','line','arrow','box',...FIELD_TOOLS.slice(1).map(t=>t[0])]);
 const SIZES=[8,9,10,11,12,14,16,18,20,24,28,32,40,48,60,72],WIDTH=2;
 const SVG='http://www.w3.org/2000/svg';
 // Kept for the next note, also after 完成.
@@ -22,11 +23,11 @@ let e=null; // {host, tool (null while 標註 is closed), sel:{i,id}, draft:{i,n
 
 export function attach(host){
   detach();
-  const mine=e={host,tool:null,sel:null,draft:null,typing:null,press:null,over:null,card:null,touches:new Map(),off:[]};
+  const mine=e={host,tool:null,sel:null,draft:null,typing:null,press:null,over:null,card:null,design:false,inFile:false,touches:new Map(),off:[]};
   const on=(el,type,fn,opt)=>{el.addEventListener(type,fn,opt);mine.off.push(()=>el.removeEventListener(type,fn,opt))};
   on(host.scroll,'pointerdown',down,true);
   on(host.scroll,'click',click);
-  on(host.scroll,'dblclick',ev=>{const n=e.tool==='cur'&&(hit(ev)||e.over);if(n?.note.type==='text'){ev.preventDefault();type(n.i,n.note)}});
+  on(host.scroll,'dblclick',ev=>{let n=e.tool==='cur'&&(hit(ev)||e.over);if(n?.note.type==='text'){ev.preventDefault();type(n.i,n.note)}else if(e.design&&(n=hit(ev)||e.over)){ev.preventDefault();openSettings(n.i,n.note.id)}});
   on(document,'pointermove',move);
   on(document,'pointerup',up);
   on(document,'pointercancel',cancel);
@@ -38,6 +39,8 @@ export function detach(){
   old.off.forEach(f=>f());old.bar?.remove();old.float?.remove();
 }
 export const isNoting=()=>!!e?.tool;
+// Are fields being made (表單欄位), rather than 標註?
+export const isDesigning=()=>!!e?.design;
 export const finishTyping=()=>{commit();closeCard()};
 
 const notesOf=i=>e.host.pages()[i].notes||[];
@@ -81,7 +84,7 @@ export function open(){
   if(!e||e.tool)return;
   const {root}=e.host,bar=e.bar=document.createElement('div');
   bar.className='note-bar';
-  bar.innerHTML=`<div class="note-tools" role="toolbar" aria-label="標註工具">${TOOLS.map(([k,ic,label])=>`<button type="button" data-tool="${k}" aria-pressed="false" title="${label}">${icon(ic,16)}<span>${label}</span></button>`).join('')}</div>
+  bar.innerHTML=`<div class="note-tools" role="toolbar"></div>
     <div class="note-side"><div class="note-opts"></div></div>
     <div class="note-acts"><button class="btn btn-ghost btn-icon" type="button" data-act="undo" aria-label="復原（Ctrl+Z）" title="復原（Ctrl+Z）">${icon('undo')}</button><button class="btn btn-ghost btn-icon" type="button" data-act="redo" aria-label="重做（Ctrl+Shift+Z）" title="重做（Ctrl+Shift+Z）">${icon('redo')}</button><button class="btn btn-secondary" type="button" data-act="done">完成</button></div>`;
   e.float=document.createElement('div');e.float.className='note-float';e.float.hidden=true;
@@ -93,16 +96,31 @@ export function open(){
   root.prepend(bar);e.host.scroll.querySelector('.vw-pages').append(e.float);
   root.classList.add('noting');
   document.documentElement.classList.add('noting');
+  setDesign(false);
+}
+// Switch between the tools for 標註 and those for 表單欄位.
+function setDesign(on){
+  finishTyping();
+  e.design=on;e.inFile=false;
+  e.host.root.classList.toggle('designing',on);
+  const box=e.bar.querySelector('.note-tools');
+  box.setAttribute('aria-label',on?'表單欄位工具':'標註工具');
+  box.innerHTML=(on?`<button type="button" data-tool="notes" title="回到標註">${icon('chevLeft',16)}<span>標註</span></button><span class="vw-sep"></span>`:'')
+    +(on?FIELD_TOOLS:TOOLS).map(([k,ic,label])=>`<button type="button" data-tool="${k}" ${k==='fields'?'':'aria-pressed="false"'} title="${label}">${icon(ic,16)}<span>${label}</span></button>`).join('');
   setTool('cur');
+  e.host.designed();
+  if(on){const mine=e;readNames().then(some=>{if(e===mine&&e.design){e.inFile=some;showBar()}})}
 }
 export function close(){
   if(!e?.tool)return;
   finishTyping();
-  e.tool=null;e.sel=e.draft=e.press=null;
+  const designed=e.design;
+  e.tool=null;e.sel=e.draft=e.press=null;e.design=false;
   e.bar.remove();e.float.remove();e.bar=e.float=e.opts=null;
-  e.host.root.classList.remove('noting');delete e.host.root.dataset.tool;
+  e.host.root.classList.remove('noting','designing');delete e.host.root.dataset.tool;
   document.documentElement.classList.remove('noting');
   paintAll();e.host.changed();
+  if(designed)e.host.designed();
 }
 function setTool(t){
   finishTyping();
@@ -118,11 +136,14 @@ function onBar(ev){
   else if(b?.dataset.act==='redo')step(false);
   else if(b?.dataset.act==='done')close();
   else if(b?.dataset.tool==='sign')sign();
+  else if(b?.dataset.tool==='fields')setDesign(true);
+  else if(b?.dataset.tool==='notes')setDesign(false);
   else if(b?.dataset.tool){
     setTool(b.dataset.tool);
     // From the keyboard there is no place to click: start in the middle of the page.
     if(b.dataset.tool==='text'&&!ev.detail)typeInMiddle();
     if(b.dataset.tool==='memo'&&!ev.detail)memoInMiddle();
+    if(b.dataset.tool.startsWith('f-')&&!ev.detail)fieldInMiddle(b.dataset.tool);
   }
 }
 // The settings of the chosen note, or of the next one: next to the note on a computer, in the bar otherwise.
@@ -134,10 +155,14 @@ function showBar(){
   e.bar.querySelector('[data-act=redo]').disabled=!state.redo.length;
   const o=e.opts,had=o.contains(document.activeElement)?document.activeElement.dataset.k:'',color=n?.color||colorOf(type),size=n?.size||last.size,bold=n?n.bold:last.bold;
   const btn=(k,ic,label,extra='')=>`<button class="btn btn-ghost btn-icon" type="button" data-k="${k}" aria-label="${label}" title="${label}" ${extra}>${ic}</button>`;
-  o.innerHTML=(type&&type!=='sign'?`<div class="note-colors" role="radiogroup" aria-label="顏色">${noteColors(type).map(([name,c])=>`<button type="button" role="radio" aria-checked="${c===color}" aria-label="${name}" title="${name}" data-k="c${c}" data-color="${c}" style="--c:${c}"></button>`).join('')}</div>`:'')
+  if(e.design)o.innerHTML=n?`<span class="note-what">${kindName(n)}</span>${btn('set',icon('gear',16),'設定（Enter）')}${btn('copy',icon('copy',16),'再放一個（Ctrl+D）')}${btn('del',icon('trash',16),'刪除（Delete）')}`
+    :e.tool!=='cur'?'<span class="note-tip">在頁面上拖出範圍，或點一下放一個</span>'
+    :e.inFile?'<button class="btn btn-secondary btn-sm" type="button" data-k="convert">修改檔案原有的欄位</button>':'<span class="note-tip">選一種欄位，再到頁面上放</span>';
+  else o.innerHTML=(type&&type!=='sign'?`<div class="note-colors" role="radiogroup" aria-label="顏色">${noteColors(type).map(([name,c])=>`<button type="button" role="radio" aria-checked="${c===color}" aria-label="${name}" title="${name}" data-k="c${c}" data-color="${c}" style="--c:${c}"></button>`).join('')}</div>`:'')
     +(type==='text'?`${btn('small',icon('minus',16),'字縮小')}<output class="tnum" aria-label="字級">${size}</output>${btn('big',icon('plus',16),'字放大')}${btn('bold','<b>B</b>','粗體',`aria-pressed="${!!bold}"`)}`:'')
     +(n&&!e.typing?`${n.type==='text'||n.type==='memo'?btn('edit',icon('pen',16),n.type==='memo'?'打開便利貼':'修改文字'):''}${btn('del',icon('trash',16),'刪除（Delete）')}`:'');
-  const where=n&&!phone()?e.float:e.bar.querySelector('.note-side');
+  // While fields are put down one after another, nothing may lie over the next place.
+  const where=n&&!phone()&&!(e.design&&e.tool!=='cur')?e.float:e.bar.querySelector('.note-side');
   if(o.parentNode!==where){where.append(o)}
   e.float.hidden=where!==e.float;
   if(where===e.float)placeFloat(n);
@@ -157,6 +182,9 @@ function onOptions(ev){
   ev.stopPropagation();
   const k=b.dataset.k,n=e.typing?.note||chosen(),type=n?.type||e.tool;
   if(k==='del')return remove();
+  if(k==='set')return openSettings(e.sel.i,n.id);
+  if(k==='copy')return again();
+  if(k==='convert')return convert();
   if(k==='edit')return editChosen();
   let edit;
   if(b.dataset.color){last.color[type]=b.dataset.color;edit={color:b.dataset.color}}
@@ -174,6 +202,13 @@ function onOptions(ev){
 // ---------- showing the notes of a page ----------
 const el=(name,attrs,...kids)=>{const x=document.createElementNS(SVG,name);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);x.append(...kids);return x};
 function shape(n){
+  if(n.type==='field'){
+    const [x,y,w,h]=n.rect,look={fill:'#DBEAFE','fill-opacity':.85,stroke:'#2563EB','stroke-width':1,'stroke-dasharray':'3 2'},t=el('title',{},n.label),tick=n.kind==='check'||n.kind==='radio',size=Math.min(10,h*.62),room=Math.floor((w-(n.kind==='choice'?14:6))/size),s=(n.required?'＊':'')+n.label;
+    const out=[t,n.kind==='radio'?el('ellipse',{cx:x+w/2,cy:y+h/2,rx:w/2,ry:h/2,...look}):el('rect',{x,y,width:w,height:h,...look})];
+    if(!tick&&room>0)out.push(el('text',{x:x+3,y:y+(n.multi?size*1.2:h/2+size*.36),fill:'#1E3A8A','font-size':size,style:`font-family:${FONT.replace(/"/g,"'")}`},s.length>room?s.slice(0,Math.max(1,room-1))+'…':s));
+    if(n.kind==='choice')out.push(el('path',{d:`M${x+w-11} ${y+h/2-2}l3.5 4 3.5-4`,fill:'none',stroke:'#1E3A8A'}));
+    return out;
+  }
   const color=n.color,stroke={fill:'none',stroke:color,'stroke-width':n.width,'stroke-linecap':'round','stroke-linejoin':'round'},grip={fill:'none',stroke:'transparent','stroke-width':14,class:'note-grip'};
   if(n.type==='hl')return n.rects.map(([x,y,width,height])=>el('rect',{x,y,width,height,fill:color}));
   if(n.rects)return n.rects.flatMap(r=>{const s=strike(n.type,r);return [el('rect',{x:r[0],y:r[1],width:r[2],height:r[3],fill:'transparent'}),el('rect',{x:r[0],y:s.y-s.width/2,width:r[2],height:s.width,fill:color})]});
@@ -198,11 +233,14 @@ export function paint(i){
   if(!f)return;
   const draft=e.draft?.i===i?e.draft.note:null,list=notesOf(i).filter(n=>n.id!==draft?.id&&n.id!==(e.typing?.i===i&&e.typing.note.id));
   if(draft)list.push(draft);
+  // Fields are inputs (forms-edit.js) unless they are being made.
+  if(!e.design)for(let k=list.length-1;k>=0;k--)if(list[k].type==='field')list.splice(k,1);
   if(!list.length)return;
   const svg=el('svg',{class:'vw-notes',viewBox:`0 0 ${f.W} ${f.H}`,preserveAspectRatio:'none'});
   for(const n of list){
-    const g=el('g',{class:`note note-${n.type}`,'data-id':n.id,transform:`matrix(${noteMatrix(n,f.view)})`,'aria-label':noteLabel(n),role:e.tool==='cur'||n.type==='memo'?'button':'img',...(e.tool==='cur'||(n.type==='memo'&&!e.tool)?{tabindex:0}:{})},...shape(n));
-    if(e.tool==='cur')g.addEventListener('focus',()=>{if(e.sel?.i!==i||e.sel.id!==n.id)select(i,n.id)});
+    const live=e.design?n.type==='field':e.tool==='cur';
+    const g=el('g',{class:`note note-${n.type}`,'data-id':n.id,transform:`matrix(${noteMatrix(n,f.view)})`,'aria-label':noteLabel(n),role:live||(n.type==='memo'&&!e.design)?'button':'img',...(live||(n.type==='memo'&&!e.tool)?{tabindex:0}:{})},...shape(n));
+    if(live)g.addEventListener('focus',()=>{if(e.sel?.i!==i||e.sel.id!==n.id)select(i,n.id)});
     svg.append(g);
   }
   const ui=e.sel?.i===i&&selection(i,draft?.id===e.sel.id?draft:chosen(),f);
@@ -213,7 +251,7 @@ export function paint(i){
 function paintAll(){e.host.sheets.forEach((s,i)=>{if(e.host.frames[i]&&(s.querySelector('.vw-notes,.note-ui')||notesOf(i).length))paint(i)})}
 
 // The frame around the chosen note, with the grips that change its size.
-const GRIPS={box:['tl','tr','bl','br'],sign:['tl','tr','bl','br'],line:['a','b'],arrow:['a','b'],text:['w']};
+const GRIPS={field:['tl','tr','bl','br'],box:['tl','tr','bl','br'],sign:['tl','tr','bl','br'],line:['a','b'],arrow:['a','b'],text:['w']};
 function gripPoint(n,k,[x,y,w,h]){
   if(k==='a'||k==='b')return n[k];
   if(k==='w')return [x+Math.max(w,Math.min(n.w,w)),y+h/2];
@@ -224,8 +262,10 @@ function selection(i,n,f){
   const D=noteMatrix(n,f.view),own=noteBox(n),[x,y,w,h]=mapBox(D,own),ui=document.createElement('div');
   ui.className='note-ui';
   if(!n.a)ui.innerHTML=`<span class="note-frame" style="left:${x-2}px;top:${y-2}px;width:${w+4}px;height:${h+4}px"></span>`;
-  for(const k of GRIPS[n.type]||[]){
-    const [px,py]=applyMatrix(D,...gripPoint(n,k,own)),s=document.createElement('span');
+  // A small box keeps its middle free to be dragged.
+  const small=n.type==='field'&&Math.min(w,h)<20;
+  for(const k of small?['br']:GRIPS[n.type]||[]){
+    const [px,py]=applyMatrix(D,...gripPoint(n,k,own)).map(v=>small?v+5:v),s=document.createElement('span');
     s.className='note-grab';s.dataset.grip=k;s.style.left=`${px}px`;s.style.top=`${py}px`;
     ui.append(s);
   }
@@ -264,8 +304,9 @@ function down(ev){
   const grip=ev.target.closest('.note-grab'),on=hit(ev),i=sheetAt(ev);
   if(e.typing&&e.tool!=='text')commit();
   e.over=on;
-  if(e.tool==='cur'){
-    if(grip){ev.preventDefault();ev.stopPropagation();e.press={kind:'grip',grip:grip.dataset.grip,i:e.sel.i,note:chosen(),from:pointOn(e.sel.i,ev)};return}
+  // While making fields, one that is there can be taken hold of with any tool.
+  if(e.tool==='cur'||(e.design&&(grip||on))){
+    if(grip){ev.preventDefault();ev.stopPropagation();const q=pointOn(e.sel.i,ev),n=chosen(),D=noteMatrix(n,e.host.frames[e.sel.i].view),c=applyMatrix(D,...gripPoint(n,grip.dataset.grip,noteBox(n)));e.press={kind:'grip',grip:grip.dataset.grip,i:e.sel.i,note:n,off:n.type==='field'?[c[0]-q[0],c[1]-q[1]]:[0,0]};return}
     if(!on){if(e.sel)select(e.sel.i,null);return}
     ev.stopPropagation();
     if(e.sel?.id!==on.note.id||e.sel.i!==on.i)select(on.i,on.note.id);
@@ -278,6 +319,7 @@ function down(ev){
   if(e.tool==='text'&&on?.note.type==='text'){e.press={kind:'move',i:on.i,note:on.note,from:pointOn(on.i,ev,false),x:ev.clientX,y:ev.clientY};return}
   if(!DRAWN.has(e.tool)||i<0||!e.host.frames[i])return;
   const at=pointOn(i,ev),base={id:newId(),type:e.tool,m:newMatrix(e.host.frames[i].view),color:colorOf(e.tool)};
+  if(e.design){if(e.sel)select(e.sel.i,null);e.press={kind:'draw',i,at:snapPoint(at,null,e.host.pages()[i],e.host.frames[i]),base:{...base,type:'field',kind:'text',label:''}};return}
   if(e.tool==='line'||e.tool==='arrow'||e.tool==='box'){e.press={kind:'draw',i,at,base:{...base,width:WIDTH}};return}
   const layer=e.host.sheets[i].querySelector('.textLayer'),near=layer&&nearestLetter(layer,ev.clientX,ev.clientY);
   if(near&&near.far<30)e.press={kind:'mark',i,layer,from:near,base};
@@ -301,18 +343,23 @@ function move(ev){
     if(!p.moved&&Math.hypot(ev.clientX-p.x,ev.clientY-p.y)<4)return;
     p.moved=true;
     const [x,y]=pointOn(p.i,ev,false);
-    return draft(keepOn(p.i,p.note,x-p.from[0],y-p.from[1]));
+    let to=keepOn(p.i,p.note,x-p.from[0],y-p.from[1]);
+    if(e.design){
+      const f=e.host.frames[p.i],b=mapBox(noteMatrix(to,f.view),to.rect),s=snapPoint(b,to.id,e.host.pages()[p.i],f);
+      to=moveNote(to,f.view,s[0]-b[0],s[1]-b[1]);
+    }
+    return draft(to);
   }
   const at=pointOn(p.i,ev);
-  if(p.kind==='grip')return draft(resize(p,at,ev.shiftKey));
+  if(p.kind==='grip')return draft(resize(p,[at[0]+p.off[0],at[1]+p.off[1]],ev.shiftKey));
   if(p.kind==='mark'){
     const to=nearestLetter(p.layer,ev.clientX,ev.clientY),m=to&&markBetween(p.layer,p.from,to,e.host.sheets[p.i],e.host.frames[p.i]);
     return draft(m?.rects.length?{...p.base,...m}:null);
   }
-  const [x1,y1]=p.at,[x2,y2]=ev.shiftKey&&p.base.type!=='box'&&p.kind==='draw'?straight(p.at,at):at;
+  const [x1,y1]=p.at,[x2,y2]=ev.shiftKey&&p.base.type!=='box'&&p.base.type!=='field'&&p.kind==='draw'?straight(p.at,at):p.base.type==='field'?snapPoint(at,null,e.host.pages()[p.i],e.host.frames[p.i],'end'):at;
   if(Math.hypot(x2-x1,y2-y1)<3)return draft(null);
   const rect=[Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1)];
-  draft(p.kind==='area'?{...p.base,rects:[rect]}:p.base.type==='box'?{...p.base,rect}:{...p.base,a:[x1,y1],b:[x2,y2]});
+  draft(p.kind==='area'?{...p.base,rects:[rect]}:p.base.type==='box'||p.base.type==='field'?{...p.base,rect}:{...p.base,a:[x1,y1],b:[x2,y2]});
 }
 // Move a note; some of it always stays on the page.
 function keepOn(i,n,dx,dy,as=n){
@@ -337,6 +384,11 @@ function up(ev){
   const p=e.press,d=e.draft;
   e.press=e.draft=null;
   if(!p||p.kind==='typing')return;
+  if(p.kind==='draw'&&p.base.type==='field'){
+    // Too small to be meant as a size: one of the usual size, where the click was.
+    const r=d?.note.rect;
+    addField(p.i,e.tool,r&&r[2]>=6&&r[3]>=6?r:(e.tool==='f-check'||e.tool==='f-radio'?null:cellRect(e.tool,p.at,e.host.sheets[p.i],e.host.frames[p.i]))||defaultRect(e.tool,p.at,e.host.frames[p.i]));return;
+  }
   // A click that did not move anything; the note is not drawn again, or the click would be lost.
   if(!d){if(p.kind==='move'){if(e.tool==='cur'&&p.note.type==='memo')openCard(p.i,p.note.id)}else paint(p.i);return}
   if(p.kind==='move')e.moved=Date.now();
@@ -460,7 +512,44 @@ function commit(){
   if(e.bar)showBar();
   return note.text.trim()?note.id:null;
 }
-function editChosen(){const n=chosen();if(n?.type==='text')type(e.sel.i,n);else if(n?.type==='memo')openCard(e.sel.i,n.id)}
+function editChosen(){const n=chosen();if(n?.type==='field')openSettings(e.sel.i,n.id);else if(n?.type==='text')type(e.sel.i,n);else if(n?.type==='memo')openCard(e.sel.i,n.id)}
+
+// ---------- 表單欄位 ----------
+function addField(i,tool,rect){
+  const n=makeField(tool,rect,e.host.pages()[i],e.host.sheets[i],e.host.frames[i]);
+  add(i,n);select(i,n.id);
+  // A list is of no use without its choices.
+  if(n.kind==='choice')openSettings(i,n.id,true);
+}
+async function fieldInMiddle(tool){
+  const mine=e,i=e.host.current(),f=await e.host.frame(i);
+  if(e!==mine||!f||e.tool!==tool)return;
+  const s=e.host.scroll.getBoundingClientRect();
+  addField(i,tool,defaultRect(tool,pointOn(i,{clientX:s.left+s.width/2,clientY:s.top+s.height/2}),f));
+}
+function again(){
+  const n=chosen(),i=e.sel?.i;
+  if(n?.type!=='field')return;
+  const c=copyField(n,e.host.pages()[i],e.host.sheets[i],e.host.frames[i]);
+  add(i,c);select(i,c.id);
+}
+async function convert(){
+  const mine=e;
+  if(!await convertFields()||e!==mine)return;
+  e.inFile=false;
+  paintAll();e.host.designed();showBar();e.host.changed();
+  toast('檔案原有的欄位現在可以移動、修改和刪除');
+}
+function openSettings(i,id,fresh=false){
+  closeCard();
+  const n=notesOf(i).find(x=>x.id===id),f=e.host.frames[i];
+  if(!n||!f)return;
+  const card=makeCard(i,mapBox(noteMatrix(n,f.view),n.rect),'#2563EB',settingsHtml(n),false,'欄位設定');
+  // A new list and its choices are one step for 復原.
+  e.card={el:card,settings:{n,fresh}};
+  card.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches('input')&&!ev.isComposing){ev.preventDefault();closeCard();e.host.scroll.focus({preventScroll:true})}});
+  const first=card.querySelector(n.kind==='choice'&&fresh?'textarea':'input');first.focus({preventScroll:true});first.select();
+}
 
 // ---------- 便利貼 ----------
 function addMemo(i,x,y){
@@ -490,10 +579,10 @@ export function showCard(i,box,text){
   const card=makeCard(i,box,'#FDE047','<p tabindex="0"></p>',false),p=card.querySelector('p');
   p.textContent=text;e.card={el:card};p.focus({preventScroll:true});
 }
-function makeCard(i,[x,y,w],color,body,own){
+function makeCard(i,[x,y,w],color,body,own,title='便利貼'){
   const sheet=e.host.sheets[i],s=e.host.scroll,z=sheet.offsetWidth/e.host.frames[i].W,card=document.createElement('div');
-  card.className='note-card';card.setAttribute('role','dialog');card.setAttribute('aria-label','便利貼');card.style.setProperty('--c',color);
-  card.innerHTML=`<header><b>便利貼</b>${own?`<button class="btn btn-ghost btn-icon" type="button" data-card="del" aria-label="刪除便利貼" title="刪除">${icon('trash',15)}</button>`:''}<button class="btn btn-ghost btn-icon" type="button" data-card="x" aria-label="關閉便利貼" title="關閉">${icon('x',15)}</button></header>${body}`;
+  card.className=`note-card${own||title==='便利貼'?'':' for-field'}`;card.setAttribute('role','dialog');card.setAttribute('aria-label',title);card.style.setProperty('--c',color);
+  card.innerHTML=`<header><b>${title}</b>${own?`<button class="btn btn-ghost btn-icon" type="button" data-card="del" aria-label="刪除便利貼" title="刪除">${icon('trash',15)}</button>`:''}<button class="btn btn-ghost btn-icon" type="button" data-card="x" aria-label="關閉${title}" title="關閉">${icon('x',15)}</button></header>${body}`;
   card.querySelector('[data-card=x]').onclick=()=>{closeCard();s.focus({preventScroll:true})};
   card.onkeydown=ev=>{if(ev.key==='Escape'&&!ev.isComposing){ev.preventDefault();ev.stopPropagation();closeCard();s.focus({preventScroll:true})}};
   s.querySelector('.vw-pages').append(card);
@@ -505,7 +594,9 @@ function makeCard(i,[x,y,w],color,body,own){
 function closeCard(){
   const c=e?.card;
   if(!c)return;
-  e.card=null;c.el.remove();
+  e.card=null;
+  if(c.settings&&applySettings(c.el,c.settings.n,c.settings)){paintAll();showBar();e.host.changed()}
+  c.el.remove();
   if(!c.t)return;
   const text=foldRadicals(c.t.value).trim(),n=notesOf(c.i).find(x=>x.id===c.id);
   if(!n)return;
@@ -517,7 +608,7 @@ function closeCard(){
 // ---------- the list in the side panel ----------
 // Every note of the document in reading order: [{i, id, type, text}].
 export function listNotes(pages,frames){
-  return pages.flatMap((p,i)=>(p.notes||[]).map(n=>{
+  return pages.flatMap((p,i)=>(p.notes||[]).filter(n=>n.type!=='field').map(n=>{
     const b=frames[i]?mapBox(noteMatrix(n,frames[i].view),noteBox(n)):null;
     return {i,id:n.id,type:n.type,text:(n.text||'').replace(/\s+/g,' ').trim(),color:n.color,box:b,y:b?b[1]:0};
   }).sort((a,b)=>a.y-b.y));
@@ -566,6 +657,7 @@ export function onNoteKey(ev){
     openCard(+g.closest('.vw-page').dataset.i,g.dataset.id);return true;
   }
   if(mod&&!ev.altKey&&(k==='z'||k==='y')){step(k==='z'&&!ev.shiftKey);return true}
+  if(mod&&!ev.altKey&&k==='d'&&n?.type==='field'){again();return true}
   if(mod||ev.altKey)return false;
   if(k==='escape'){
     if(e.press)cancelPress();
@@ -578,7 +670,7 @@ export function onNoteKey(ev){
   if(k==='delete'||k==='backspace'){remove();return true}
   // Buttons of the bar keep their own keys.
   if(ev.target.closest?.('button'))return false;
-  if((k==='enter'||k==='f2')&&(n.type==='text'||n.type==='memo')){editChosen();return true}
+  if((k==='enter'||k==='f2')&&(n.type==='text'||n.type==='memo'||n.type==='field')){editChosen();return true}
   const d={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];
   if(d&&canMove(n)){
     const by=ev.shiftKey?10:1,now=Date.now(),f=e.host.frames[e.sel.i];

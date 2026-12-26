@@ -1,5 +1,5 @@
 import {getPDF} from './core.js';
-import {multiply} from './pdf-geometry.js';
+import {applyMatrix,invert,multiply} from './pdf-geometry.js';
 import {LINE,drawText,layoutText,measureText,drawNotes} from './notes.js';
 
 // Fields of a PDF form: where they are, what is in them, and how a value is laid out.
@@ -36,7 +36,7 @@ async function readFields(file,index){
     if(W<1||H<1)continue;
     // From the field's own corner (points, x right and y down as its text runs) to the page.
     const m={0:[1,0,0,-1,x1,y2],90:[0,1,1,0,x1,y1],180:[-1,0,0,1,x2,y1],270:[0,-1,-1,0,x2,y2]}[rot]||[1,0,0,-1,x1,y2];
-    out.push({id:a.id,name:a.fieldName,kind,m,w:rot%180?H:W,h:rot%180?W:H,value:valueOf(kind,a),readOnly:!!a.readOnly,label:labelOf(kind,a),
+    out.push({id:a.id,name:a.fieldName,kind,m,w:rot%180?H:W,h:rot%180?W:H,value:valueOf(kind,a),readOnly:!!a.readOnly,required:!!a.required,label:labelOf(kind,a),
       multi:!!a.multiLine,maxLen:a.maxLen||0,comb:!!a.comb,password:!!a.password,align:a.textAlignment||0,size:look.fontSize||0,color:hex(look.fontColor)||'#000000',
       bg:hex(a.backgroundColor),border:hex(a.borderColor),line:a.borderColor?a.borderStyle?.width??1:0,
       on:kind==='check'?a.exportValue:kind==='radio'?a.buttonValue:'',options:a.options||[],many:!!a.multiSelect,combo:!!a.combo,custom:kind==='choice'&&!!a.combo&&!!(a.fieldFlags&(1<<18))});
@@ -46,7 +46,7 @@ async function readFields(file,index){
 // A round button is named after its group and its own choice.
 function labelOf(kind,a){
   const base=a.alternativeText||a.fieldName;
-  if(kind!=='radio')return base;
+  if(kind!=='radio'||base.includes('：'))return base;
   let own=String(a.buttonValue??'');
   // Some programs write Chinese choices as UTF-8, which arrives one byte at a time.
   try{own=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(own,c=>{if(c.charCodeAt(0)>255)throw 0;return c.charCodeAt(0)}))}catch{}
@@ -57,6 +57,24 @@ function valueOf(kind,a){
   if(kind==='choice')return a.multiSelect?[].concat(v??[]):String([].concat(v??'')[0]??'');
   if(kind==='text')return v==null?'':String(v);
   return v==null||v===''?'Off':String(v);
+}
+// Fields made here (fields-edit.js) are notes of the page; `page.mine`: those of the file were
+// turned into notes as well, so they can be moved and changed.
+export function fieldOf(n){
+  // In points of the source page, also when the page was shown larger or smaller.
+  const s=Math.hypot(n.m[0],n.m[1])||1,[x,y,w,h]=n.rect,at=multiply(n.m,[1,0,0,1,x,y]),{rect:_,type:__,...rest}=n;
+  return {...rest,m:[at[0]/s,at[1]/s,at[2]/s,at[3]/s,at[4],at[5]],w:w*s,h:h*s,size:n.size*s,line:n.border?n.line*s:0,own:true};
+}
+export function ownFields(page){
+  const list=(page.notes||[]).filter(n=>n.type==='field');
+  if(!list.length)return list;
+  // In reading order, for Tab here and in other programs.
+  const back=invert(list[0].m),spot=n=>applyMatrix(multiply(back,n.m),n.rect[0],n.rect[1]+n.rect[3]/2),at=new Map(list.map(n=>[n,spot(n)]));
+  return [...list].sort((a,b)=>{const [p,q]=[at.get(a),at.get(b)];return Math.abs(p[1]-q[1])>6?p[1]-q[1]:p[0]-q[0]}).map(fieldOf);
+}
+export async function fieldsOf(page,{own=true}={}){
+  const file=await pageFields(page.file,page.sourceIndex);
+  return Object.assign([...(page.mine?[]:file),...(own?ownFields(page):[])],{buttons:file.buttons||[]});
 }
 export const fieldValue=(page,f)=>page.fill&&Object.hasOwn(page.fill,f.name)?page.fill[f.name]:f.value;
 export const isChanged=(page,f)=>!!page.fill&&Object.hasOwn(page.fill,f.name)&&String(page.fill[f.name])!==String(f.value);
@@ -87,10 +105,12 @@ export function layoutField(f,value,measure=measureText){
 export const CHECK=[[.2,.55],[.42,.76],[.8,.26]];  // the check mark, as parts of the field's width and height
 
 // Draw the fields of a page with what is in them; `view` as for drawNotes.
-export async function drawFields(g,page,view){
-  for(const f of await pageFields(page.file,page.sourceIndex)){
+export async function drawFields(g,page,view,o){
+  for(const f of await fieldsOf(page,o)){
     const value=fieldValue(page,f);
     g.save();g.transform(...multiply(view,f.m));
+    // Hides the box that is printed under it.
+    if(f.cover){g.fillStyle='#fff';g.fillRect(0,0,f.w,f.h)}
     g.beginPath();
     if(f.kind==='radio')g.ellipse(f.w/2,f.h/2,f.w/2-f.line/2,f.h/2-f.line/2,0,0,7);else g.rect(f.line/2,f.line/2,f.w-f.line,f.h-f.line);
     if(f.bg){g.fillStyle=f.bg;g.fill()}
@@ -113,7 +133,8 @@ export async function drawFields(g,page,view){
 //
 // Boxes and buttons come from PDF.js as pictures of their own (annotationCanvasMap); without the
 // map every box would be drawn ticked.
-export const fieldMode=(page,without=!!page.fill)=>without?{annotationMode:2,annotationCanvasMap:new Map()}:{annotationMode:1};
+const drawnHere=page=>!!(page.fill||page.mine||page.notes?.some(n=>n.type==='field'));
+export const fieldMode=(page,without=drawnHere(page))=>without?{annotationMode:2,annotationCanvasMap:new Map()}:{annotationMode:1};
 // Buttons are not fields to fill in, so they are put back.
 export async function drawButtons(g,page,view,mode){
   for(const b of (await pageFields(page.file,page.sourceIndex)).buttons||[]){
@@ -125,6 +146,6 @@ export async function drawButtons(g,page,view,mode){
 // `mode`: what fieldMode gave for this drawing.
 export async function drawMarks(g,page,view,mode){
   if(!page)return;
-  if(page.fill){await drawButtons(g,page,view,mode);await drawFields(g,page,view)}
+  if(drawnHere(page)){await drawButtons(g,page,view,mode);await drawFields(g,page,view)}
   await drawNotes(g,page.notes,view);
 }

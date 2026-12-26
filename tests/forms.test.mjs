@@ -3,7 +3,7 @@ import test from 'node:test';
 import pdfLib from 'pdf-lib';
 
 globalThis.PDFLib = pdfLib;
-const { layoutField, shownText, isOn, isChanged, fieldValue, emptyValue } = await import('../js/forms.js');
+const { layoutField, shownText, isOn, isChanged, fieldValue, emptyValue, ownFields } = await import('../js/forms.js');
 const { takeFields } = await import('../js/forms-pdf.js');
 
 const wide = s => [...s].reduce((n, c) => n + (/[\u2E80-\uFFEF]/.test(c) ? 1 : 0.5), 0);
@@ -32,6 +32,14 @@ test('values: lists show their text, boxes are on for their own value, changes a
   assert.equal(isChanged({}, list), false); assert.equal(isChanged({ fill: { y: '1' } }, list), false); assert.equal(isChanged({ fill: { y: '3' } }, list), true);
   assert.equal(fieldValue({ fill: { other: 'x' } }, list), '1');
   assert.deepEqual([emptyValue(list), emptyValue({ kind: 'check' }), emptyValue({ kind: 'choice', many: true })], ['', 'Off', []]);
+});
+
+test('fields made here: in points of the source page, in reading order', () => {
+  // Made while the 500 × 700 page was shown at half its size (加工: 頁面尺寸), y down.
+  const m = [2, 0, 0, -2, 0, 700], note = (id, rect) => ({ id, type: 'field', kind: 'text', name: id, size: 12, line: 1, border: '#000000', m, rect });
+  const list = ownFields({ notes: [note('c', [10, 100, 50, 10]), { type: 'box', m }, note('b', [90, 21, 50, 10]), note('a', [10, 20, 50, 10])] });
+  assert.deepEqual(list.map(f => f.name), ['a', 'b', 'c']);
+  assert.deepEqual([list[0].m, list[0].w, list[0].h, list[0].size], [[1, 0, 0, -1, 20, 660], 100, 20, 24]);
 });
 
 test('fields are taken off a page; links and signature fields stay', async () => {
