@@ -1,5 +1,5 @@
 import {openPdf,closePdf} from './core.js';
-import {buildOrganizerPdf} from './organize-export-fix.js';
+import {buildPages} from './build-pages.js';
 import {APPLY_ORDER,applyOp,opPlaces} from './ops.js';
 import {buildCompressedPdf} from './compress.js';
 import {cleanMetadata} from './metadata.js';
@@ -25,7 +25,7 @@ const pad=(n,w=2)=>String(n).padStart(w,'0');
 
 // Pages as one PDF (1-up, as viewers show them), then the switched-on 加工 in order.
 export async function processPages(pages,ops,{normalize=true,withOps=true,offset=0,total,ids,photo}={}){
-  const base=await buildOrganizerPdf({pages,mode:1,normalize,photo});
+  const base=await buildPages({pages,mode:1,normalize,photo});
   let bytes=base.bytes,places=base.places;
   if(withOps){
     const ctx={offset,total:total??pages.length,ids:ids??pages.map(p=>p.id)};
@@ -38,7 +38,7 @@ async function nUp(bytes,{layout,orientation,gap,margin}){
   const file=new File([bytes],'pages.pdf',{type:'application/pdf',lastModified:0});
   const count=(await PDFLib.PDFDocument.load(bytes)).getPageCount();
   const pages=Array.from({length:count},(_,i)=>({file,sourceIndex:i,rotation:0,mirror:'none',keep:true}));
-  return buildOrganizerPdf({pages,mode:Number(layout),orientation,gap:Number(gap)||0,margin:Number(margin)||0});
+  return buildPages({pages,mode:Number(layout),orientation,gap:Number(gap)||0,margin:Number(margin)||0});
 }
 
 async function withPdfjs(bytes,fn){
@@ -196,7 +196,7 @@ export async function previewPage(page,ops,{index=0,total=1,ids=[],normalize=tru
   const f=page.file,key=[f.name,f.size,f.lastModified,page.sourceIndex,page.rotation||0,page.mirror||'none',normalize,photo.page,photo.size,photo.strip].join('|');
   let bytes=previewBases.get(key);
   if(!bytes){
-    bytes=(await buildOrganizerPdf({pages:[page],mode:1,normalize,photo,fields:true})).bytes;
+    bytes=(await buildPages({pages:[page],mode:1,normalize,photo,fields:true})).bytes;
     previewBases.set(key,bytes);
     if(previewBases.size>8)previewBases.delete(previewBases.keys().next().value);
   }

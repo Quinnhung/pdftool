@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import pdfLib from 'pdf-lib';
-import { addPdf, choose, closePanel, dropFiles, exportFile, installHelpers, makePdfBytes, makePngBytes, makeSolidPng, openApp, openPanel, pdfInfo, zipFiles } from './helpers.mjs';
+import { addPdf, choose, closePanel, dropFiles, exportFile, installHelpers, makePngBytes, makeSolidPng, openApp, openPanel, pdfInfo, zipFiles } from './helpers.mjs';
 
 // 輸出: one format at a time, with the few options it needs.
 

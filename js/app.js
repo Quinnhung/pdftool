@@ -3,7 +3,7 @@ import {icon} from './icons.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
-export const APP_VERSION='V4.9.0';
+export const APP_VERSION=__APP_VERSION__; // from package.json (vite.config.js)
 const ACCEPT='application/pdf,image/jpeg,image/png';
 
 let enginePromise,sortablePromise,workspacePromise,viewerPromise,comparePromise;
@@ -82,7 +82,7 @@ function renderHome(app){
     <ol class="steps" aria-label="使用步驟">${['放進來','整理頁面','加工','輸出'].map((n,i)=>`<li><span class="num">${i+1}</span>${n}${i<3?`<span class="chev">${icon('chevRight',14)}</span>`:''}</li>`).join('')}</ol>
     <h3>或從想做的事開始</h3>
     <div class="tasks">${TASKS.map(t=>`<button class="task" type="button" data-task="${t.id}"><span class="task-icon">${icon(t.icon)}</span><span><b>${t.name}</b><small>${t.desc}</small></span></button>`).join('')}</div>
-    <button id="compare" class="task-wide" type="button"><span class="task-icon">${icon('compare')}</span><span><b>比較兩份 PDF <em>新</em></b><small>放進舊版和新版，標出文字改了哪裡，還能存成 Excel 差異清單</small></span>${icon('chevRight')}</button>
+    <button id="compare" class="task-wide" type="button"><span class="task-icon">${icon('compare')}</span><span><b>比較兩份 PDF</b><small>放進舊版和新版，標出文字改了哪裡，還能存成 Excel 差異清單</small></span>${icon('chevRight')}</button>
     <p class="home-foot">捷徑只是先幫你選好輸出方式，進去後一樣可以整理頁面、加上其他加工。支援 PDF、JPG、PNG。</p>
   </section>`;
   $('#drop').onclick=()=>openPicker(ACCEPT,{read:isDesktopApp()});
@@ -127,36 +127,23 @@ export async function addFiles(files,{unread=[],read=false}={}){
   if(parts.length)toast(parts.join('；'),{kind:failed.length?'error':'info'});
 }
 
+// The short version. Everything else is on a page of its own (guide/), which opens in a new tab so
+// that a document being worked on stays open.
 function openHelp(){
   const d=document.createElement('dialog');
   d.className='dialog';
   d.setAttribute('aria-labelledby','helpTitle');
   d.innerHTML=`<div class="dialog-body">
     <h3 id="helpTitle">怎麼使用</h3>
-    <ol><li><b>放進來</b>：拖放或選擇 PDF、JPG、PNG，可以一次加入多個。手機拍的照片會自動轉正。</li><li><b>整理頁面</b>：點選頁面後可以旋轉、刪除、排除；拖曳可以調整順序。</li><li><b>加工</b>：需要時加上頁碼、浮水印、頁面尺寸、裁切或清除文件資訊，可以隨時關掉；浮水印和裁切範圍可以直接在預覽上拖曳。縮圖會顯示加工後的樣子。</li><li><b>輸出</b>：選擇 PDF、拆成多個 PDF、圖片、文字或內嵌圖片，然後下載。有照片時可以選頁面大小和畫質，預設會移除拍攝地點等隱藏資訊。</li></ol>
-    <p class="hint">手機和平板上，「加工」和「輸出」在畫面底部，點一下會從下方打開。</p>
-    <h3>檢視和編輯</h3>
-    <p>畫面上方可以切換。「檢視」連續看整份文件，看到的就是加工後的樣子，可以選取和複製文字、搜尋、看目錄、點連結和列印；「編輯」整理頁面、加工和輸出。兩邊是同一份文件，切換時會停在同一頁。</p>
-    <h3>標註</h3>
-    <p>在「檢視」按「標註」，可以打字、用螢光筆、底線和刪除線、畫線條、箭頭和方框，貼便利貼，或放上簽名和印章。用「選取」點一下標註，可以拖曳、改顏色或刪除；打字時按住文字下方的藍色按鈕也可以拖曳。側邊欄的「標註」會列出全部標註，點一下就跳過去。頁面之後旋轉、排序或複製，標註會跟著走。</p>
-    <p>下載後，螢光筆類、線條、方框和便利貼可以在別的 PDF 軟體裡再改；文字和簽名會固定在頁面上。簽名只有勾選「記住」才會留在這台裝置，不會上傳；圖片簽名不等於有法律效力的電子簽章。</p>
-    <h3>填寫表單</h3>
-    <p>PDF 本身有欄位的話，在「檢視」會出現藍底欄位，點一下就能填，按 <kbd>Tab</kbd> 到下一個。下載後欄位還在，之後可以再改。沒有欄位的表單，可以用「標註」的「文字」填寫，或照下面的方法加上欄位。自動加總這類計算不會執行；有密碼保護的表單，填好的內容會固定在頁面上。</p>
-    <h3>製作表單</h3>
-    <p>打開一般的 PDF，在「檢視」按「標註」，再按「表單欄位」。選文字欄、勾選框、單選或下拉選單，在頁面上拖出範圍；在表格的格子裡點一下，欄位會自動貼滿那一格。名稱會從旁邊的文字帶入，選取欄位後按「設定」可以修改。下載後，其他人用 Edge、Chrome 或 Acrobat Reader 就能填寫。要改以前做好的表單，按「修改檔案原有的欄位」。</p>
-    <h3>比較兩份 PDF</h3>
-    <p>在首頁按「比較兩份 PDF」，放進舊版和新版，會逐字比較並列出修改、新增和刪除的地方；點一處，兩邊會一起捲到那裡。可以下載成 Excel 差異清單。頁首、頁尾、頁碼、空白、全形半形和英文大小寫預設不算差異，可以在「比較設定」改。只比較文字，圖片、版面和掃描檔無法比較。</p>
-    <h3>儲存</h3>
-    <p>電腦版的 Edge 和 Chrome 下載時會詢問要存到哪裡、用什麼檔名；其他瀏覽器會存到「下載」資料夾。PDF 原本的目錄和連結會保留，指向已刪除頁面的會移除。</p>
-    <h3>快速鍵</h3>
-    <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li><li>檢視時：<kbd>←</kbd> <kbd>→</kbd> 換頁，<kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> 縮放（或按住 <kbd>Ctrl</kbd> 滾動滑鼠），<kbd>Ctrl</kbd> + <kbd>0</kbd> 恢復原本大小</li><li>檢視時：<kbd>Ctrl</kbd> + <kbd>F</kbd> 搜尋，<kbd>Ctrl</kbd> + <kbd>P</kbd> 列印，<kbd>Ctrl</kbd> + <kbd>A</kbd> 再按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 複製全部文字</li><li>標註時：<kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，方向鍵移動選取的標註，<kbd>Delete</kbd> 刪除，<kbd>Esc</kbd> 回到「選取」</li></ul>
-    <h3>裝成電腦的 App</h3>
-    <ul><li><b>安裝</b>：用電腦版 Edge 或 Chrome 開啟本站，按網址列右邊的安裝圖示。</li><li><b>直接開 PDF</b>：在 PDF 檔上按右鍵，從「開啟檔案」選擇「Qu's PDF 工作台」；第一次會問是否開啟，請按「開啟」或「允許」。檔案會先用「檢視」打開，要改再按「編輯」。每次開啟都是新的視窗，不會混進正在編輯的文件。</li><li><b>更新</b>：App 和網站是同一個版本，網站更新後 App 會自動跟著更新。</li></ul>
-    <p class="hint">檔案只在這台裝置上處理，不會上傳。開過一次後，沒有網路也能使用。</p>
+    <ol><li><b>放進來</b>：拖放或選擇 PDF、JPG、PNG，可以一次放多個。</li><li><b>整理頁面</b>：點選頁面後可以旋轉、刪除或排除；拖曳可以調整順序。</li><li><b>加工</b>：需要時再加頁碼、浮水印、頁面尺寸、裁切，或清除文件資訊。</li><li><b>輸出</b>：下載成 PDF、拆成多個 PDF、圖片或文字。</li></ol>
+    <h3>還可以做什麼</h3>
+    <ul><li><b>檢視和標註</b>：從畫面上方切換到「檢視」，可以搜尋、列印、打字、畫重點、簽名，以及填寫和製作表單。</li><li><b>比較兩份 PDF</b>：在首頁下方，列出新舊版改了哪裡。</li></ul>
+    <p class="hint">檔案只在這台裝置上處理，不會上傳。</p>
     <p class="hint">Qu's PDF 工作台 ${APP_VERSION}</p>
-  </div><form method="dialog" class="dialog-foot"><button class="btn btn-primary">知道了</button></form>`;
+  </div><form method="dialog" class="dialog-foot"><a class="btn btn-secondary" href="./guide/" target="_blank" rel="noopener">詳細說明</a><button class="btn btn-primary">知道了</button></form>`;
   d.addEventListener('close',()=>d.remove(),{once:true});
   document.body.append(d);d.showModal();
+  d.querySelector('button').focus();
 }
 
 function readTheme(){try{const v=localStorage.getItem('qpdf-theme');if(v==='dark'||v==='light')return v==='dark'}catch{}return !!window.matchMedia?.('(prefers-color-scheme: dark)').matches}

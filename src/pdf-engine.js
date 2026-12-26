@@ -1,8 +1,7 @@
 let pdfjsPromise;
 let pdfLibPromise;
 
-// V3.0.3: this module is itself loaded only on demand. Keep each heavy
-// dependency cached after its first real use so subsequent operations reuse it.
+// Loaded only once a file is opened (js/app.js). Each engine is kept after its first use.
 export function loadPdfJs() {
   // pdf.js publishes globalThis.pdfjsLib while its module runs. Fetch the worker URL first so the
   // worker is configured in the same step, before anything can see a half-ready engine.

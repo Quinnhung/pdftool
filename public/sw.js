@@ -1,5 +1,7 @@
-const CACHE_NAME = 'qu-pdf-workspace-v4.9.0-s30';
-const APP_SHELL = './';
+const CACHE_NAME = 'qu-pdf-workspace-v4.9.1-s31';
+const APP_SHELL = './', GUIDE = './guide/';
+// Without a network, for those who never opened the guide with one.
+const noGuide = () => new Response('<!doctype html><html lang="zh-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>詳細說明</title><p style="max-width:32em;margin:3em auto;padding:0 1em;font:16px/1.8 sans-serif">現在沒有網路。詳細說明要先在有網路的時候打開過一次，之後離線才看得到。</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -31,19 +33,19 @@ self.addEventListener('fetch', event => {
   ) return;
 
   if (request.mode === 'navigate') {
+    // Kept for use without a network: the app's own start page, and the guide. Never error or other pages.
+    const scope = new URL(self.registration.scope).pathname;
+    const isShell = url.pathname === scope || url.pathname === scope + 'index.html', isGuide = url.pathname === scope + 'guide/';
     event.respondWith(
       fetch(request)
         .then(response => {
-          // Only the app's own start page may replace the cached shell (not error or other pages).
-          const scope = new URL(self.registration.scope);
-          const isShell = url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html';
-          if (response.ok && isShell) {
+          if (response.ok && (isShell || isGuide)) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(APP_SHELL, copy));
+            caches.open(CACHE_NAME).then(cache => cache.put(isGuide ? GUIDE : APP_SHELL, copy));
           }
           return response;
         })
-        .catch(() => caches.match(APP_SHELL))
+        .catch(() => isGuide ? caches.match(GUIDE).then(page => page || noGuide()) : caches.match(APP_SHELL))
     );
     return;
   }

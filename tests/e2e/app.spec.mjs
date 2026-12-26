@@ -211,14 +211,19 @@ test('theme choice is kept after a reload', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(!dark);
 });
 
-test('說明 shows the steps, the shortcuts and the version', async ({ page }) => {
+test('說明 shows the main points, the version and the way to the guide', async ({ page }) => {
   await openApp(page, { engine: false });
   await page.locator('#help').click();
   const dialog = page.locator('dialog[open]');
   await expect(dialog).toContainText('怎麼使用');
-  await expect(dialog).toContainText('Delete');
-  await expect(dialog).toContainText('裝成電腦的 App');
+  await expect(dialog).toContainText('比較兩份 PDF');
   await expect(dialog).toContainText(/V\d+\.\d+\.\d+/);
+  // Short enough to need no scrolling, also on a phone.
+  expect(await dialog.evaluate(d => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(0);
+  // A page of its own: the document being worked on stays open.
+  const [guide] = await Promise.all([page.waitForEvent('popup'), dialog.getByRole('link', { name: '詳細說明' }).click()]);
+  await expect(guide).toHaveURL(/\/guide\/$/);
+  await expect(guide.locator('h1')).toHaveText('詳細說明');
   await dialog.getByRole('button', { name: '知道了' }).click();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
