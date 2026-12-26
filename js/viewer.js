@@ -9,6 +9,9 @@ import {addNavigation} from './navigation.js';
 import {foldRadicals,itemsToText} from './text-extract.js';
 import {indexPage,findInPage,matchParts,snippet} from './viewer-text.js';
 import {printPages} from './viewer-print.js';
+import {multiply,mirrorMatrix} from './pdf-geometry.js';
+import {notesStamp,viewOfPlace,drawNotes} from './notes.js';
+import * as notes from './notes-edit.js';
 
 // 檢視: read the whole document, page after page, the way it will be downloaded.
 // Only the pages near the screen are drawn; the others are empty sheets of the right size.
@@ -23,8 +26,8 @@ const THUMB=[104,140];
 let v=null;                      // the open viewer, null while 整理頁面 or the home screen is shown
 let keysBound=false;
 // The document after 加工. Kept while switching to 整理頁面 and back, as long as nothing changed.
-const look={key:'',doc:null,index:new Map()};
-export function dropLook(){const d=look.doc;look.key='';look.doc=null;look.index=new Map();if(d)closePdf(d)}
+const look={key:'',doc:null,index:new Map(),places:[]};
+export function dropLook(){const d=look.doc;look.key='';look.doc=null;look.index=new Map();look.places=[];if(d)closePdf(d)}
 
 const compact=()=>matchMedia('(max-width:1023px)').matches;
 const pad=()=>compact()?12:24;
@@ -34,7 +37,7 @@ const readSide=()=>{try{return localStorage.getItem('qpdf-side')!=='0'}catch{ret
 export function mount(app,ctx){
   unmount();
   const pages=keptPages(state.docs);
-  v={ctx,pages,tab:'thumbs',texts:new Map(),find:{query:'',list:[],at:-1,token:0},sizes:pages.map(()=>null),guess:A4,cur:0,zoom:1,mode:'auto',side:readSide()&&!compact(),
+  v={ctx,pages,tab:'thumbs',texts:new Map(),find:{query:'',list:[],at:-1,token:0},sizes:pages.map(()=>null),frames:pages.map(()=>null),guess:A4,cur:0,zoom:1,mode:'auto',side:readSide()&&!compact(),
     near:new Set(),nearThumbs:new Set(),queue:0,busy:null,token:{},tops:[],setTop:-1,frame:0,cleanup:[]};
   app.innerHTML='';
   const root=v.root=document.createElement('div');
@@ -57,10 +60,14 @@ export function mount(app,ctx){
   v.scroll=root.querySelector('#vwScroll');v.sideEl=root.querySelector('#vwThumbs');
   v.sheets=[...root.querySelectorAll('.vw-page')];
   root.querySelectorAll('.vw-tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
-  buildThumbs();buildFind();buildTools();bindScroll();bindSelection();
+  buildThumbs();buildFind();
+  notes.attach({root,scroll:v.scroll,sheets:v.sheets,frames:v.frames,pages:()=>v.pages,frame:frameOf,current:()=>v.cur,changed:notesChanged,render:refresh});
+  buildTools();bindScroll();bindSelection();
   v.cur=startPage(pages);
   layout();goTo(v.cur);
   observe();
+  // Known before measuring, so a processed copy that is still good also gives the sizes.
+  v.key=lookKey({photos:true});
   measure();
   syncLook();
   v.scroll.focus({preventScroll:true});
@@ -68,6 +75,7 @@ export function mount(app,ctx){
 
 export function unmount(){
   if(!v)return;
+  notes.close();notes.detach();
   const old=v;v=null;
   old.cleanup.forEach(f=>f());
   cancelAnimationFrame(old.frame);
@@ -93,7 +101,7 @@ function buildTools(){
   t.innerHTML=`${b('vwSideBtn','sidebar','側邊欄：縮圖、目錄、搜尋')}<span class="vw-sep"></span>
     ${b('vwPrev','chevLeft','上一頁')}<label class="vw-num"><input id="vwPage" class="input tnum" inputmode="numeric" autocomplete="off" aria-label="頁碼，共 ${n} 頁" value="1"><span class="tnum" aria-hidden="true">/ ${n}</span></label>${b('vwNext','chevRight','下一頁')}<span class="vw-sep wide"></span>
     ${b('vwOut','minus','縮小','wide')}<output id="vwZoom" class="tnum wide" aria-label="縮放比例"></output>${b('vwIn','plus','放大','wide')}${b('vwWidth','fitWidth','符合寬度','wide')}${b('vwWhole','fitPage','符合整頁','wide')}<span class="vw-sep"></span>
-    ${b('vwFindBtn','search','搜尋（Ctrl+F）')}${b('vwPrint','print','列印（Ctrl+P）','wide')}${b('vwFull','expand','全螢幕')}
+    <button id="vwNotes" class="btn btn-ghost" type="button" aria-label="標註" title="標註：打字、螢光筆、簽名">${icon('pen')}<span>標註</span></button>${b('vwFindBtn','search','搜尋（Ctrl+F）')}${b('vwPrint','print','列印（Ctrl+P）','wide')}${b('vwFull','expand','全螢幕')}
     <button id="vwSave" class="btn btn-primary" type="button" hidden>${icon('download',16)}<span>下載</span></button>`;
   t.hidden=false;
   $('#vwSideBtn').onclick=()=>{v.side=!v.side;if(!compact())try{localStorage.setItem('qpdf-side',v.side?'1':'0')}catch{}showSide()};
@@ -103,6 +111,7 @@ function buildTools(){
   $('#vwIn').onclick=()=>step(1);
   $('#vwWidth').onclick=()=>fit('width');
   $('#vwWhole').onclick=()=>fit('page');
+  $('#vwNotes').onclick=()=>notes.isNoting()?notes.close():openNotes();
   $('#vwFindBtn').onclick=openFind;
   $('#vwPrint').onclick=print;
   const input=$('#vwPage');
@@ -140,6 +149,7 @@ function showSaved(){
   btn.disabled=isExporting();
 }
 async function save(){
+  notes.finishTyping();
   const mine=v,btn=$('#vwSave'),text=btn.querySelector('span');
   await exportDocument({onStart(){btn.disabled=true;btn.setAttribute('aria-busy','true');text.textContent='處理中…'}});
   if(v!==mine)return;
@@ -168,7 +178,7 @@ function layout(){
     y+=H+GAP;
     return top;
   });
-  showZoom();
+  showZoom();notes.refit();
 }
 // Where the middle of the screen (or `at`, measured from its top) is: a page and how far down that page.
 function anchor(at=v.scroll.clientHeight/2){
@@ -237,6 +247,7 @@ function bindScroll(){
     const full=inFullscreen(),btn=$('#vwFull'),label=full?'離開全螢幕':'全螢幕';
     document.documentElement.classList.toggle('vw-full',full);
     btn.innerHTML=icon(full?'shrink':'expand');btn.setAttribute('aria-label',label);btn.title=label;
+    if(full)notes.close();
     if(full){v.before={mode:v.mode,zoom:v.zoom};v.mode='page'}
     else if(v.before){Object.assign(v,v.before);v.before=null}
     showSide();layout();goTo(v.cur);redrawSoon();
@@ -256,12 +267,14 @@ function bindScroll(){
 
 function onKey(e){
   if(!v?.scroll||document.querySelector('dialog[open]'))return;
+  const typing=e.target?.closest?.('input,textarea,select,[contenteditable="true"]');
+  if(!typing&&notes.onNoteKey(e)){e.preventDefault();return}
   // These two work from any field: the browser's own would search and print this screen instead.
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey){
     const run={f:openFind,p:print}[e.key.toLowerCase()];
     if(run){e.preventDefault();run();return}
   }
-  if(e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+  if(typing)return;
   const mod=e.ctrlKey||e.metaKey,k=e.key,s=v.scroll;
   if(e.altKey)return;
   if(mod){
@@ -292,6 +305,21 @@ async function source(i){
   if(isPhoto(p.file))return null;
   const doc=await getPDF(p.file);
   return {page:await doc.getPage(p.sourceIndex+1),doc,turn:p.rotation||0,mirror:p.mirror&&p.mirror!=='none'?p.mirror:'',from:'file'};
+}
+// From the source page to the page as shown at the size of `vp` (y down), without the mirroring
+// that is left to the style sheet: where the 標註 of page i go.
+function noteView(i,s,vp){
+  if(s.from==='file')return vp.transform;
+  const p=look.places[look.index.get(v.pages[i].id)];
+  return multiply([vp.width/p.width,0,0,vp.height/p.height,0,0],viewOfPlace(p));
+}
+function setFrame(i,s){
+  const vp=viewport(s,1),flip=mirrorMatrix(vp.width,vp.height,s.mirror||'none');
+  return v.frames[i]={from:s.from,W:vp.width,H:vp.height,view:multiply(flip,noteView(i,s,vp))};
+}
+async function frameOf(i){
+  const mine=v,s=await source(i).catch(()=>null);
+  return v===mine&&s?setFrame(i,s):null;
 }
 const viewport=(s,scale)=>s.page.getViewport({scale,rotation:normalizeAngle(s.page.rotate+s.turn)});
 
@@ -334,7 +362,7 @@ async function syncLook(){
     const doc=await openPdf(bytes);
     if(v!==mine){closePdf(doc);return}
     dropLook();
-    look.key=key;look.doc=doc;look.index=new Map(pages.map((p,i)=>[p.id,i]));
+    look.key=key;look.doc=doc;look.places=made.places;look.index=new Map(pages.map((p,i)=>[p.id,i]));
     lookNote();
     // The text may sit elsewhere now (page numbers added, pages cropped).
     v.texts.clear();
@@ -355,6 +383,7 @@ function observe(){
           set.delete(i);
           // Text that is selected stays, or copying across many pages would lose the middle.
           if(getSelection()?.containsNode?.(e.target,true)&&!getSelection().isCollapsed)continue;
+          if(set===v.near)notes.leavePage(i);
           (e.target.querySelector('.vw-thumb')||e.target).replaceChildren();
           delete e.target.dataset.drawn;delete e.target.dataset.text;
         }
@@ -372,7 +401,7 @@ function redrawSoon(ms=140){clearTimeout(v.queue);const mine=v;v.queue=setTimeou
 function wanted(i,thumb){
   const p=v.pages[i],ready=look.doc&&look.key===v.key,from=ready?'look':isPhoto(p.file)?'':'file';
   if(!from)return '';
-  if(thumb)return from;
+  if(thumb)return `${from}|${notesStamp(p)}`;
   return `${from}|${zoomAt(i).toFixed(4)}|${window.devicePixelRatio||1}`;
 }
 // One page at a time, the page being read first, then its neighbours, then the thumbnails.
@@ -395,6 +424,8 @@ async function pump(){
     if(s.mirror)c.style.transform=mirrorCss(s.mirror);
     job.task=s.page.render({canvasContext:c.getContext('2d'),viewport:vp});
     await job.task.promise;
+    if(v!==mine)return;
+    if(thumb)await drawNotes(c.getContext('2d'),v.pages[i].notes,noteView(i,s,vp));
     if(v!==mine||!(thumb?v.nearThumbs:v.near).has(i))return;
     const box=thumb?el.querySelector('.vw-thumb'):el;
     if(thumb){c.style.width=`${c.width/dpr}px`;c.style.height=`${c.height/dpr}px`}
@@ -424,6 +455,31 @@ function buildThumbs(){
   v.thumbs.forEach((t,i)=>{t.onclick=()=>{goTo(i);if(compact()){v.side=false;showSide()}}});
 }
 
+// ---------- 標註 ----------
+function openNotes(){
+  if(compact()&&v.side){v.side=false;showSide()}
+  if(inFullscreen())document.exitFullscreen().catch(()=>{});
+  notes.open();notesChanged();
+}
+function notesChanged(){
+  if(!v)return;
+  const b=$('#vwNotes'),on=notes.isNoting();
+  b.setAttribute('aria-pressed',String(on));b.classList.toggle('on',on);
+  showSaved();pump();
+}
+// After 復原 / 重做: the same pages only get their notes drawn again, so the place is kept.
+async function refresh(){
+  const next=keptPages(state.docs),how=p=>[p.id,p.rotation||0,p.mirror||'none'].join();
+  if(next.length===v.pages.length&&next.every((p,i)=>how(p)===how(v.pages[i]))){
+    v.pages=next;
+    v.frames.forEach((f,i)=>{if(f&&v.near.has(i))notes.paint(i)});
+    notesChanged();return;
+  }
+  const was=notes.isNoting();
+  await v.ctx.render();
+  if(was&&v?.scroll)openNotes();
+}
+
 // ---------- text and links on a page ----------
 async function dressPage(i,el,s,mine){
   const vp=viewport(s,1),content=await s.page.getTextContent();
@@ -440,6 +496,7 @@ async function dressPage(i,el,s,mine){
   const marks=document.createElement('div');marks.className='vw-marks';
   el.append(marks,shell);if(links)el.append(links);
   shell.divs=layer.textDivs;
+  setFrame(i,s);notes.paint(i);
   el.dataset.text=s.from;
   paintMarks(i);
 }
@@ -692,6 +749,7 @@ function paintMarks(i){
 
 // ---------- printing ----------
 function print(){
+  notes.finishTyping();
   const mine=v;
   printPages(v.pages.length,async i=>{
     if(v!==mine)throw new Error('文件已經關閉');
@@ -700,6 +758,6 @@ function print(){
     if(v!==mine)throw new Error('文件已經關閉');
     if(v.key&&look.key!==v.key)throw new Error('加工沒有完成，請先到「編輯」檢查設定');
     const s=await source(i);
-    return {page:s.page,base:viewport(s,1),at:scale=>viewport(s,scale),mirror:s.mirror?mirrorCss(s.mirror):''};
+    return {page:s.page,base:viewport(s,1),at:scale=>viewport(s,scale),mirror:s.mirror?mirrorCss(s.mirror):'',paint:(g,vp)=>drawNotes(g,v?.pages[i].notes,noteView(i,s,vp))};
   });
 }

@@ -223,6 +223,69 @@ button{cursor:pointer}
 .vw-full .vw-note{display:none}
 .vw-full .view-tools{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;padding:6px 8px;border-radius:14px;background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--border)}
 
+/* 標註 */
+.vw-page{isolation:isolate}
+.vw-notes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.vw-notes text{white-space:pre}
+.vw-notes .note-hl{mix-blend-mode:multiply}
+.vw[data-tool=cur] .note{pointer-events:auto;cursor:pointer;outline:none}
+.vw[data-tool=cur] .note:is(.note-text,.note-sign,.note-box,.note-line,.note-arrow){cursor:move;touch-action:none}
+.vw[data-tool=cur] .note :not(.note-grip):is([fill=none]){pointer-events:none}
+.vw[data-tool=cur] .note-grip{pointer-events:stroke}
+.vw[data-tool=text] .note-text{pointer-events:auto;cursor:text}
+.vw[data-tool=cur] .note:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.vw.noting .vw-links>*{pointer-events:none}
+.vw[data-tool=text] .vw-page{cursor:text}
+.vw:is([data-tool=hl],[data-tool=ul],[data-tool=st],[data-tool=line],[data-tool=arrow],[data-tool=box]) .vw-page{touch-action:none;cursor:crosshair}
+.vw.noting:not([data-tool=cur]) .textLayer :is(span,br){user-select:none;-webkit-user-select:none;cursor:inherit}
+.vw:is([data-tool=hl],[data-tool=ul],[data-tool=st]) .textLayer span{cursor:text!important}
+.note-ui{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;transform:scale(var(--total-scale-factor));pointer-events:none}
+.note-frame{position:absolute;box-sizing:border-box;outline:calc(2px/var(--total-scale-factor)) solid #2563EB}
+/* The grip is small, the area that can be grabbed is not. */
+.note-grab{position:absolute;width:calc(28px/var(--total-scale-factor));height:calc(28px/var(--total-scale-factor));transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.note-grab::after{content:'';box-sizing:border-box;width:40%;height:40%;background:#fff;border:calc(2px/var(--total-scale-factor)) solid #2563EB;border-radius:20%}
+.note-grab:is([data-grip=tl],[data-grip=br]){cursor:nwse-resize}
+.note-grab:is([data-grip=tr],[data-grip=bl]){cursor:nesw-resize}
+.note-grab[data-grip=w]{cursor:ew-resize}
+.note-typing textarea{position:absolute;left:0;top:0;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:rgba(255,255,255,.7);outline:6px solid #2563EB;outline-offset:8px;resize:none;overflow:hidden;transform-origin:0 0;pointer-events:auto;user-select:text;-webkit-user-select:text;color-scheme:only light}
+.note-bar{position:absolute;inset:0 0 auto 0;z-index:6;height:52px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 16px;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto}
+.vw.noting{padding-top:52px;box-sizing:border-box}
+.note-tools{display:flex;align-items:center;gap:2px}
+.note-tools button{height:38px;padding:0 10px;border:0;border-radius:10px;display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;background:transparent;color:var(--text-soft)}
+.note-tools button:hover{background:var(--surface-sunken)}
+.note-tools button[aria-pressed=true],.view-tools #vwNotes.on,.note-opts .btn[aria-pressed=true]{background:var(--accent-chip);color:var(--accent-chip-text);font-weight:700}
+.note-side{flex:1;display:flex;align-items:center;gap:2px}
+.note-acts{display:flex;align-items:center;gap:2px}
+@media (min-width:1024px){.noting #status{top:calc(var(--header-h) + 64px)}}
+.note-opts{display:flex;align-items:center;gap:2px;font-size:13px}
+.note-opts .btn-icon{width:36px;min-height:36px;padding:0}
+.note-opts output{min-width:24px;text-align:center}
+.note-colors{display:flex;gap:0;padding:0 4px}
+.note-colors button{width:34px;height:34px;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.note-colors button::after{content:'';width:22px;height:22px;box-sizing:border-box;border-radius:50%;background:var(--c);border:2px solid var(--surface);box-shadow:0 0 0 1px #94A3B8}
+.note-colors button[aria-checked=true]::after{box-shadow:0 0 0 2px var(--accent)}
+.vw-pages{position:relative}
+.note-float{position:absolute;z-index:4;padding:5px 7px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);white-space:nowrap}
+.note-float[hidden]{display:none}
+#vwNotes{min-height:36px;padding:0 12px}
+.sign-dialog{width:min(560px,calc(100vw - 24px))}
+.sign-kept{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 14px;padding:0}
+.sign-kept li{position:relative}
+.sign-kept li>button:first-child{width:150px;height:76px;padding:8px;border:1px solid var(--border-strong);border-radius:12px;background:#fff}
+.sign-kept li>button:first-child:hover{border-color:var(--accent)}
+.sign-kept img,.sign-drop img{max-width:100%;max-height:100%;object-fit:contain}
+.sign-kept .btn-icon{position:absolute;right:2px;top:2px;width:28px;min-height:28px;color:#334155}
+.sign-modes{margin-bottom:12px}
+.sign-modes button{flex:1}
+.sign-pad{position:relative;width:100%;height:170px;box-sizing:border-box;border:1px dashed #94A3B8;border-radius:12px;background:#fff;overflow:hidden}
+.sign-pad canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.sign-line{position:absolute;left:24px;right:24px;bottom:36px;height:1px;background:#CBD5E1;pointer-events:none}
+.sign-drop{display:flex;align-items:center;justify-content:center;padding:12px;color:#1D4ED8}
+.sign-row{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.sign-dialog .check{display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:14px}
+.sign-dialog .check input{margin-top:4px}
+.sign-dialog small{display:block;font-size:12px;color:var(--text-soft)}
+
 /* Page actions: shown only while pages are selected */
 .selbar{position:sticky;bottom:calc(var(--bar-h) + 16px);z-index:30;align-self:center;display:flex;align-items:center;gap:2px;padding:6px 8px 6px 14px;background:var(--ink);color:var(--ink-text);border-radius:14px;box-shadow:var(--shadow);flex-wrap:wrap;max-width:100%}
 .selbar .count{font-size:13px;padding-right:8px;border-right:1px solid #334155;margin-right:4px;white-space:nowrap}
@@ -438,6 +501,33 @@ dialog .toast{top:16px}
   /* Over the pages, so they keep their size. */
   .vw-side{position:absolute;inset:0 auto 0 0;z-index:5;box-shadow:var(--shadow)}
   .vw-note{right:12px;bottom:12px;max-width:calc(100% - 24px)}
+}
+@media (max-width:1240px){.note-tools button span{display:none}.note-tools button{width:38px;padding:0;justify-content:center}}
+@media (min-width:1024px) and (max-width:1179px){
+  .view-tools .btn-icon,#vwNotes{width:32px!important}
+  .view-tools{gap:0}.vw-sep{margin:0 1px}.vw-num .input{width:40px}.vw-num{gap:4px}
+  #vwSave{padding:0 8px}#vwSave span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media (max-width:1399px){#vwNotes span{display:none}#vwNotes{width:36px;padding:0}}
+@media (max-width:1023px){
+  /* The tools take the place of the bar at the bottom. */
+  .noting .view-tools{display:none!important}
+  .vw.noting{padding-top:0}
+  html.noting:not(.vw-full) .vw{height:calc(100vh - var(--header-h) - var(--alert-h,0px) - 116px);height:calc(100dvh - var(--header-h) - var(--alert-h,0px) - 116px - env(safe-area-inset-bottom))}
+  .note-bar{position:fixed;inset:auto 0 0 0;z-index:41;height:116px;box-sizing:content-box;flex-direction:column-reverse;align-items:stretch;gap:0;padding:0 0 env(safe-area-inset-bottom);border:0;border-top:1px solid var(--border);overflow:hidden}
+  .note-tools{height:62px;padding:0 8px;overflow-x:auto;justify-content:safe center}
+  .note-tools button{flex:0 0 auto;min-width:60px;width:auto;height:54px;padding:0 6px;flex-direction:column;justify-content:center;gap:2px;font-size:12px}
+  .note-tools button span{display:inline}
+  .note-side{flex:0 0 54px;padding:0 8px;overflow-x:auto}
+  .note-side .btn-icon{width:40px;min-height:44px;flex-shrink:0}
+  .note-side .btn{min-height:44px;flex-shrink:0}
+  /* 復原, 重做 and 完成 stand where the document's name was. */
+  .note-acts{position:fixed;inset:0 0 auto 0;z-index:42;height:var(--header-h);box-sizing:border-box;padding:0 8px 0 16px;gap:4px;background:var(--surface);border-bottom:1px solid var(--border)}
+  .note-acts::before{content:'標註';flex:1;font-weight:700}
+  .note-acts .btn{min-height:44px}.note-acts .btn-icon{width:44px}
+  .note-colors{padding:0}
+  .note-colors button{width:36px;height:44px}
+  #vwNotes{width:44px;min-height:44px}
 }
 @media (max-width:860px){.tasks{grid-template-columns:repeat(2,minmax(0,1fr))}.selbar .label{display:none}}
 @media (max-width:640px){

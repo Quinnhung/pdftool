@@ -1,9 +1,11 @@
+import {flattenAnnotations} from './notes-pdf.js';
 import {pageFrame,cropTransform,drawOptions} from './pdf-geometry.js';
 
 // Crop rectangles are in visual points (top-left origin, /Rotate applied), like the preview.
 export async function buildCroppedPdf(bytes,pageRects){
   const src=await PDFLib.PDFDocument.load(bytes),out=await PDFLib.PDFDocument.create(),pages=src.getPages();
   const frames=pageRects.map(({index})=>pageFrame(pages[index]));
+  pageRects.forEach(({index})=>flattenAnnotations(pages[index]));
   const embedded=await out.embedPages(pageRects.map(({index})=>pages[index]),frames.map(f=>({left:f.box.left,bottom:f.box.bottom,right:f.box.right,top:f.box.top})));
   pageRects.forEach(({rect},i)=>{
     const f=frames[i],x=Math.min(Math.max(0,rect.x),f.width-1),y=Math.min(Math.max(0,rect.y),f.height-1);

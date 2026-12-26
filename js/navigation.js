@@ -1,15 +1,21 @@
 import {getPDF} from './core.js';
 import {pageFrame,applyMatrix,multiply} from './pdf-geometry.js';
+import {addNotes} from './notes-pdf.js';
 
 // The outline (目錄) and the links of the source files, put back into the finished PDF.
 //
 // `places` says where each source page went: {page, sheet, matrix, width, height}. `page` is the
 // kept page (file, sourceIndex), `sheet` the page of the output it is on, and `matrix` takes a
 // point of the source page to the sheet as a viewer shows it (points, origin bottom left);
-// width × height is the size of that sheet.
+// width × height is the size of that sheet, and `clip` [x, y, w, h] the part of it that shows the
+// page (points, origin top left).
 
 export function movePlaces(places,step){
-  return places.map(p=>{const s=step(p);return {...p,matrix:multiply([s.scale,0,0,s.scale,s.x,s.y],p.matrix),width:s.width,height:s.height,...(s.sheet===undefined?{}:{sheet:s.sheet})}});
+  return places.map(p=>{
+    const s=step(p),[x,y,w,h]=p.clip||[0,0,p.width,p.height],top=s.height-s.y-p.height*s.scale;
+    const l=Math.max(0,s.x+x*s.scale),t=Math.max(0,top+y*s.scale),r=Math.min(s.width,s.x+(x+w)*s.scale),b=Math.min(s.height,top+(y+h)*s.scale);
+    return {...p,clip:[l,t,Math.max(0,r-l),Math.max(0,b-t)],matrix:multiply([s.scale,0,0,s.scale,s.x,s.y],p.matrix),width:s.width,height:s.height,...(s.sheet===undefined?{}:{sheet:s.sheet})};
+  });
 }
 
 const isPdf=file=>file?.type==='application/pdf';
@@ -25,7 +31,8 @@ async function readDest(doc,dest){
   }catch{return null}
 }
 
-export async function addNavigation(bytes,places){
+// `notes`: also put the 標註 on the pages.
+export async function addNavigation(bytes,places,{notes=false}={}){
   const L=PDFLib,name=s=>L.PDFName.of(s);
   const pdf=await L.PDFDocument.load(bytes,{updateMetadata:false}),ctx=pdf.context,sheets=pdf.getPages(),frames=sheets.map(pageFrame);
   const files=[...new Set(places.map(p=>p.page.file).filter(isPdf))];
@@ -129,6 +136,7 @@ export async function addNavigation(bytes,places){
     ctx.assign(root,ctx.obj({Type:'Outlines',First:refs[0],Last:refs[refs.length-1],Count:shown}));
     pdf.catalog.set(name('Outlines'),root);
   }
+  if(notes)await addNotes(pdf,places);
   removeLeftovers(pdf);
   return pdf.save();
 }

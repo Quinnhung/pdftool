@@ -3,7 +3,7 @@ import {icon} from './icons.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
-export const APP_VERSION='V4.5.0';
+export const APP_VERSION='V4.6.0';
 const ACCEPT='application/pdf,image/jpeg,image/png';
 
 let enginePromise,sortablePromise,workspacePromise,viewerPromise;
@@ -120,10 +120,13 @@ function openHelp(){
     <p class="hint">手機和平板上，「加工」和「輸出」在畫面底部，點一下會從下方打開。</p>
     <h3>檢視和編輯</h3>
     <p>畫面上方可以切換。「檢視」連續看整份文件，看到的就是加工後的樣子，可以選取和複製文字、搜尋、看目錄、點連結和列印；「編輯」整理頁面、加工和輸出。兩邊是同一份文件，切換時會停在同一頁。</p>
+    <h3>標註</h3>
+    <p>在「檢視」按「標註」，可以打字、用螢光筆、底線和刪除線、畫線條、箭頭和方框，或放上簽名和印章。用「選取」點一下標註，可以拖曳、改顏色或刪除。頁面之後旋轉、排序或複製，標註會跟著走。</p>
+    <p>下載後，螢光筆類、線條和方框可以在別的 PDF 軟體裡再改；文字和簽名會固定在頁面上。簽名只有勾選「記住」才會留在這台裝置，不會上傳；圖片簽名不等於有法律效力的電子簽章。</p>
     <h3>儲存</h3>
     <p>電腦版的 Edge 和 Chrome 下載時會詢問要存到哪裡、用什麼檔名；其他瀏覽器會存到「下載」資料夾。PDF 原本的目錄和連結會保留，指向已刪除頁面的會移除。</p>
     <h3>快速鍵</h3>
-    <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li><li>檢視時：<kbd>←</kbd> <kbd>→</kbd> 換頁，<kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> 縮放（或按住 <kbd>Ctrl</kbd> 滾動滑鼠），<kbd>Ctrl</kbd> + <kbd>0</kbd> 恢復原本大小</li><li>檢視時：<kbd>Ctrl</kbd> + <kbd>F</kbd> 搜尋，<kbd>Ctrl</kbd> + <kbd>P</kbd> 列印，<kbd>Ctrl</kbd> + <kbd>A</kbd> 再按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 複製全部文字</li></ul>
+    <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li><li>檢視時：<kbd>←</kbd> <kbd>→</kbd> 換頁，<kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> 縮放（或按住 <kbd>Ctrl</kbd> 滾動滑鼠），<kbd>Ctrl</kbd> + <kbd>0</kbd> 恢復原本大小</li><li>檢視時：<kbd>Ctrl</kbd> + <kbd>F</kbd> 搜尋，<kbd>Ctrl</kbd> + <kbd>P</kbd> 列印，<kbd>Ctrl</kbd> + <kbd>A</kbd> 再按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 複製全部文字</li><li>標註時：<kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，方向鍵移動選取的標註，<kbd>Delete</kbd> 刪除，<kbd>Esc</kbd> 回到「選取」</li></ul>
     <h3>裝成電腦的 App</h3>
     <ul><li><b>安裝</b>：用電腦版 Edge 或 Chrome 開啟本站，按網址列右邊的安裝圖示。</li><li><b>直接開 PDF</b>：在 PDF 檔上按右鍵，從「開啟檔案」選擇「Qu's PDF 工作台」；第一次會問是否開啟，請按「開啟」或「允許」。檔案會先用「檢視」打開，要改再按「編輯」。每次開啟都是新的視窗，不會混進正在編輯的文件。</li><li><b>更新</b>：App 和網站是同一個版本，網站更新後 App 會自動跟著更新。</li></ul>
     <p class="hint">檔案只在這台裝置上處理，不會上傳。開過一次後，沒有網路也能使用。</p>

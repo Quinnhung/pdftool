@@ -3,6 +3,7 @@ import {keptPages,opsApply,runExport} from './pipeline.js';
 import {photoOptions} from './photo.js';
 import {opProblem,OP_LABELS} from './ops.js';
 import {saveFile} from './save-file.js';
+import {notesStamp} from './notes.js';
 
 // What 檢視 and 整理頁面 share about the open document: how its pages look with the 加工, whether
 // it differs from the files that were opened, and the download itself.
@@ -25,12 +26,12 @@ export function lookKey({photos=false}={}){
 
 // The document as it would be downloaded, for comparing.
 function contentKey(){
-  return JSON.stringify([state.output,state.docs.map(d=>d.pages.map(p=>[p.id,p.rotation||0,p.mirror||'none',p.keep])),activeOps().map(t=>[t,sig(state.ops[t].settings)])]);
+  return JSON.stringify([state.output,state.docs.map(d=>d.pages.map(p=>[p.id,p.rotation||0,p.mirror||'none',p.keep,notesStamp(p)])),activeOps().map(t=>[t,sig(state.ops[t].settings)])]);
 }
-// Every page of every file, in its own order and untouched, and no 加工: nothing to download yet.
+// Every page of every file, in its own order and untouched, no 標註 and no 加工: nothing to download yet.
 function untouched(){
   return !activeOps().length&&state.docs.every(d=>d.pages.length===d.count&&d.pages.every((p,i)=>
-    p.file===d.file&&p.sourceIndex===i&&p.keep&&!(p.rotation%360)&&(!p.mirror||p.mirror==='none')));
+    p.file===d.file&&p.sourceIndex===i&&p.keep&&!p.notes?.length&&!(p.rotation%360)&&(!p.mirror||p.mirror==='none')));
 }
 export const hasUnsavedChanges=()=>!!state.docs.length&&!untouched()&&state.savedKey!==contentKey();
 

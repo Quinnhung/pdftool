@@ -1,3 +1,4 @@
+import {flattenAnnotations} from './notes-pdf.js';
 import {visibleBox,normalizeRotation,visualTransform,drawOptions} from './pdf-geometry.js';
 export const PAPER={A4:[595.28,841.89],A3:[841.89,1190.55],A5:[419.53,595.28],Letter:[612,792]};
 
@@ -12,6 +13,7 @@ export function paperPlace(width,height,{paper='A4',mode='contain',orientation='
 export async function buildSizedPdf(bytes,options){
   const src=await PDFLib.PDFDocument.load(bytes),out=await PDFLib.PDFDocument.create();
   const pages=src.getPages(),boxes=pages.map(p=>visibleBox(p.getMediaBox(),p.getCropBox()));
+  pages.forEach(flattenAnnotations);
   const embedded=await out.embedPages(pages,boxes.map(b=>({left:b.left,bottom:b.bottom,right:b.right,top:b.top})));
   pages.forEach((p,i)=>{
     const t=visualTransform(boxes[i].width,boxes[i].height,normalizeRotation(p.getRotation().angle));

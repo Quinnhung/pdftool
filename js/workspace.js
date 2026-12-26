@@ -3,7 +3,9 @@ import {icon} from './icons.js';
 import {renderOpsPanel} from './panel-ops.js';
 import {renderOutputPanel,FORMAT_SHORT} from './panel-output.js';
 import {keptPages,outputGroups,downloadLabel,opsApply,processPages} from './pipeline.js';
-import {photoOptions} from './photo.js';
+import {photoOptions,photoPageSize} from './photo.js';
+import {multiply} from './pdf-geometry.js';
+import {drawNotes,viewOfPlace} from './notes.js';
 import {lookKey,isPhoto,exportDocument,isExporting} from './doc-state.js';
 
 // 整理頁面: the pages of every file, page actions, and the bar with the download button.
@@ -220,13 +222,13 @@ async function buildThumbs(key){
   if(key!==thumbKey())return;
   const token=++thumbs.token,kept=keptPages(state.docs);
   try{
-    const {bytes}=await processPages(kept,state.ops,{normalize:state.output.normalize!==false,total:kept.length,ids:kept.map(p=>p.id),photo:photoOptions(state.output)});
+    const {bytes,places}=await processPages(kept,state.ops,{normalize:state.output.normalize!==false,total:kept.length,ids:kept.map(p=>p.id),photo:photoOptions(state.output)});
     if(token!==thumbs.token||key!==thumbKey())return;
     const doc=await openPdf(bytes);
     if(token!==thumbs.token||key!==thumbKey()){closePdf(doc);return}
     const old=thumbs.doc;
     thumbs.doc=doc;thumbs.key=key;
-    thumbs.map=new Map(kept.map((p,i)=>[p.id,{i,rotation:p.rotation||0,mirror:p.mirror||'none'}]));
+    thumbs.map=new Map(kept.map((p,i)=>[p.id,{i,rotation:p.rotation||0,mirror:p.mirror||'none',place:places[i]}]));
     renderPages();
     if(old)closePdf(old);
     setThumbState('ready');
@@ -467,6 +469,8 @@ async function preview(pg,c){
       renderTask=page.render({canvasContext:c.getContext('2d'),viewport:v});
       previewTasks.set(c,renderTask);
       await renderTask.promise;page.cleanup?.();
+      const at=proc.place;
+      await drawNotes(c.getContext('2d'),pg.notes,multiply([v.width/at.width,0,0,v.height/at.height,0,0],viewOfPlace(at)));
     }else if(file.type==='application/pdf'){
       const d=await getPDF(file),page=await d.getPage(pg.sourceIndex+1),v=page.getViewport({scale:.4,rotation:(page.rotate+(pg.rotation||0))%360});
       if(!c.isConnected)return;
@@ -474,10 +478,11 @@ async function preview(pg,c){
       renderTask=page.render({canvasContext:c.getContext('2d'),viewport:v});
       previewTasks.set(c,renderTask);
       await renderTask.promise;page.cleanup?.();
+      await drawNotes(c.getContext('2d'),pg.notes,v.transform);
     }else{
       const u=URL.createObjectURL(file),img=new Image();
       previewTasks.set(c,{cancel(){img.onload=null;img.src=''}});
-      img.onload=()=>{try{if(c.isConnected){const s=Math.min(1,400/Math.max(img.width,img.height)),w=img.width*s,h=img.height*s,r=normalizeAngle(pg.rotation||0),q=r===90||r===270,g=c.getContext('2d');c.width=q?h:w;c.height=q?w:h;g.translate(c.width/2,c.height/2);g.rotate(r*Math.PI/180);g.drawImage(img,-w/2,-h/2,w,h)}}finally{URL.revokeObjectURL(u);previewTasks.delete(c)}};
+      img.onload=()=>{try{if(c.isConnected){const s=Math.min(1,400/Math.max(img.width,img.height)),w=img.width*s,h=img.height*s,r=normalizeAngle(pg.rotation||0),q=r===90||r===270,g=c.getContext('2d');c.width=q?h:w;c.height=q?w:h;g.translate(c.width/2,c.height/2);g.rotate(r*Math.PI/180);g.drawImage(img,-w/2,-h/2,w,h);const p=photoPageSize(img.width,img.height);drawNotes(g,pg.notes,[w/p.width,0,0,-h/p.height,-w/2,h/2])}}finally{URL.revokeObjectURL(u);previewTasks.delete(c)}};
       img.onerror=()=>{URL.revokeObjectURL(u);previewTasks.delete(c)};
       img.src=u;
     }

@@ -8,6 +8,7 @@ import {pdfText} from './text-extract.js';
 import {collectImages} from './extract-images.js';
 import {photoOptions} from './photo.js';
 import {addNavigation,movePlaces} from './navigation.js';
+import {withNotes} from './notes-pdf.js';
 
 // One document, four steps: the pages the user kept (in order) → 加工 → the chosen output.
 // The editor preview runs the very same steps on a single page.
@@ -113,8 +114,8 @@ export async function runExport(docs,output,ops,{onProgress}={}){
       if(small.length<bytes.length)bytes=small;
       else notes.push('壓縮後沒有變小，已改給原始品質（保留文字）的版本');
     }
-    step('整理目錄和連結…');
-    bytes=await finishPdf(await addNavigation(bytes,places),ops);
+    step('整理目錄、連結和標註…');
+    bytes=await finishPdf(await addNavigation(bytes,places,{notes:true}),ops);
     return {blob:new Blob([bytes],{type:'application/pdf'}),name:`${base}.pdf`,message:'PDF 已下載',notes};
   }
 
@@ -127,13 +128,15 @@ export async function runExport(docs,output,ops,{onProgress}={}){
       const out=await PDFLib.PDFDocument.create();
       (await out.copyPages(src,group)).forEach(p=>out.addPage(p));
       const part=places.filter(p=>group.includes(p.sheet)).map(p=>({...p,sheet:group.indexOf(p.sheet)}));
-      files.push(await finishPdf(await addNavigation(await out.save(),part),ops));
+      files.push(await finishPdf(await addNavigation(await out.save(),part,{notes:true}),ops));
     }
     if(files.length===1)return {blob:new Blob([files[0]],{type:'application/pdf'}),name:`${base}.pdf`,message:'PDF 已下載',notes};
     const JSZip=await loadZip(),zip=new JSZip();
     files.forEach((f,i)=>zip.file(`${base}_part${pad(i+1)}.pdf`,f));
     return {blob:await zip.generateAsync({type:'blob'}),name:`${base}_split.zip`,message:`已拆成 ${files.length} 個 PDF`,notes};
   }
+
+  if(output.fmt==='image'||output.fmt==='text')bytes=await withNotes(bytes,places);
 
   if(output.fmt==='image'){
     const {images,fellBack}=await renderImages(bytes,output,(i,n)=>step(`轉成圖片… ${i} / ${n}`));
