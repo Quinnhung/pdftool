@@ -18,7 +18,7 @@ let home=null;
 export const setHome=handle=>{home=handle};
 
 const extension=name=>(name.match(/\.[a-z0-9]+$/i)||['.pdf'])[0].toLowerCase();
-const KINDS={'.pdf':'PDF 文件','.zip':'ZIP 壓縮檔','.txt':'文字檔','.md':'Markdown','.jpg':'JPG 圖片','.png':'PNG 圖片','.webp':'WebP 圖片'};
+const KINDS={'.pdf':'PDF 文件','.zip':'ZIP 壓縮檔','.xlsx':'Excel 活頁簿','.txt':'文字檔','.md':'Markdown','.jpg':'JPG 圖片','.png':'PNG 圖片','.webp':'WebP 圖片'};
 
 async function ask(name,blob){
   const ext=extension(name),options={id:'qpdf-output',suggestedName:name,types:[{description:KINDS[ext]||'檔案',accept:{[blob.type.split(';')[0]||'application/octet-stream']:[ext]}}]};
