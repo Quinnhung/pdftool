@@ -3,14 +3,15 @@ import {icon} from './icons.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
-export const APP_VERSION='V4.8.0';
+export const APP_VERSION='V4.9.0';
 const ACCEPT='application/pdf,image/jpeg,image/png';
 
-let enginePromise,sortablePromise,workspacePromise,viewerPromise;
+let enginePromise,sortablePromise,workspacePromise,viewerPromise,comparePromise;
 export const loadPdfEngine=()=>(enginePromise??=import('../src/pdf-engine.js').then(m=>m.loadPdfEngine()).catch(e=>{enginePromise=null;throw e}));
 const loadSortable=()=>(sortablePromise??=import('../src/utility-vendor.js').then(m=>m.loadSortable()).catch(e=>{sortablePromise=null;throw e}));
 const loadWorkspace=()=>(workspacePromise??=import('./workspace.js').catch(e=>{workspacePromise=null;throw e}));
 const loadViewer=()=>(viewerPromise??=import('./viewer.js').catch(e=>{viewerPromise=null;throw e}));
+const loadCompare=()=>(comparePromise??=import('./compare.js').catch(e=>{comparePromise=null;throw e}));
 // Installed on a computer: opening a PDF there is mostly about reading it.
 const isDesktopApp=()=>matchMedia('(display-mode: standalone) and (hover: hover) and (pointer: fine)').matches;
 
@@ -24,9 +25,12 @@ const TASKS=[
 ];
 
 let mounted=null; // the module showing the open document: 整理頁面 or 檢視
+let comparing=null; // 比較兩份 PDF, which has a screen and two files of its own
 
 export async function render(){
   const app=$('#app');
+  if(comparing&&!state.docs.length)return;
+  if(comparing){comparing.unmount();comparing=null}
   renderHeader();
   if(!state.docs.length){mounted?.unmount();mounted=null;state.view='edit';state.viewId=null;state.viewIndex=0;renderHome(app);renderHeader();return}
   try{
@@ -42,6 +46,17 @@ export async function render(){
     app.innerHTML=`<div class="boot-error" role="alert"><b>工作台載入失敗</b><p>${humanError(e)}</p><button id="reload" class="btn btn-primary" type="button">重新整理</button></div>`;
     $('#reload').onclick=()=>location.reload();
   }
+}
+
+async function openCompare(){
+  try{
+    const [mod]=await Promise.all([loadCompare(),loadPdfEngine()]);
+    if(comparing||state.docs.length)return;
+    comparing=mod;
+    document.title="比較兩份 PDF｜Qu's PDF 工作台";
+    mod.mount($('#app'),{leave(){mod.unmount();comparing=null;render().then(()=>$('#compare')?.focus())}});
+    scrollTo(0,0);
+  }catch(e){console.error(e);toast(humanError(e),{kind:'error'})}
 }
 
 // 檢視 / 編輯: two ways to look at the same open document.
@@ -67,9 +82,11 @@ function renderHome(app){
     <ol class="steps" aria-label="使用步驟">${['放進來','整理頁面','加工','輸出'].map((n,i)=>`<li><span class="num">${i+1}</span>${n}${i<3?`<span class="chev">${icon('chevRight',14)}</span>`:''}</li>`).join('')}</ol>
     <h3>或從想做的事開始</h3>
     <div class="tasks">${TASKS.map(t=>`<button class="task" type="button" data-task="${t.id}"><span class="task-icon">${icon(t.icon)}</span><span><b>${t.name}</b><small>${t.desc}</small></span></button>`).join('')}</div>
+    <button id="compare" class="task-wide" type="button"><span class="task-icon">${icon('compare')}</span><span><b>比較兩份 PDF <em>新</em></b><small>放進舊版和新版，標出文字改了哪裡，還能存成 Excel 差異清單</small></span>${icon('chevRight')}</button>
     <p class="home-foot">捷徑只是先幫你選好輸出方式，進去後一樣可以整理頁面、加上其他加工。支援 PDF、JPG、PNG。</p>
   </section>`;
   $('#drop').onclick=()=>openPicker(ACCEPT,{read:isDesktopApp()});
+  $('#compare').onclick=openCompare;
   app.querySelectorAll('.task').forEach(b=>b.onclick=()=>{
     const t=TASKS.find(x=>x.id===b.dataset.task);
     state.output={...OUTPUT_DEFAULTS,...t.output};
@@ -127,6 +144,8 @@ function openHelp(){
     <p>PDF 本身有欄位的話，在「檢視」會出現藍底欄位，點一下就能填，按 <kbd>Tab</kbd> 到下一個。下載後欄位還在，之後可以再改。沒有欄位的表單，可以用「標註」的「文字」填寫，或照下面的方法加上欄位。自動加總這類計算不會執行；有密碼保護的表單，填好的內容會固定在頁面上。</p>
     <h3>製作表單</h3>
     <p>打開一般的 PDF，在「檢視」按「標註」，再按「表單欄位」。選文字欄、勾選框、單選或下拉選單，在頁面上拖出範圍；在表格的格子裡點一下，欄位會自動貼滿那一格。名稱會從旁邊的文字帶入，選取欄位後按「設定」可以修改。下載後，其他人用 Edge、Chrome 或 Acrobat Reader 就能填寫。要改以前做好的表單，按「修改檔案原有的欄位」。</p>
+    <h3>比較兩份 PDF</h3>
+    <p>在首頁按「比較兩份 PDF」，放進舊版和新版，會逐字比較並列出修改、新增和刪除的地方；點一處，兩邊會一起捲到那裡。可以下載成 Excel 差異清單。頁首、頁尾、頁碼、空白、全形半形和英文大小寫預設不算差異，可以在「比較設定」改。只比較文字，圖片、版面和掃描檔無法比較。</p>
     <h3>儲存</h3>
     <p>電腦版的 Edge 和 Chrome 下載時會詢問要存到哪裡、用什麼檔名；其他瀏覽器會存到「下載」資料夾。PDF 原本的目錄和連結會保留，指向已刪除頁面的會移除。</p>
     <h3>快速鍵</h3>
@@ -151,14 +170,15 @@ function applyTheme(dark){
 function bindGlobalDrop(){
   const overlay=$('#dropOverlay');let depth=0;
   const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
-  document.addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();depth++;if(overlay)overlay.hidden=false});
+  document.addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();depth++;if(overlay)overlay.hidden=!!comparing});
   document.addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy'});
   document.addEventListener('dragleave',e=>{if(!hasFiles(e))return;depth=Math.max(0,depth-1);if(!depth&&overlay)overlay.hidden=true});
   document.addEventListener('drop',e=>{
     const files=[...(e.dataTransfer?.files||[])];
     depth=0;if(overlay)overlay.hidden=true;
     if(!files.length)return;
-    e.preventDefault();addFiles(files,{read:isDesktopApp()});
+    e.preventDefault();
+    if(comparing)comparing.drop(files,e.target);else addFiles(files,{read:isDesktopApp()});
   });
 }
 
@@ -182,7 +202,7 @@ function bindFileLaunch(){
 // Undo / redo also work from the home screen (e.g. right after 重新開始).
 function bindHistoryKeys(){
   document.addEventListener('keydown',e=>{
-    if(state.docs.length||document.querySelector('dialog[open]'))return;
+    if(state.docs.length||comparing||document.querySelector('dialog[open]'))return;
     if(e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
     const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
     if(!mod||(k!=='z'&&k!=='y'))return;
@@ -198,7 +218,7 @@ function bindHistoryKeys(){
 function preload(){
   const go=()=>{
     Promise.all([
-      loadWorkspace(),loadViewer(),loadSortable(),
+      loadWorkspace(),loadViewer(),loadSortable(),loadCompare().then(m=>m.warm()),
       import('../src/utility-vendor.js').then(m=>m.loadJSZip()),
       loadPdfEngine().then(()=>{const src=window.pdfjsLib?.GlobalWorkerOptions?.workerSrc;return src?fetch(src).catch(()=>{}):null})
     ]).catch(()=>{});
