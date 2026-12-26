@@ -176,29 +176,3 @@ test('text extraction keeps lines and word spacing', async ({ page }) => {
   });
   expect(pages).toEqual(['First line here\nSecond line']);
 });
-
-test('the busy lock holds until the tool finishes, not at the first status message', async ({ page }) => {
-  await openApp(page);
-  const states = await page.evaluate(async () => {
-    const { bindActionState, toast } = await import('/js/core.js');
-    const button = document.createElement('button');
-    button.textContent = '輸出';
-    document.body.append(button);
-    let release, calls = 0;
-    button.onclick = () => { calls++; return new Promise(r => { release = r; }); };
-    bindActionState(button);
-    const busy = () => button.getAttribute('aria-busy') === 'true' && button.disabled;
-    button.click();
-    const afterClick = busy();
-    toast('處理中 1/3…');
-    await new Promise(r => setTimeout(r, 50));
-    const afterToast = busy();
-    button.click(); // ignored while busy
-    release();
-    await new Promise(r => setTimeout(r, 0));
-    const afterDone = busy();
-    button.remove();
-    return { afterClick, afterToast, afterDone, calls, label: button.textContent };
-  });
-  expect(states).toEqual({ afterClick: true, afterToast: true, afterDone: false, calls: 1, label: '輸出' });
-});

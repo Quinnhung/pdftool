@@ -74,8 +74,15 @@ const homeHeavy = [...homeFiles].filter((file) => heavyPattern.test(file) || /PD
 if (homeHeavy.length) throw new Error(`PDF processing code is loaded by the home screen: ${homeHeavy.join(', ')}`);
 const homeBytes = [...homeFiles].reduce((sum, file) => sum + byteSize(file), 0);
 
+// The guide is a page of its own: built, with its pictures, and with the manual beside it.
+const guide = fs.readFileSync(path.join(distDir, 'guide', 'index.html'), 'utf8');
+const pictures = [...guide.matchAll(/<img src="\.\.\/(assets\/[^"]+)"/g)].map(([, file]) => file);
+const lost = [...pictures, 'guide/theme.js', 'guide/pdf-workspace-manual.pdf'].filter((file) => !fs.existsSync(path.join(distDir, file)));
+if (pictures.length < 20 || lost.length) throw new Error(`Guide not complete: ${pictures.length} pictures, missing ${lost.join(', ') || 'none'}`);
+
 console.log('Bundle check passed.');
 console.log(`Initial JS: ${(initialBytes / 1024).toFixed(1)} KB across ${initialFiles.size} file(s)`);
 console.log(`Lazy JS: ${(dynamicBytes / 1024).toFixed(1)} KB across ${dynamicFiles.size} file(s)`);
 console.log(`Home screen JS (shell included): ${(homeBytes / 1024).toFixed(1)} KB across ${homeFiles.size} file(s)`);
 console.log(`Initial JS budget: ${MAX_INITIAL_JS / 1024} KB`);
+console.log(`Guide: ${pictures.length} pictures and the manual`);

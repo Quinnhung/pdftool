@@ -1,28 +1,7 @@
+@import './tokens.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-/* Design tokens (介面改版規格 7.1). Blue only marks the current choice and the main action. */
-:root{
-  --bg:#EEF3F6;--surface:#FFFFFF;--surface-muted:#F8FAFC;--surface-sunken:#F1F5F9;
-  --text:#0F172A;--text-soft:#475569;--text-muted:#64748B;
-  --border:#E2E8F0;--border-strong:#CBD5E1;
-  --accent:#2563EB;--accent-fill:#2563EB;--accent-hover:#1D4ED8;--accent-soft:#EFF6FF;--accent-chip:#DBEAFE;--accent-chip-text:#1D4ED8;--accent-line:#BFDBFE;
-  --warning:#B45309;--warning-soft:#FFFBEB;--danger:#DC2626;--success:#15803D;
-  --ink:#0F172A;--ink-2:#1E293B;--ink-text:#F1F5F9;
-  --shadow:0 8px 24px rgba(15,23,42,.14);--radius:10px;--header-h:56px;--bar-h:64px;
-  color-scheme:light;
-}
-.dark{
-  --bg:#0F172A;--surface:#1E293B;--surface-muted:#16213A;--surface-sunken:#0B1424;
-  --text:#F1F5F9;--text-soft:#CBD5E1;--text-muted:#94A3B8;
-  --border:#334155;--border-strong:#475569;
-  --accent:#60A5FA;--accent-soft:#172B4A;--accent-chip:#1E3A5F;--accent-chip-text:#BFDBFE;--accent-line:#1D4ED8;
-  --warning:#FBBF24;--warning-soft:#2A2110;--danger:#F87171;--success:#4ADE80;
-  --ink:#020617;--ink-2:#1E293B;
-  --shadow:0 8px 24px rgba(0,0,0,.5);
-  color-scheme:dark;
-}
 
 html,body{min-height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
@@ -103,7 +82,6 @@ button{cursor:pointer}
 .task-wide .task-icon{background:var(--accent-chip);color:var(--accent-chip-text)}
 .task-wide b,.task-wide small{display:block}
 .task-wide small{font-size:13px;color:var(--text-muted)}
-.task-wide em{margin-left:4px;padding:0 6px;border-radius:6px;background:var(--accent-chip);color:var(--accent-chip-text);font-size:12px;font-style:normal}
 
 /* 比較兩份 PDF */
 .cmp-pick{max-width:1040px;margin:0 auto;padding:32px 24px 48px;display:flex;flex-direction:column;gap:20px;box-sizing:border-box}
@@ -565,7 +543,6 @@ button{cursor:pointer}
 /* 照片: its own group below the format options (a floated legend sits inside the box, not on the line) */
 .photo-opts{gap:10px;margin-top:4px;padding-top:14px;border-top:1px solid var(--border)}
 .photo-opts>legend{float:left;width:100%;margin:0;font-size:13px;font-weight:700;color:var(--text)}
-.field-row-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .seg{display:grid;gap:4px;padding:4px;margin:0;background:var(--surface-sunken);border-radius:10px;border:0}
 .seg label{position:relative;min-width:0}
 .seg span{display:flex;align-items:center;justify-content:center;height:34px;border-radius:8px;font-size:13px;font-weight:400;color:var(--text-soft);cursor:pointer;text-align:center;padding:0 4px;line-height:1.2}
@@ -616,7 +593,7 @@ details.adv>div{display:flex;flex-direction:column;gap:12px;margin-top:8px}
 .dialog-body{padding:20px 22px;display:flex;flex-direction:column;gap:12px;font-size:14px}
 .dialog-body h3{margin:0;font-size:17px;font-weight:700}
 .dialog-body ol,.dialog-body ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
-.dialog-body kbd{font-family:inherit;font-size:12px;padding:1px 6px;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:6px;background:var(--surface-muted)}
+.dialog-body>ol{list-style:decimal}.dialog-body>ul{list-style:disc}
 .dialog-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--border)}
 .editor{width:min(96vw,1100px);max-height:94vh;padding:0;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:var(--shadow);overflow:hidden}
 .editor-shell{display:flex;flex-direction:column;max-height:94vh}
@@ -758,6 +735,5 @@ dialog .toast{top:16px}
   .ws-head{align-items:center}
   .editor-preview{padding:12px}
   .preview-stage{min-height:200px}
-  .field-row-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:380px){.page-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

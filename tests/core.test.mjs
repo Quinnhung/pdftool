@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
-import { cache, checkpoint, esc, flat, prunePDFCache, readFiles, redo, restore, state, undo } from '../js/core.js';
+import { cache, checkpoint, esc, flat, prunePDFCache, readFiles, redo, state, undo } from '../js/core.js';
 
 beforeEach(() => {
-  state.tool = 'organize';
   state.docs = [];
   state.selected.clear();
   state.seq = 0;

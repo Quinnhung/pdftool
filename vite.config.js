@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 
+// The version is written in one place: package.json. See doc/HANDOVER.md for what else changes with it.
+const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+
 // pdf.js 6 loads these at run time: wasm image decoders (JPEG 2000 / JBIG2 in scanned PDFs),
 // colour profiles, CJK CMaps and the standard fonts. They are served from ./pdfjs/<dir>/.
 // QuickJS (PDF form scripting) is not used and is left out.
@@ -36,6 +39,7 @@ function pdfjsAssets() {
 
 export default defineConfig({
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(`V${version}`) },
   plugins: [pdfjsAssets()],
   build: {
     target: 'es2020',
@@ -43,7 +47,7 @@ export default defineConfig({
     manifest: true,
     assetsInlineLimit: 4096,
     rollupOptions: {
-      input: { main: path.resolve('index.html'), testPlan: path.resolve('test-plan.html') },
+      input: { main: path.resolve('index.html'), guide: path.resolve('guide/index.html'), testPlan: path.resolve('test-plan.html') },
       output: {
         manualChunks: {
           'pdf-engine': ['pdfjs-dist', 'pdf-lib'],

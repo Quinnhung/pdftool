@@ -121,30 +121,6 @@ export function pick(multiple,accept,cb){
   i.click();
 }
 
-export function setToolBusy(button,busy,label='處理中…'){
-  if(!button)return;
-  if(busy){
-    if(!button.dataset.idleLabel)button.dataset.idleLabel=button.textContent.trim();
-    button.disabled=true;button.setAttribute('aria-busy','true');button.textContent=label;
-  }else{
-    button.disabled=false;button.removeAttribute('aria-busy');
-    if(button.dataset.idleLabel){button.textContent=button.dataset.idleLabel;delete button.dataset.idleLabel}
-  }
-}
-
-// Keep a button busy until its own (async) click handler has really finished.
-export function bindActionState(button,label='處理中…'){
-  if(!button||button.dataset.actionStateBound)return;
-  button.dataset.actionStateBound='1';
-  const handler=button.onclick;
-  if(typeof handler!=='function')return;
-  button.onclick=async function(event){
-    if(button.getAttribute('aria-busy')==='true')return;
-    setToolBusy(button,true,label);
-    try{return await handler.call(this,event)}finally{setToolBusy(button,false)}
-  };
-}
-
 // pdf.js 6 frees a document through its loading task (PDFDocumentProxy.destroy was removed).
 const loadingTasks=new WeakMap();
 // Run-time assets pdf.js 6 fetches (copied to ./pdfjs/ by vite.config.js).

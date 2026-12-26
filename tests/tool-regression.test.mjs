@@ -51,7 +51,7 @@ test('pdf.js engine loads the v6 legacy build and its matching worker', async ()
 });
 
 test('pdf.js documents are opened and freed through the shared helpers', async () => {
-  for (const name of ['organize-export-fix.js', 'pipeline.js', 'panel-ops.js']) {
+  for (const name of ['build-pages.js', 'pipeline.js', 'panel-ops.js']) {
     const source = await readTool(name);
     assert.match(source, /openPdf\(/, name);
     assert.match(source, /closePdf\(/, name);
@@ -94,9 +94,9 @@ test('page actions include every mirror mode and the keyboard shortcuts', async 
   }
 });
 
-test('organizer export keeps PDF pages as vectors and rasterises only as a fallback', async () => {
-  const source = await readTool('organize-export-fix.js');
-  assert.match(source, /export async function buildOrganizerPdf/);
+test('the built pages keep PDF content as vectors and rasterises only as a fallback', async () => {
+  const source = await readTool('build-pages.js');
+  assert.match(source, /export async function buildPages/);
   assert.match(source, /out\.copyPages\(/);
   assert.match(source, /out\.embedPages\(/);
   assert.match(source, /visualTransform/);
@@ -106,7 +106,7 @@ test('organizer export keeps PDF pages as vectors and rasterises only as a fallb
 });
 
 test('N-up output supports 1, 2 and 4 pages per A4 sheet', async () => {
-  const source = await readTool('organize-export-fix.js');
+  const source = await readTool('build-pages.js');
   for (const token of ['A4', 'portrait', 'landscape', 'auto', 'gridFor', 'fitIntoCell', 'cols:2,rows:1', 'cols:1,rows:2', 'cols:2,rows:2']) {
     assert.ok(source.includes(token), token);
   }
