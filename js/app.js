@@ -3,7 +3,7 @@ import {icon} from './icons.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
-export const APP_VERSION='V4.3.0';
+export const APP_VERSION='V4.4.0';
 const ACCEPT='application/pdf,image/jpeg,image/png';
 
 let enginePromise,sortablePromise,workspacePromise,viewerPromise;
@@ -119,9 +119,9 @@ function openHelp(){
     <ol><li><b>放進來</b>：拖放或選擇 PDF、JPG、PNG，可以一次加入多個。手機拍的照片會自動轉正。</li><li><b>整理頁面</b>：點選頁面後可以旋轉、刪除、排除；拖曳可以調整順序。</li><li><b>加工</b>：需要時加上頁碼、浮水印、頁面尺寸、裁切或清除文件資訊，可以隨時關掉；浮水印和裁切範圍可以直接在預覽上拖曳。縮圖會顯示加工後的樣子。</li><li><b>輸出</b>：選擇 PDF、拆成多個 PDF、圖片、文字或內嵌圖片，然後下載。有照片時可以選頁面大小和畫質，預設會移除拍攝地點等隱藏資訊。</li></ol>
     <p class="hint">手機和平板上，「加工」和「輸出」在畫面底部，點一下會從下方打開。</p>
     <h3>檢視和編輯</h3>
-    <p>畫面上方可以切換。「檢視」連續看整份文件，看到的就是加工後的樣子；「編輯」整理頁面、加工和輸出。兩邊是同一份文件，切換時會停在同一頁。</p>
+    <p>畫面上方可以切換。「檢視」連續看整份文件，看到的就是加工後的樣子，可以選取和複製文字、搜尋、看目錄、點連結和列印；「編輯」整理頁面、加工和輸出。兩邊是同一份文件，切換時會停在同一頁。</p>
     <h3>快速鍵</h3>
-    <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li><li>檢視時：<kbd>←</kbd> <kbd>→</kbd> 換頁，<kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> 縮放（或按住 <kbd>Ctrl</kbd> 滾動滑鼠），<kbd>Ctrl</kbd> + <kbd>0</kbd> 恢復原本大小</li></ul>
+    <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li><li>檢視時：<kbd>←</kbd> <kbd>→</kbd> 換頁，<kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> 縮放（或按住 <kbd>Ctrl</kbd> 滾動滑鼠），<kbd>Ctrl</kbd> + <kbd>0</kbd> 恢復原本大小</li><li>檢視時：<kbd>Ctrl</kbd> + <kbd>F</kbd> 搜尋，<kbd>Ctrl</kbd> + <kbd>P</kbd> 列印，<kbd>Ctrl</kbd> + <kbd>A</kbd> 再按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 複製全部文字</li></ul>
     <h3>裝成電腦的 App</h3>
     <ul><li><b>安裝</b>：用電腦版 Edge 或 Chrome 開啟本站，按網址列右邊的安裝圖示。</li><li><b>直接開 PDF</b>：在 PDF 檔上按右鍵，從「開啟檔案」選擇「Qu's PDF 工作台」；第一次會問是否開啟，請按「開啟」或「允許」。檔案會先用「檢視」打開，要改再按「編輯」。每次開啟都是新的視窗，不會混進正在編輯的文件。</li><li><b>更新</b>：App 和網站是同一個版本，網站更新後 App 會自動跟著更新。</li></ul>
     <p class="hint">檔案只在這台裝置上處理，不會上傳。開過一次後，沒有網路也能使用。</p>

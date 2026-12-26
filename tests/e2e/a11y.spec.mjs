@@ -65,6 +65,13 @@ for (const theme of ['light', 'dark']) {
     if (!(await page.locator('#vwSide').isVisible())) await page.locator('#vwSideBtn').click();
     await expect(page.locator('#vwSide canvas').first()).toBeVisible();
     expect(await problems(page), '檢視 with thumbnails').toEqual([]);
+    await page.locator('.vw-tabs [data-tab="outline"]').click();
+    await expect(page.locator('#vwOutline')).toContainText('沒有目錄');
+    expect(await problems(page), '檢視 with the outline').toEqual([]);
+    await page.locator('.vw-tabs [data-tab="find"]').click();
+    await page.locator('#vwQuery').fill('page');
+    await expect(page.locator('#vwFound')).toContainText('共 2 個');
+    expect(await problems(page), '檢視 while searching').toEqual([]);
   });
 }
 

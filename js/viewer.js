@@ -1,10 +1,13 @@
-import {$,state,esc,getPDF,openPdf,closePdf,humanError} from './core.js';
+import {$,state,esc,toast,copyText,getPDF,openPdf,closePdf,humanError} from './core.js';
 import {icon} from './icons.js';
 import {keptPages,opsApply,processPages,downloadLabel,outputGroups} from './pipeline.js';
 import {photoOptions} from './photo.js';
 import {normalizeAngle,mirrorCss} from './workspace.js';
 import {isPhoto,activeOps,lookKey,hasUnsavedChanges,exportDocument,isExporting} from './doc-state.js';
 import {OP_LABELS} from './ops.js';
+import {foldRadicals,itemsToText} from './text-extract.js';
+import {indexPage,findInPage,matchParts,snippet} from './viewer-text.js';
+import {printPages} from './viewer-print.js';
 
 // 檢視: read the whole document, page after page, the way it will be downloaded.
 // Only the pages near the screen are drawn; the others are empty sheets of the right size.
@@ -30,7 +33,7 @@ const readSide=()=>{try{return localStorage.getItem('qpdf-side')!=='0'}catch{ret
 export function mount(app,ctx){
   unmount();
   const pages=keptPages(state.docs);
-  v={ctx,pages,sizes:pages.map(()=>null),guess:A4,cur:0,zoom:1,mode:'auto',side:readSide()&&!compact(),
+  v={ctx,pages,tab:'thumbs',texts:new Map(),find:{query:'',list:[],at:-1,token:0},sizes:pages.map(()=>null),guess:A4,cur:0,zoom:1,mode:'auto',side:readSide()&&!compact(),
     near:new Set(),nearThumbs:new Set(),queue:0,busy:null,token:{},tops:[],setTop:-1,frame:0,cleanup:[]};
   app.innerHTML='';
   const root=v.root=document.createElement('div');
@@ -41,13 +44,19 @@ export function mount(app,ctx){
     app.append(root);
     return;
   }
-  root.innerHTML=`<aside id="vwSide" class="vw-side" aria-label="頁面縮圖"></aside>
-    <div id="vwScroll" class="vw-scroll" tabindex="0" role="region" aria-label="文件內容"><div class="vw-pages">${pages.map((p,i)=>`<div class="vw-page" data-i="${i}" role="img" aria-label="第 ${i+1} 頁"></div>`).join('')}</div></div>
+  root.innerHTML=`<aside id="vwSide" class="vw-side" aria-label="縮圖、目錄和搜尋">
+      <div class="modes vw-tabs" role="group" aria-label="側邊欄內容"><button type="button" data-tab="thumbs">縮圖</button><button type="button" data-tab="outline">目錄</button><button type="button" data-tab="find">搜尋</button></div>
+      <div id="vwThumbs" class="vw-pane"></div>
+      <div id="vwOutline" class="vw-pane" hidden></div>
+      <div id="vwFind" class="vw-pane" hidden></div>
+    </aside>
+    <div id="vwScroll" class="vw-scroll" tabindex="0" role="region" aria-label="文件內容"><div class="vw-pages">${pages.map((p,i)=>`<div class="vw-page" data-i="${i}" role="group" aria-label="第 ${i+1} 頁"></div>`).join('')}</div></div>
     <div id="vwNote" class="vw-note" role="status" hidden></div>`;
   app.append(root);
-  v.scroll=root.querySelector('#vwScroll');v.sideEl=root.querySelector('#vwSide');
+  v.scroll=root.querySelector('#vwScroll');v.sideEl=root.querySelector('#vwThumbs');
   v.sheets=[...root.querySelectorAll('.vw-page')];
-  buildThumbs();buildTools();bindScroll();
+  root.querySelectorAll('.vw-tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+  buildThumbs();buildFind();buildTools();bindScroll();bindSelection();
   v.cur=startPage(pages);
   layout();goTo(v.cur);
   observe();
@@ -80,10 +89,10 @@ function startPage(pages){
 function buildTools(){
   const t=$('#viewTools'),n=v.pages.length;
   const b=(id,name,label,cls='')=>`<button id="${id}" class="btn btn-ghost btn-icon ${cls}" type="button" aria-label="${label}" title="${label}">${icon(name)}</button>`;
-  t.innerHTML=`${b('vwSideBtn','sidebar','頁面縮圖')}<span class="vw-sep"></span>
+  t.innerHTML=`${b('vwSideBtn','sidebar','側邊欄：縮圖、目錄、搜尋')}<span class="vw-sep"></span>
     ${b('vwPrev','chevLeft','上一頁')}<label class="vw-num"><input id="vwPage" class="input tnum" inputmode="numeric" autocomplete="off" aria-label="頁碼，共 ${n} 頁" value="1"><span class="tnum" aria-hidden="true">/ ${n}</span></label>${b('vwNext','chevRight','下一頁')}<span class="vw-sep wide"></span>
     ${b('vwOut','minus','縮小','wide')}<output id="vwZoom" class="tnum wide" aria-label="縮放比例"></output>${b('vwIn','plus','放大','wide')}${b('vwWidth','fitWidth','符合寬度','wide')}${b('vwWhole','fitPage','符合整頁','wide')}<span class="vw-sep"></span>
-    ${b('vwFull','expand','全螢幕')}
+    ${b('vwFindBtn','search','搜尋（Ctrl+F）')}${b('vwPrint','print','列印（Ctrl+P）','wide')}${b('vwFull','expand','全螢幕')}
     <button id="vwSave" class="btn btn-primary" type="button" hidden>${icon('download',16)}<span>下載</span></button>`;
   t.hidden=false;
   $('#vwSideBtn').onclick=()=>{v.side=!v.side;if(!compact())try{localStorage.setItem('qpdf-side',v.side?'1':'0')}catch{}showSide()};
@@ -93,6 +102,8 @@ function buildTools(){
   $('#vwIn').onclick=()=>step(1);
   $('#vwWidth').onclick=()=>fit('width');
   $('#vwWhole').onclick=()=>fit('page');
+  $('#vwFindBtn').onclick=openFind;
+  $('#vwPrint').onclick=print;
   const input=$('#vwPage');
   input.onfocus=()=>input.select();
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur();v.scroll.focus({preventScroll:true})}else if(e.key==='Escape'){input.value=v.cur+1;input.blur()}};
@@ -109,7 +120,15 @@ function showSide(){
   v.root.classList.toggle('with-side',on);
   $('#vwSideBtn').setAttribute('aria-expanded',String(on));
   $('#vwSideBtn').setAttribute('aria-controls','vwSide');
+  v.root.querySelector('#vwSide').dataset.tab=v.tab;
+  v.root.querySelectorAll('.vw-tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===v.tab)));
+  for(const [id,t] of [['#vwThumbs','thumbs'],['#vwOutline','outline'],['#vwFind','find']])v.root.querySelector(id).hidden=v.tab!==t;
   if(on)revealThumb();
+}
+function showTab(tab){
+  v.tab=tab;v.side=true;showSide();
+  if(tab==='outline')showOutline();
+  if(tab==='find')v.root.querySelector('#vwQuery').focus();
 }
 function showSaved(){
   const dirty=hasUnsavedChanges(),btn=$('#vwSave');
@@ -144,7 +163,7 @@ function layout(){
   let y=pad();
   v.tops=v.sheets.map((el,i)=>{
     const [w,h]=sizeOf(i),k=zoomAt(i)*CSS,H=Math.round(h*k),top=y;
-    el.style.width=`${Math.round(w*k)}px`;el.style.height=`${H}px`;
+    el.style.width=`${Math.round(w*k)}px`;el.style.height=`${H}px`;el.style.setProperty('--total-scale-factor',k);
     y+=H+GAP;
     return top;
   });
@@ -236,11 +255,18 @@ function bindScroll(){
 
 function onKey(e){
   if(!v?.scroll||document.querySelector('dialog[open]'))return;
+  // These two work from any field: the browser's own would search and print this screen instead.
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey){
+    const run={f:openFind,p:print}[e.key.toLowerCase()];
+    if(run){e.preventDefault();run();return}
+  }
   if(e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
   const mod=e.ctrlKey||e.metaKey,k=e.key,s=v.scroll;
   if(e.altKey)return;
   if(mod){
-    if(k==='+'||k==='=')step(1);
+    if(k.toLowerCase()==='a')selectAll();
+    else if(k.toLowerCase()==='c'&&v.all)copyAll();
+    else if(k==='+'||k==='=')step(1);
     else if(k==='-')step(-1);
     else if(k==='0'){v.mode='auto';layout();goTo(v.cur);redrawSoon()}
     else return;
@@ -261,9 +287,10 @@ function onKey(e){
 // Before the processed copy is ready the file itself is shown; photos wait for it.
 async function source(i){
   const p=v.pages[i],at=look.doc&&look.key===v.key?look.index.get(p.id):undefined;
-  if(at!==undefined)return {page:await look.doc.getPage(at+1),turn:0,mirror:'',from:'look'};
+  if(at!==undefined)return {page:await look.doc.getPage(at+1),doc:look.doc,turn:0,mirror:'',from:'look'};
   if(isPhoto(p.file))return null;
-  return {page:await(await getPDF(p.file)).getPage(p.sourceIndex+1),turn:p.rotation||0,mirror:p.mirror&&p.mirror!=='none'?p.mirror:'',from:'file'};
+  const doc=await getPDF(p.file);
+  return {page:await doc.getPage(p.sourceIndex+1),doc,turn:p.rotation||0,mirror:p.mirror&&p.mirror!=='none'?p.mirror:'',from:'file'};
 }
 const viewport=(s,scale)=>s.page.getViewport({scale,rotation:normalizeAngle(s.page.rotate+s.turn)});
 
@@ -305,8 +332,11 @@ async function syncLook(){
     dropLook();
     look.key=key;look.doc=doc;look.index=new Map(pages.map((p,i)=>[p.id,i]));
     lookNote();
+    // The text may sit elsewhere now (page numbers added, pages cropped).
+    v.texts.clear();
     measure();redrawSoon(0);
-  }catch(e){console.warn(e);if(v===mine)note(`無法顯示加工後的樣子：${humanError(e)}`,true)}
+    if(v.find.query)search(v.find.query,true);
+  }catch(e){console.warn(e);if(v===mine){v.lookFailed=true;note(`無法顯示加工後的樣子：${humanError(e)}`,true)}}
 }
 
 // ---------- drawing ----------
@@ -317,7 +347,13 @@ function observe(){
       for(const e of list){
         const i=+e.target.dataset.i;
         if(e.isIntersecting)set.add(i);
-        else{set.delete(i);e.target.querySelector('canvas')?.remove();delete e.target.dataset.drawn}
+        else{
+          set.delete(i);
+          // Text that is selected stays, or copying across many pages would lose the middle.
+          if(getSelection()?.containsNode?.(e.target,true)&&!getSelection().isCollapsed)continue;
+          (e.target.querySelector('.vw-thumb')||e.target).replaceChildren();
+          delete e.target.dataset.drawn;delete e.target.dataset.text;
+        }
       }
       pump();
     },{root,rootMargin:margin});
@@ -358,8 +394,10 @@ async function pump(){
     if(v!==mine||!(thumb?v.nearThumbs:v.near).has(i))return;
     const box=thumb?el.querySelector('.vw-thumb'):el;
     if(thumb){c.style.width=`${c.width/dpr}px`;c.style.height=`${c.height/dpr}px`}
-    box.replaceChildren(c);
+    c.setAttribute('aria-hidden','true');
+    box.querySelector('canvas,.vw-bad')?.remove();box.prepend(c);
     el.dataset.drawn=want;
+    if(!thumb&&el.dataset.text!==s.from)await dressPage(i,el,s,mine).catch(e=>console.warn(e));
   }catch(e){
     if(v!==mine||e?.name==='RenderingCancelledException')return;
     console.warn(e);
@@ -380,4 +418,290 @@ function buildThumbs(){
   }).join('');
   v.thumbs=[...v.sideEl.querySelectorAll('.vw-tab')];
   v.thumbs.forEach((t,i)=>{t.onclick=()=>{goTo(i);if(compact()){v.side=false;showSide()}}});
+}
+
+// ---------- text and links on a page ----------
+async function dressPage(i,el,s,mine){
+  const vp=viewport(s,1),content=await s.page.getTextContent();
+  if(v!==mine||!v.near.has(i))return;
+  const shell=document.createElement('div'),box=document.createElement('div');
+  shell.className='vw-text';if(s.mirror)shell.style.transform=mirrorCss(s.mirror);
+  box.className='textLayer';shell.append(box);
+  const layer=new window.pdfjsLib.TextLayer({textContentSource:content,container:box,viewport:vp});
+  await layer.render();
+  const links=s.mirror?null:await linkLayer(i,s,vp).catch(e=>{console.warn(e);return null});
+  if(v!==mine||!v.near.has(i))return;
+  const end=document.createElement('div');end.className='endOfContent';box.append(end);
+  el.querySelectorAll('.vw-text,.vw-links,.vw-marks').forEach(x=>x.remove());
+  const marks=document.createElement('div');marks.className='vw-marks';
+  el.append(marks,shell);if(links)el.append(links);
+  shell.divs=layer.textDivs;
+  el.dataset.text=s.from;
+  paintMarks(i);
+}
+
+const percent=(el,x,y,w,h,W,H)=>{el.style.left=`${x/W*100}%`;el.style.top=`${y/H*100}%`;el.style.width=`${w/W*100}%`;el.style.height=`${h/H*100}%`};
+async function linkLayer(i,s,vp){
+  const list=(await s.page.getAnnotations()).filter(a=>a.subtype==='Link'&&(a.dest||a.url));
+  if(!list.length)return null;
+  // In the processed copy a link inside the document no longer knows its page; the file does.
+  let own=list;
+  if(s.from==='look'){
+    const p=v.pages[i],raw=(await(await(await getPDF(p.file)).getPage(p.sourceIndex+1)).getAnnotations()).filter(a=>a.subtype==='Link'&&(a.dest||a.url));
+    if(raw.length===list.length)own=raw;
+  }
+  const box=document.createElement('div');box.className='vw-links';
+  list.forEach((a,k)=>{
+    const [x1,y1]=vp.convertToViewportPoint(a.rect[0],a.rect[1]),[x2,y2]=vp.convertToViewportPoint(a.rect[2],a.rect[3]);
+    let el;
+    if(a.url){
+      if(!/^(https?|mailto):/i.test(a.url))return;
+      el=document.createElement('a');el.href=a.url;el.target='_blank';el.rel='noopener noreferrer';
+      el.title=a.url;el.setAttribute('aria-label',`連結：${a.url}`);
+    }else{
+      el=document.createElement('button');el.type='button';el.title='跳到文件裡的這個位置';el.setAttribute('aria-label','跳到文件裡的位置');
+      el.onclick=()=>goToDest(v.pages[i].file,own[k].dest);
+    }
+    percent(el,Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1),vp.width,vp.height);
+    box.append(el);
+  });
+  return box;
+}
+// Where a destination leads: the page's place in 檢視, or -1 when that page was taken out.
+async function destPage(file,dest){
+  const doc=await getPDF(file),d=typeof dest==='string'?await doc.getDestination(dest):dest;
+  if(!Array.isArray(d))return -1;
+  const index=typeof d[0]==='number'?d[0]:await doc.getPageIndex(d[0]);
+  return v?v.pages.findIndex(p=>p.file===file&&p.sourceIndex===index):-1;
+}
+async function goToDest(file,dest){
+  let to=-1;
+  try{to=await destPage(file,dest)}catch(e){console.warn(e)}
+  if(!v)return;
+  if(to<0)toast('找不到這個連結要去的頁面，可能已經被刪除或排除');
+  else goTo(to);
+}
+
+// ---------- selecting and copying ----------
+function bindSelection(){
+  const mine=v,on=(el,t,f)=>{el.addEventListener(t,f);mine.cleanup.push(()=>el.removeEventListener(t,f))};
+  // While selecting, the empty rest of a page takes part, so the selection does not jump about.
+  let dragging=false;
+  on(v.scroll,'pointerdown',e=>{
+    v.all=false;
+    // Each press starts afresh; without this, dragging selected text would move it like a file.
+    if(e.button===0&&!e.shiftKey&&e.pointerType==='mouse')getSelection().removeAllRanges();
+    const layer=e.target.closest?.('.textLayer');
+    layer?.classList.add('selecting');
+    dragging=!!layer&&e.target!==layer&&e.pointerType==='mouse'&&e.button===0&&!e.target.classList.contains('endOfContent');
+  });
+  // Over an empty part of a page the selection runs to the nearest text, as in other PDF readers.
+  on(v.scroll,'pointermove',e=>{
+    if(!dragging||e.target.closest('.textLayer span'))return;
+    const sheet=e.target.closest('.vw-page'),layer=sheet?.querySelector('.textLayer'),sel=getSelection();
+    if(!layer||!sel.anchorNode)return;
+    layer.classList.add('selecting');
+    const near=nearestText(layer,e.clientX,e.clientY);
+    if(near)sel.extend(near.node,near.offset);
+  });
+  on(v.scroll,'dragstart',e=>{if(e.target.nodeType===3||e.target.closest?.('.textLayer'))e.preventDefault()});
+  const stop=()=>{dragging=false;v?.root.querySelectorAll('.selecting').forEach(x=>x.classList.remove('selecting'))};
+  on(document,'pointerup',stop);on(document,'pointercancel',stop);
+  on(v.scroll,'copy',e=>{
+    const text=getSelection()?.toString();
+    if(!text||!e.clipboardData)return;
+    e.preventDefault();
+    e.clipboardData.setData('text/plain',foldRadicals(text));
+  });
+}
+// The line at (or closest above or below) y, then the piece of it closest to x.
+function nearestText(layer,x,y){
+  let best=null,score=Infinity;
+  for(const s of layer.querySelectorAll('span')){
+    const node=s.firstChild;
+    if(!node?.length||!node.data.trim())continue;
+    const b=s.getBoundingClientRect(),dy=y<b.top?b.top-y:y>b.bottom?y-b.bottom:0,dx=x<b.left?b.left-x:x>b.right?x-b.right:0,d=dy*1000+dx;
+    if(d<score){score=d;best={node,offset:x>(b.left+b.right)/2?node.length:0}}
+  }
+  return best;
+}
+function selectAll(){
+  const drawn=v.sheets.filter(s=>s.querySelector('.textLayer')),sel=getSelection();
+  sel.removeAllRanges();
+  if(drawn.length){const r=document.createRange();r.setStartBefore(drawn[0].querySelector('.textLayer'));r.setEndAfter(drawn[drawn.length-1].querySelector('.textLayer'));sel.addRange(r)}
+  v.all=true;
+}
+// Ctrl+A then Ctrl+C: every page, also those that are not drawn.
+async function copyAll(){
+  const mine=v,parts=[];
+  if(v.pages.length>20)toast('正在取出文字…');
+  for(let i=0;i<mine.pages.length;i++){
+    const s=await source(i);
+    if(v!==mine)return;
+    if(s)parts.push(itemsToText((await s.page.getTextContent()).items));
+  }
+  const text=parts.filter(Boolean).join('\n\n');
+  if(!text)return toast('這份文件沒有文字可以複製，可能是掃描檔');
+  toast(await copyText(text)?`已複製全部 ${mine.pages.length} 頁的文字`:'無法複製，請改用「編輯」裡的輸出文字');
+}
+
+// ---------- outline ----------
+async function showOutline(){
+  const mine=v,box=v.root.querySelector('#vwOutline');
+  if(box.dataset.done)return;
+  box.dataset.done='1';box.innerHTML='<p class="hint">讀取中…</p>';
+  const files=[...new Set(v.pages.map(p=>p.file))].filter(f=>!isPhoto(f)),frag=document.createDocumentFragment();
+  let any=false;
+  for(const file of files){
+    let tree=null;
+    try{tree=await(await getPDF(file)).getOutline()}catch(e){console.warn(e)}
+    if(v!==mine)return;
+    if(!tree?.length)continue;
+    any=true;
+    if(files.length>1){const h=document.createElement('p');h.className='vw-file';h.textContent=file.name;frag.append(h)}
+    frag.append(outlineList(file,tree,0));
+  }
+  if(any)box.replaceChildren(frag);
+  else box.innerHTML='<p class="hint">這份 PDF 沒有目錄。</p>';
+}
+function outlineList(file,items,depth){
+  const ul=document.createElement('ul');ul.className='vw-outline';
+  for(const it of items){
+    const li=document.createElement('li'),b=document.createElement('button');
+    b.type='button';b.textContent=foldRadicals(it.title||'').trim()||'（沒有標題）';b.disabled=!it.dest;
+    b.onclick=()=>{goToDest(file,it.dest);if(compact()){v.side=false;showSide()}};
+    li.append(b);
+    if(it.items?.length&&depth<8)li.append(outlineList(file,it.items,depth+1));
+    ul.append(li);
+  }
+  return ul;
+}
+
+// ---------- search ----------
+const LISTED=300;
+function buildFind(){
+  const box=v.root.querySelector('#vwFind');
+  box.innerHTML=`<div class="vw-query">${icon('search',16)}<input id="vwQuery" type="search" autocomplete="off" spellcheck="false" aria-label="搜尋文件裡的文字" placeholder="搜尋文字"></div>
+    <div class="vw-findbar"><span id="vwFound" class="tnum" role="status"></span><button id="vwFindPrev" class="btn btn-ghost btn-icon" type="button" aria-label="上一個" title="上一個（Shift+Enter）" disabled>${icon('chevLeft',16)}</button><button id="vwFindNext" class="btn btn-ghost btn-icon" type="button" aria-label="下一個" title="下一個（Enter）" disabled>${icon('chevRight',16)}</button></div>
+    <ol id="vwHits" class="vw-hits"></ol>`;
+  const input=box.querySelector('#vwQuery');let timer=0;
+  input.oninput=()=>{clearTimeout(timer);const mine=v;timer=setTimeout(()=>{if(v===mine)search(input.value)},220)};
+  input.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==='Enter'){
+      e.preventDefault();clearTimeout(timer);
+      if(input.value!==v.find.query)search(input.value);else hop(e.shiftKey?-1:1);
+    }else if(e.key==='Escape'){e.preventDefault();clearTimeout(timer);input.value='';search('');v.scroll.focus({preventScroll:true})}
+  };
+  box.querySelector('#vwFindPrev').onclick=()=>hop(-1);
+  box.querySelector('#vwFindNext').onclick=()=>hop(1);
+}
+function openFind(){
+  if(inFullscreen()){document.exitFullscreen().then(()=>setTimeout(()=>v&&openFind(),80)).catch(()=>{});return}
+  showTab('find');
+  const input=v.root.querySelector('#vwQuery'),picked=getSelection()?.toString().trim();
+  if(picked&&picked.length<=60&&!picked.includes('\n')&&picked!==input.value){input.value=foldRadicals(picked);search(input.value)}
+  input.select();
+}
+async function pageText(i){
+  if(!v.texts.has(i)){
+    const mine=v,s=await source(i);
+    if(!s)return null;
+    const content=await s.page.getTextContent(),vp=viewport(s,1);
+    if(v!==mine)return null;
+    const items=content.items.filter(t=>t.str!==undefined),ix=indexPage(items);
+    // How far down (and across) the page an item is, to scroll there before the page is drawn.
+    ix.place=k=>{const t=items[k].transform,[x,y]=vp.convertToViewportPoint(t[4],t[5]);return [x/vp.width,y/vp.height]};
+    v.texts.set(i,ix);
+  }
+  return v.texts.get(i);
+}
+async function search(query,stay=false){
+  const mine=v,f=v.find,token=++f.token,n=v.pages.length,had=f.at;
+  const found=v.root.querySelector('#vwFound'),hits=v.root.querySelector('#vwHits');
+  f.query=query;f.list=[];f.at=-1;f.byPage=new Map();
+  hits.innerHTML='';hits.scrollTop=0;
+  v.near.forEach(paintMarks);updateFound();
+  if(!query.trim()){found.textContent='';return}
+  let text=false,shown=performance.now();
+  for(let i=0;i<n;i++){
+    let ix=null;
+    try{ix=await pageText(i)}catch(e){console.warn(e)}
+    if(v!==mine||f.token!==token)return;
+    if(ix?.norm)text=true;
+    const got=ix?findInPage(ix,query):[];
+    if(got.length){
+      f.byPage.set(i,got.map((m,k)=>f.list.length+k));
+      for(const m of got){f.list.push({i,m});if(f.list.length<=LISTED)hits.append(hitRow(f.list.length-1,ix))}
+      if(v.near.has(i))paintMarks(i);
+      // The first result from the page being read onwards.
+      if(f.at<0&&i>=v.cur&&!stay)pickHit(f.byPage.get(i)[0]);
+    }
+    if(performance.now()-shown>120){found.textContent=`搜尋中… ${i+1} / ${n} 頁`;shown=performance.now();await new Promise(r=>setTimeout(r))}
+    if(v!==mine||f.token!==token)return;
+  }
+  f.done=true;
+  if(!f.list.length){found.textContent=text?'找不到':'這份文件沒有文字可以搜尋，可能是掃描檔';return}
+  if(f.at<0)stay?f.at=Math.min(Math.max(0,had),f.list.length-1):pickHit(0);
+  if(f.list.length>LISTED){const li=document.createElement('li');li.className='hint';li.textContent=`只列出前 ${LISTED} 個，其他用「下一個」查看。`;hits.append(li)}
+  updateFound();v.near.forEach(paintMarks);
+}
+function hitRow(k,ix){
+  const {i,m}=v.find.list[k],t=snippet(ix,m),li=document.createElement('li');
+  li.innerHTML=`<button type="button" data-k="${k}"><small class="tnum">第 ${i+1} 頁</small><span>${esc(t.before)}<mark>${esc(t.match)}</mark>${esc(t.after)}</span></button>`;
+  li.firstChild.onclick=()=>{pickHit(k);if(compact()){v.side=false;showSide()}};
+  return li;
+}
+function updateFound(){
+  const f=v.find,n=f.list.length,found=v.root.querySelector('#vwFound');
+  if(n)found.textContent=f.at>=0?`第 ${f.at+1} 個，共 ${n} 個`:`共 ${n} 個`;
+  v.root.querySelector('#vwFindPrev').disabled=v.root.querySelector('#vwFindNext').disabled=!n;
+  v.root.querySelectorAll('#vwHits button').forEach(b=>{if(+b.dataset.k===f.at){b.setAttribute('aria-current','true');b.scrollIntoView({block:'nearest'})}else b.removeAttribute('aria-current')});
+}
+function hop(d){const n=v.find.list.length;if(n)pickHit((v.find.at+d+n)%n)}
+function pickHit(k){
+  const f=v.find,old=f.list[f.at],hit=f.list[k],ix=v.texts.get(hit.i);
+  f.at=k;
+  const [x,y]=ix.place(matchParts(ix,hit.m)[0].item),s=v.scroll,[w,h]=sizeOf(hit.i),z=zoomAt(hit.i)*CSS;
+  const top=v.tops[hit.i]+y*h*z,seen=top>s.scrollTop+60&&top<s.scrollTop+s.clientHeight-60;
+  if(!seen)setTop(top-s.clientHeight*.35);
+  if(s.scrollWidth>s.clientWidth+1){const left=(s.scrollWidth-w*z)/2+x*w*z;if(left<s.scrollLeft+20||left>s.scrollLeft+s.clientWidth-80)s.scrollLeft=left-s.clientWidth*.3}
+  if(hit.i!==v.cur)setCurrent(hit.i);
+  if(old)paintMarks(old.i);
+  paintMarks(hit.i);updateFound();
+}
+// Marks are drawn from where the browser put the text, so they fit whatever the font is.
+function paintMarks(i){
+  const el=v.sheets[i],box=el.querySelector('.vw-marks'),divs=el.querySelector('.vw-text')?.divs;
+  if(!box||!divs)return;
+  const f=v.find,ks=f.byPage?.get(i),ix=v.texts.get(i);
+  box.replaceChildren();
+  if(!ks||!ix)return;
+  const page=el.getBoundingClientRect(),r=document.createRange();
+  for(const k of ks){
+    for(const p of matchParts(ix,f.list[k].m)){
+      const node=divs[p.item]?.firstChild;
+      if(!node)continue;
+      r.setStart(node,Math.min(p.from,node.length));r.setEnd(node,Math.min(p.to,node.length));
+      const b=r.getBoundingClientRect(),m=document.createElement('i');
+      if(!b.width||!b.height)continue;
+      if(k===f.at)m.className='on';
+      percent(m,b.left-page.left,b.top-page.top,b.width,b.height,page.width,page.height);
+      box.append(m);
+    }
+  }
+}
+
+// ---------- printing ----------
+function print(){
+  const mine=v;
+  printPages(v.pages.length,async i=>{
+    if(v!==mine)throw new Error('文件已經關閉');
+    // With 加工 (or photos) wait for the finished copy, so paper and download are the same.
+    for(let k=0;v===mine&&v.key&&look.key!==v.key&&!v.lookFailed&&k<1200;k++)await new Promise(r=>setTimeout(r,100));
+    if(v!==mine)throw new Error('文件已經關閉');
+    if(v.key&&look.key!==v.key)throw new Error('加工沒有完成，請先到「編輯」檢查設定');
+    const s=await source(i);
+    return {page:s.page,base:viewport(s,1),at:scale=>viewport(s,scale),mirror:s.mirror?mirrorCss(s.mirror):''};
+  });
 }
