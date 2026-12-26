@@ -193,9 +193,9 @@ button{cursor:pointer}
   .print-sheet:last-of-type{break-after:auto}
   .print-sheet img{display:block;width:100%;height:100%}
 }
-.vw-side{display:none;flex-direction:column;align-items:center;position:relative;width:176px;flex-shrink:0;background:var(--surface-muted);border-right:1px solid var(--border)}
+.vw-side{display:none;flex-direction:column;align-items:center;position:relative;width:204px;flex-shrink:0;background:var(--surface-muted);border-right:1px solid var(--border)}
 .with-side .vw-side{display:flex}
-.vw-side[data-tab=outline],.vw-side[data-tab=find]{width:300px}
+.vw-side[data-tab=outline],.vw-side[data-tab=find],.vw-side[data-tab=notes]{width:300px}
 .vw-file{width:100%;margin:4px 0 0;padding:0 10px;font-size:12px;font-weight:600;color:var(--text-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;flex-shrink:0}
 .vw-tab{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border:0;border-radius:8px;background:transparent;color:var(--text-soft);font-size:12px}
 .vw-thumb{display:flex;align-items:center;justify-content:center;min-width:80px;height:140px}
@@ -232,7 +232,7 @@ button{cursor:pointer}
 .vw[data-tool=cur] .note:is(.note-text,.note-sign,.note-box,.note-line,.note-arrow){cursor:move;touch-action:none}
 .vw[data-tool=cur] .note :not(.note-grip):is([fill=none]){pointer-events:none}
 .vw[data-tool=cur] .note-grip{pointer-events:stroke}
-.vw[data-tool=text] .note-text{pointer-events:auto;cursor:text}
+.vw[data-tool=text] .note-text{pointer-events:auto;cursor:move;touch-action:none}
 .vw[data-tool=cur] .note:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .vw.noting .vw-links>*{pointer-events:none}
 .vw[data-tool=text] .vw-page{cursor:text}
@@ -247,9 +247,51 @@ button{cursor:pointer}
 .note-grab:is([data-grip=tl],[data-grip=br]){cursor:nwse-resize}
 .note-grab:is([data-grip=tr],[data-grip=bl]){cursor:nesw-resize}
 .note-grab[data-grip=w]{cursor:ew-resize}
+.note-move{position:absolute;width:calc(26px/var(--total-scale-factor));height:calc(26px/var(--total-scale-factor));margin:calc(5px/var(--total-scale-factor)) 0 0 calc(-3px/var(--total-scale-factor));display:flex;align-items:center;justify-content:center;border-radius:25%;background:#2563EB;color:#fff;pointer-events:auto;cursor:move;touch-action:none}
+.note-move svg{width:62%;height:62%}
+.note-card{position:absolute;z-index:5;width:min(260px,calc(100vw - 24px));box-sizing:border-box;border:1px solid #CBD5E1;border-top:6px solid var(--c);border-radius:12px;background:#FFFBEB;color:#1E293B;box-shadow:var(--shadow);overflow:hidden;color-scheme:only light}
+.note-card header{display:flex;align-items:center;gap:2px;padding:2px 4px 0 12px;font-size:13px}
+.note-card header b{flex:1}
+.note-card .btn-icon{width:34px;min-height:34px;padding:0;color:#334155}
+.note-card textarea,.note-card p{display:block;width:100%;box-sizing:border-box;height:110px;margin:0;padding:4px 12px 12px;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1.5;resize:none;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.note-card p{height:auto;max-height:220px}
+.note-card textarea:focus{outline:none}
+.note-card textarea::placeholder{color:#64748B}
+.note-flash{animation:noteflash .5s 3 alternate}
+@keyframes noteflash{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.note-flash{animation:none;outline:3px solid var(--accent)}}
+.note-memo{pointer-events:auto;cursor:pointer}
+.vw[data-tool]:not([data-tool=cur],[data-tool=memo]) .note-memo{pointer-events:none}
+.vw[data-tool=memo] .vw-page{cursor:copy}
+#vwNoteList{padding:0 10px 12px;box-sizing:border-box}
+#vwNoteList .hint{margin:6px 4px}
+.vw-noted{list-style:none;margin:0;padding:0;width:100%}
+.vw-noted button{width:100%;display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:var(--text);font-size:14px;line-height:1.45;text-align:left;overflow-wrap:anywhere}
+.vw-noted button:hover{background:var(--surface-sunken)}
+.vw-noted small{display:block;font-size:12px;color:var(--text-soft)}
+.vw-noted .dot{flex:0 0 12px;height:12px;margin-top:5px;border-radius:4px;background:var(--c);box-shadow:0 0 0 1px #94A3B8}
+/* 填表單欄位 */
+.form-bar{position:absolute;inset:0 0 auto 0;z-index:5;height:46px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 16px;background:var(--accent-chip);color:var(--accent-chip-text);font-size:13px;border-bottom:1px solid var(--border)}
+.form-bar p{flex:1;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.form-bar .btn{flex-shrink:0;min-height:32px}
+.form-bar .btn-ghost{color:inherit}
+.vw.has-form{padding-top:46px;box-sizing:border-box}
+.vw.noting .form-bar,.vw-full .form-bar{display:none}
+.vw-full .vw.has-form{padding-top:0}
+.vw-fields{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;transform:scale(var(--total-scale-factor));color-scheme:only light}
+.vw-field{position:absolute;left:0;top:0;transform-origin:0 0}
+.vw-field :is(input,textarea,select){position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;margin:0;border:0;border-radius:0;background:#DBEAFE;outline:3px solid #93C5FD;outline-offset:-3px;resize:none;color:#000}
+.vw-field textarea{overflow:auto}
+.vw-field :is(input,textarea,select):focus{outline:8px solid #2563EB;outline-offset:-2px;background:#fff}
+.vw-field.fixed :is(input,textarea,select){background:transparent;outline-color:#CBD5E1;opacity:1}
+.vw-field :is([type=checkbox],[type=radio]){appearance:none;-webkit-appearance:none;cursor:pointer}
+.vw-field [type=radio]{border-radius:50%}
+.vw-field [type=checkbox]:checked{background:#DBEAFE url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M20 55 42 76 80 26' fill='none' stroke='%230F172A' stroke-width='13'/%3E%3C/svg%3E") center/100% 100%}
+.vw-field [type=radio]:checked{background:#DBEAFE radial-gradient(closest-side,#0F172A 48%,transparent 52%)}
+.vw.noting .vw-fields{pointer-events:none}
 .note-typing textarea{position:absolute;left:0;top:0;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:rgba(255,255,255,.7);outline:6px solid #2563EB;outline-offset:8px;resize:none;overflow:hidden;transform-origin:0 0;pointer-events:auto;user-select:text;-webkit-user-select:text;color-scheme:only light}
 .note-bar{position:absolute;inset:0 0 auto 0;z-index:6;height:52px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 16px;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto}
-.vw.noting{padding-top:52px;box-sizing:border-box}
+.vw.noting,.vw.noting.has-form{padding-top:52px;box-sizing:border-box}
 .note-tools{display:flex;align-items:center;gap:2px}
 .note-tools button{height:38px;padding:0 10px;border:0;border-radius:10px;display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;background:transparent;color:var(--text-soft)}
 .note-tools button:hover{background:var(--surface-sunken)}
@@ -502,7 +544,7 @@ dialog .toast{top:16px}
   .vw-side{position:absolute;inset:0 auto 0 0;z-index:5;box-shadow:var(--shadow)}
   .vw-note{right:12px;bottom:12px;max-width:calc(100% - 24px)}
 }
-@media (max-width:1240px){.note-tools button span{display:none}.note-tools button{width:38px;padding:0;justify-content:center}}
+@media (max-width:1359px){.note-tools button span{display:none}.note-tools button{width:38px;padding:0;justify-content:center}}
 @media (min-width:1024px) and (max-width:1179px){
   .view-tools .btn-icon,#vwNotes{width:32px!important}
   .view-tools{gap:0}.vw-sep{margin:0 1px}.vw-num .input{width:40px}.vw-num{gap:4px}
@@ -512,7 +554,8 @@ dialog .toast{top:16px}
 @media (max-width:1023px){
   /* The tools take the place of the bar at the bottom. */
   .noting .view-tools{display:none!important}
-  .vw.noting{padding-top:0}
+  .vw.noting,.vw.noting.has-form{padding-top:0}
+  .form-bar{padding:0 8px 0 12px}.form-bar p span{display:none}
   html.noting:not(.vw-full) .vw{height:calc(100vh - var(--header-h) - var(--alert-h,0px) - 116px);height:calc(100dvh - var(--header-h) - var(--alert-h,0px) - 116px - env(safe-area-inset-bottom))}
   .note-bar{position:fixed;inset:auto 0 0 0;z-index:41;height:116px;box-sizing:content-box;flex-direction:column-reverse;align-items:stretch;gap:0;padding:0 0 env(safe-area-inset-bottom);border:0;border-top:1px solid var(--border);overflow:hidden}
   .note-tools{height:62px;padding:0 8px;overflow-x:auto;justify-content:safe center}

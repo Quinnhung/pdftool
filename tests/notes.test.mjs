@@ -90,3 +90,12 @@ test('annotations are drawn into a page before it is embedded in another one', a
   assert.equal(forms.length, 1);
   await pdf.save();
 });
+
+test('an empty page can be embedded too', async () => {
+  const pdf = await pdfLib.PDFDocument.create(), page = pdf.addPage([200, 300]);
+  page.node.delete(pdfLib.PDFName.of('Contents'));
+  flattenAnnotations(page);
+  const out = await pdfLib.PDFDocument.create();
+  await out.embedPage(page);
+  await out.save();
+});

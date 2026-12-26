@@ -28,10 +28,10 @@ export function lookKey({photos=false}={}){
 function contentKey(){
   return JSON.stringify([state.output,state.docs.map(d=>d.pages.map(p=>[p.id,p.rotation||0,p.mirror||'none',p.keep,notesStamp(p)])),activeOps().map(t=>[t,sig(state.ops[t].settings)])]);
 }
-// Every page of every file, in its own order and untouched, no 標註 and no 加工: nothing to download yet.
+// Every page of every file, in its own order and untouched, no 標註, nothing filled in and no 加工: nothing to download yet.
 function untouched(){
   return !activeOps().length&&state.docs.every(d=>d.pages.length===d.count&&d.pages.every((p,i)=>
-    p.file===d.file&&p.sourceIndex===i&&p.keep&&!p.notes?.length&&!(p.rotation%360)&&(!p.mirror||p.mirror==='none')));
+    p.file===d.file&&p.sourceIndex===i&&p.keep&&!p.notes?.length&&!p.fill&&!(p.rotation%360)&&(!p.mirror||p.mirror==='none')));
 }
 export const hasUnsavedChanges=()=>!!state.docs.length&&!untouched()&&state.savedKey!==contentKey();
 

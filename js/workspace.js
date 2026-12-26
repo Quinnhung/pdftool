@@ -2,10 +2,11 @@ import {$,$$,state,toast,flat,checkpoint,esc,prunePDFCache,getPDF,undo,redo,open
 import {icon} from './icons.js';
 import {renderOpsPanel} from './panel-ops.js';
 import {renderOutputPanel,FORMAT_SHORT} from './panel-output.js';
-import {keptPages,outputGroups,downloadLabel,opsApply,processPages} from './pipeline.js';
+import {keptPages,outputGroups,downloadLabel,opsApply,processPages,withMarks} from './pipeline.js';
 import {photoOptions,photoPageSize} from './photo.js';
 import {multiply} from './pdf-geometry.js';
 import {drawNotes,viewOfPlace} from './notes.js';
+import {drawMarks,fieldMode} from './forms.js';
 import {lookKey,isPhoto,exportDocument,isExporting} from './doc-state.js';
 
 // 整理頁面: the pages of every file, page actions, and the bar with the download button.
@@ -224,7 +225,7 @@ async function buildThumbs(key){
   try{
     const {bytes,places}=await processPages(kept,state.ops,{normalize:state.output.normalize!==false,total:kept.length,ids:kept.map(p=>p.id),photo:photoOptions(state.output)});
     if(token!==thumbs.token||key!==thumbKey())return;
-    const doc=await openPdf(bytes);
+    const doc=await openPdf(await withMarks(bytes,places,{values:false}));
     if(token!==thumbs.token||key!==thumbKey()){closePdf(doc);return}
     const old=thumbs.doc;
     thumbs.doc=doc;thumbs.key=key;
@@ -460,25 +461,25 @@ async function preview(pg,c){
   if(!pg)return;
   let renderTask;
   try{
-    const file=pg.file,proc=c.dataset.proc?processedEntry(pg):null;
+    const mode=fieldMode(pg),file=pg.file,proc=c.dataset.proc?processedEntry(pg):null;
     if(proc){
       // Already turned and mirrored in the processed copy.
       const page=await thumbs.doc.getPage(proc.i+1),v=page.getViewport({scale:.4});
       if(!c.isConnected)return;
       c.width=v.width;c.height=v.height;
-      renderTask=page.render({canvasContext:c.getContext('2d'),viewport:v});
+      renderTask=page.render({canvasContext:c.getContext('2d'),viewport:v,...mode});
       previewTasks.set(c,renderTask);
       await renderTask.promise;page.cleanup?.();
       const at=proc.place;
-      await drawNotes(c.getContext('2d'),pg.notes,multiply([v.width/at.width,0,0,v.height/at.height,0,0],viewOfPlace(at)));
+      await drawMarks(c.getContext('2d'),pg,multiply([v.width/at.width,0,0,v.height/at.height,0,0],viewOfPlace(at)),mode);
     }else if(file.type==='application/pdf'){
       const d=await getPDF(file),page=await d.getPage(pg.sourceIndex+1),v=page.getViewport({scale:.4,rotation:(page.rotate+(pg.rotation||0))%360});
       if(!c.isConnected)return;
       c.width=v.width;c.height=v.height;
-      renderTask=page.render({canvasContext:c.getContext('2d'),viewport:v});
+      renderTask=page.render({canvasContext:c.getContext('2d'),viewport:v,...mode});
       previewTasks.set(c,renderTask);
       await renderTask.promise;page.cleanup?.();
-      await drawNotes(c.getContext('2d'),pg.notes,v.transform);
+      await drawMarks(c.getContext('2d'),pg,v.transform,mode);
     }else{
       const u=URL.createObjectURL(file),img=new Image();
       previewTasks.set(c,{cancel(){img.onload=null;img.src=''}});

@@ -13,12 +13,13 @@ import {applyMatrix,invert,multiply} from './pdf-geometry.js';
 //   {type:'line'|'arrow', a:[x,y], b:[x,y], color, width}
 //   {type:'box', rect:[x,y,w,h], color, width}
 //   {type:'text', x, y, w, size, bold, color, text}            w: where long lines wrap
+//   {type:'memo', rect:[x,y,w,h], color, text}             便利貼: an icon, the text shows when opened
 //   {type:'sign', rect:[x,y,w,h], src}                         a PNG as a data: address
 
-export const NOTE_NAMES={text:'文字',hl:'螢光筆',ul:'底線',st:'刪除線',line:'線條',arrow:'箭頭',box:'方框',sign:'簽名／蓋章'};
+export const NOTE_NAMES={text:'文字',hl:'螢光筆',ul:'底線',st:'刪除線',line:'線條',arrow:'箭頭',box:'方框',memo:'便利貼',sign:'簽名／蓋章'};
 export const MARKER_COLORS=[['黃','#FDE047'],['綠','#86EFAC'],['藍','#93C5FD'],['粉紅','#F9A8D4'],['橘','#FDBA74']];
 export const INK_COLORS=[['紅','#DC2626'],['藍','#1D4ED8'],['黑','#0F172A'],['綠','#15803D']];
-export const noteColors=type=>type==='hl'?MARKER_COLORS:INK_COLORS;
+export const noteColors=type=>type==='hl'||type==='memo'?MARKER_COLORS:INK_COLORS;
 export const FONT='"Noto Sans TC","Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",system-ui,sans-serif';
 export const LINE=1.4;           // line height of typed text, in font sizes
 
@@ -30,10 +31,9 @@ export const canMove=n=>!isMark(n);
 // Changes when the notes of a page change; undo brings the earlier value back.
 const stamps=new WeakMap();let nextStamp=0;
 export function notesStamp(page){
-  const list=page.notes;
-  if(!list?.length)return 0;
-  if(!stamps.has(list))stamps.set(list,++nextStamp);
-  return stamps.get(list);
+  const of=x=>{if(!stamps.has(x))stamps.set(x,++nextStamp);return stamps.get(x)},notes=page.notes?.length?of(page.notes):0;
+  // What was filled in on a form counts as well (forms.js).
+  return page.fill?`${notes}/${of(page.fill)}`:notes;
 }
 
 // ---------- geometry ----------
@@ -71,6 +71,10 @@ export function mapBox(D,[x,y,w,h]){
   const p=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b])=>applyMatrix(D,a,b)),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),l=Math.min(...xs),t=Math.min(...ys);
   return [l,t,Math.max(...xs)-l,Math.max(...ys)-t];
 }
+
+// The icon of a 便利貼: a sheet with a folded corner and lines, as parts of its size.
+export const MEMO={sheet:[[.08,.08],[.92,.08],[.92,.64],[.64,.92],[.08,.92]],fold:[[.92,.64],[.64,.64],[.64,.92]],lines:[[[.26,.32],[.74,.32]],[[.26,.5],[.74,.5]]]};
+export const MEMO_SIZE=20,MEMO_INK='#475569';
 
 // ---------- text ----------
 let pen=null;
@@ -128,6 +132,11 @@ export async function drawNotes(g,notes,view){
     else if(n.type==='box')g.strokeRect(...n.rect);
     else if(n.type==='sign'){if(picture)g.drawImage(picture,...n.rect)}
     else if(n.type==='text')drawText(g,n);
+    else if(n.type==='memo'){
+      const [x,y,w,h]=n.rect,path=(pts)=>{g.beginPath();pts.forEach(([a,b],i)=>g[i?'lineTo':'moveTo'](x+a*w,y+b*h))};
+      path(MEMO.sheet);g.closePath();g.fill();g.strokeStyle=MEMO_INK;g.lineWidth=w*.05;g.stroke();
+      for(const l of [MEMO.fold,...MEMO.lines]){path(l);g.stroke()}
+    }
     else{
       g.beginPath();g.moveTo(...n.a);g.lineTo(...n.b);
       if(n.type==='arrow'){const [p,q]=arrowHead(n.a,n.b,n.width);g.moveTo(...p);g.lineTo(...n.b);g.lineTo(...q)}
