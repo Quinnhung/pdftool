@@ -1,0 +1,101 @@
+/* The manual: 16:9 pages, printed to PDF by scripts/manual/pdf.mjs. It uses the marks of the app itself
+   (red rings, a yellow marker, a red date stamp), like the guide on the website. */
+@page{size:1600px 900px;margin:0}
+:root{--text:#0F172A;--soft:#475569;--line:#D5DDE7;--desk:#EEF3F6;--accent:#1D4ED8;--ring:#DC2626;--marker:#FDE68A}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;background:#94A3B8;color:var(--text);font:22px/1.62 Inter,"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif}
+h1,h2,h3,h4,p,ul,ol,figure,table{margin:0}
+a{color:var(--accent);text-decoration:none}
+b{font-weight:700}
+.s{position:relative;width:1600px;height:900px;padding:54px 76px 78px;background:#fff;overflow:hidden;break-after:page;break-inside:avoid;display:flex;flex-direction:column}
+.s:last-of-type{break-after:auto}
+/* The name of the chapter, for the bookmarks; readers see it at the foot of the page. */
+.chapter{position:absolute;left:76px;bottom:26px;font-size:17px;line-height:26px;font-weight:500;color:var(--soft)}
+
+.no{position:absolute;right:76px;bottom:26px;font-size:17px;line-height:26px;color:var(--soft);font-variant-numeric:tabular-nums}
+h3{font-size:42px;line-height:1.3;font-weight:700}
+h4{font-size:25px;line-height:1.45;font-weight:700}
+.lead{margin-top:6px;color:var(--soft);font-size:24px;line-height:1.55;max-width:1400px}
+.body{flex:1;min-height:0;margin-top:24px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:46px;align-items:start}
+.even{grid-template-columns:repeat(2,minmax(0,1fr));gap:64px}
+.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:44px}
+.right{grid-template-columns:minmax(0,1fr) auto}
+.stack>*+*{margin-top:20px}
+.stack>h4+*{margin-top:8px}
+.stack>*+h4{margin-top:30px}
+ul{padding-left:26px}
+li+li{margin-top:9px}
+ul li::marker{color:#94A3B8}
+
+.pic{position:relative;line-height:0}
+.pic img{display:block;border-radius:10px;outline:1.5px solid #CBD5E1;outline-offset:-1.5px}
+.ring,.rings>li::before{box-sizing:border-box;width:34px;height:34px;border:3px solid var(--ring);border-radius:50%;background:#fff;color:#C81E1E;font-size:18px;font-weight:700;line-height:28px;text-align:center;font-variant-numeric:tabular-nums}
+.ring{position:absolute;transform:translate(-50%,-50%);font-style:normal;outline:2px solid #fff}
+.small-rings .ring{width:27px;height:27px;border-width:2.5px;font-size:15px;line-height:22px}
+.bar img{border-radius:18px;outline:0}
+.rings{padding:0;list-style:none;counter-reset:r}
+.rings>li{position:relative;min-height:34px;padding-left:48px;counter-increment:r}
+.rings>li::before{content:counter(r);position:absolute;left:0;top:1px}
+.rings>li+li{margin-top:13px}
+.tight>li+li{margin-top:8px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 48px}
+.cols>li+li{margin-top:0}
+
+mark{padding:.04em .32em;border-radius:3px;background:var(--marker);color:inherit;font-weight:700}
+.note mark{margin-right:.5em}
+.opts{width:100%;border-collapse:collapse;text-align:left}
+.opts th,.opts td{padding:11px 0;border-bottom:1.5px solid var(--line);vertical-align:top}
+.opts tr:first-child>*{border-top:1.5px solid var(--line)}
+.opts th{width:8.6em;padding-right:22px;font-weight:600}
+.opts.wide th{width:13em}
+.opts.narrow th{width:5.2em}
+.opts.keys th{width:11.4em}
+kbd{padding:1px 9px;border:1.5px solid #CBD5E1;border-bottom-width:3px;border-radius:7px;background:#F8FAFC;font:inherit;font-size:.84em;font-weight:500;white-space:nowrap}
+code{padding:2px 9px;border-radius:6px;background:#F1F5F9;font:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}
+.small{font-size:20px;line-height:1.6}
+.cap{margin-top:12px;font-size:19px;line-height:1.5;color:var(--soft)}
+
+.stamp{border:4px solid var(--ring);border-radius:18px;background:#fff;color:var(--ring);font-weight:700;text-align:center;line-height:1.35}
+.stamp b{display:block}
+
+/* Cover: the finished work on the desk. */
+.cover{background:var(--desk);padding:0}
+.cover .name{position:absolute;left:110px;top:240px;width:720px}
+.cover h1{font-size:76px;line-height:1.24;font-weight:700}
+.cover .name p{margin-top:30px;font-size:27px;line-height:1.75;color:var(--soft);max-width:22em}
+.cover .paper{position:absolute;left:930px;top:92px;transform:rotate(2.5deg);background:#fff;box-shadow:0 2px 6px rgba(15,23,42,.2),0 24px 60px rgba(15,23,42,.2)}
+.cover .paper img{border-radius:0;outline:0}
+.cover .stamp{position:absolute;right:92px;top:62px;padding:13px 30px 11px;transform:rotate(7deg);font-size:25px}
+.cover .stamp b{font-size:33px;letter-spacing:.06em}
+
+.toc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 48px;margin-top:30px;font-size:19.5px;line-height:1.45}
+.toc .wide{grid-column:span 2}
+.toc p{padding-bottom:3px;font-size:21px;font-weight:700}
+.toc a{display:flex;justify-content:space-between;gap:16px;padding:2px 0;color:var(--text)}
+.toc a span:last-child{color:var(--soft);font-variant-numeric:tabular-nums}
+
+/* The four steps */
+.steps4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px;margin-top:30px}
+.frame{height:300px;overflow:hidden;border-radius:10px;outline:1.5px solid #CBD5E1;outline-offset:-1.5px;background:var(--desk);display:flex;align-items:center;justify-content:center;line-height:0}
+.frame.white{background:#fff}
+.frame .pic img{outline:0;border-radius:0}
+.steps4 h4{margin-top:18px;display:flex;align-items:center;gap:12px}
+.steps4 h4 i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--text);color:#fff;font-size:19px;font-style:normal;line-height:34px;text-align:center}
+.steps4 p{margin-top:6px;font-size:21px;line-height:1.6;color:var(--soft)}
+.also{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 64px;margin-top:34px;padding-top:26px;border-top:1.5px solid var(--line)}
+
+/* How pages are put on a sheet */
+.sheets{display:flex;gap:30px;align-items:flex-end;margin-top:10px}
+.sheets div{text-align:center;font-size:19px;color:var(--soft)}
+.sheets span{display:grid;gap:5px;width:92px;height:130px;margin:0 auto 8px;padding:7px;border:2px solid #94A3B8;border-radius:3px}
+.sheets span.l{width:130px;height:92px}
+.sheets i{border:1.5px solid #93B4F5;border-radius:2px;background:#EFF6FF;font-size:17px;font-style:normal;color:var(--accent);display:flex;align-items:center;justify-content:center}
+
+.phones{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;margin-top:18px}
+.phones p{margin-top:9px;font-size:20px;line-height:1.4;text-align:center;color:var(--soft)}
+.result{position:relative;display:grid;gap:0 24px;align-items:start}
+.done{position:absolute;right:26px;bottom:26px;padding:6px 20px 5px;transform:rotate(-6deg);font-size:27px;letter-spacing:.08em;border-width:3.5px;border-radius:14px}
+.qa{columns:2;column-gap:64px;margin-top:26px}
+.qa div{break-inside:avoid;padding-bottom:24px}
+.qa p{font-size:21px;line-height:1.62;color:#334155}

@@ -1,0 +1,21 @@
+/* Colours and sizes of the app and of the guide. Blue only marks the current choice and the main action. */
+:root{
+  --bg:#EEF3F6;--surface:#FFFFFF;--surface-muted:#F8FAFC;--surface-sunken:#F1F5F9;
+  --text:#0F172A;--text-soft:#475569;--text-muted:#64748B;
+  --border:#E2E8F0;--border-strong:#CBD5E1;
+  --accent:#2563EB;--accent-fill:#2563EB;--accent-hover:#1D4ED8;--accent-soft:#EFF6FF;--accent-chip:#DBEAFE;--accent-chip-text:#1D4ED8;--accent-line:#BFDBFE;
+  --warning:#B45309;--warning-soft:#FFFBEB;--danger:#DC2626;--success:#15803D;
+  --ink:#0F172A;--ink-2:#1E293B;--ink-text:#F1F5F9;
+  --shadow:0 8px 24px rgba(15,23,42,.14);--radius:10px;--header-h:56px;--bar-h:64px;
+  color-scheme:light;
+}
+.dark{
+  --bg:#0F172A;--surface:#1E293B;--surface-muted:#16213A;--surface-sunken:#0B1424;
+  --text:#F1F5F9;--text-soft:#CBD5E1;--text-muted:#94A3B8;
+  --border:#334155;--border-strong:#475569;
+  --accent:#60A5FA;--accent-soft:#172B4A;--accent-chip:#1E3A5F;--accent-chip-text:#BFDBFE;--accent-line:#1D4ED8;
+  --warning:#FBBF24;--warning-soft:#2A2110;--danger:#F87171;--success:#4ADE80;
+  --ink:#020617;--ink-2:#1E293B;
+  --shadow:0 8px 24px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
