@@ -202,7 +202,7 @@ export function prunePDFCache(){
 }
 export function flat(){const a=[];state.docs.forEach((d,di)=>d.pages.forEach((p,pi)=>a.push({d,di,p,pi})));return a}
 function snap(){return state.docs.map(d=>({file:d.file,name:d.name,count:d.count,pages:d.pages.map(p=>({...p}))}))}
-export function checkpoint(){state.undo.push(snap());if(state.undo.length>30)state.undo.shift();state.redo=[]}
+export function checkpoint(){state.undo.push(snap());if(state.undo.length>100)state.undo.shift();state.redo=[]}
 export function restore(s,render){
   state.docs=s.map(d=>({file:d.file,name:d.name,count:d.count,pages:d.pages.map(p=>({...p}))}));
   state.selected.clear();prunePDFCache();render();

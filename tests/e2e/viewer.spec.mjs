@@ -254,6 +254,9 @@ test('檢視 and 編輯 do not move when they are pressed', async ({ page }) => 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px`).toBe(true);
     const tools = await page.locator('#viewTools').boundingBox();
     if (width >= 1024) expect(tools.x, `${width}px`).toBeGreaterThan(before.x + before.width);
+    // Also once 下載 is there.
+    await page.evaluate(() => { document.querySelector('#vwSave').hidden = false; });
+    expect(await mode(page, 'edit').boundingBox(), `${width}px with 下載`).toEqual(before);
     await mode(page, 'edit').click();
   }
 });

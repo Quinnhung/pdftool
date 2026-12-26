@@ -25,11 +25,12 @@ export async function printPages(count,open){
   try{
     for(let i=0;i<count;i++){
       d.querySelector('p').textContent=`第 ${i+1} 頁，共 ${count} 頁`;d.querySelector('progress').value=i;
-      const {page,base,at,mirror}=await open(i);
+      const {page,base,at,mirror,paint}=await open(i);
       if(stopped)return;
       const scale=Math.min(dpi/72,Math.sqrt(MAX_PIXELS/(base.width*base.height))),vp=at(scale),c=document.createElement('canvas');
       c.width=Math.round(vp.width);c.height=Math.round(vp.height);
       await page.render({canvasContext:c.getContext('2d'),viewport:vp,intent:'print'}).promise;
+      await paint?.(c.getContext('2d'),vp);
       const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.94));
       c.width=c.height=0;
       if(stopped)return;

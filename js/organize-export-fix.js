@@ -1,5 +1,6 @@
 import {openPdf,closePdf} from './core.js';
 import {normalizeRotation,multiply,visualTransform,preservedTransform,drawOptions,visibleBox} from './pdf-geometry.js';
+import {flattenAnnotations} from './notes-pdf.js';
 import {preparePhoto,photoPageSize,photoOptions,PHOTO_MARGIN} from './photo.js';
 
 const A4={portrait:[595.28,841.89],landscape:[841.89,595.28]};
@@ -42,7 +43,9 @@ async function renderRasterPage(pdfjsDoc,index){
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('無法建立頁面影像')),'image/png'));
   canvas.width=canvas.height=0;
   page.cleanup?.();
-  return {bytes:await blob.arrayBuffer(),width:base.width,height:base.height,rotation:normalizeRotation(page.rotate)};
+  // Where the visible page begins, as for pages that can be copied.
+  const [left,bottom]=page.view;
+  return {bytes:await blob.arrayBuffer(),width:base.width,height:base.height,left,bottom,unit:(page.view[2]-left)/base.width,rotation:normalizeRotation(page.rotate)};
 }
 
 // Build the Organizer output. PDF pages stay vector (text stays searchable, page size
@@ -77,7 +80,7 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
         }else{
           const raster=await renderRasterPage(src.raster,p.sourceIndex);
           rasterPages++;
-          items.push({kind:'image',bytes:raster.bytes,png:true,width:raster.width,height:raster.height,rotation:normalizeRotation(raster.rotation+userRotation),mirror});
+          items.push({kind:'image',bytes:raster.bytes,png:true,width:raster.width,height:raster.height,box:{left:raster.left,bottom:raster.bottom},unit:raster.unit,rotation:normalizeRotation(raster.rotation+userRotation),mirror});
         }
       }else{
         const ph=await preparePhoto(p.file,photoOpts),size=photoPageSize(ph.width,ph.height);
@@ -91,6 +94,7 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
     for(const src of new Set(items.filter(i=>i.kind==='pdf').map(i=>i.src))){
       const copyItems=items.filter(i=>i.src===src&&i.copy),embedItems=items.filter(i=>i.src===src&&!i.copy);
       if(copyItems.length)(await out.copyPages(src.doc,copyItems.map(i=>i.index))).forEach((copied,n)=>{copyItems[n].copied=copied});
+      embedItems.forEach(i=>flattenAnnotations(i.page));
       if(embedItems.length)(await out.embedPages(embedItems.map(i=>i.page),embedItems.map(i=>({left:i.box.left,bottom:i.box.bottom,right:i.box.right,top:i.box.top})))).forEach((embedded,n)=>{embedItems[n].embedded=embedded});
     }
     for(const item of items){
@@ -107,7 +111,7 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
     };
 
     // From a point of the source page to the output page as it is shown.
-    const locate=(item,t)=>item.box?multiply(t.matrix,[1,0,0,1,-item.box.left,-item.box.bottom]):t.matrix;
+    const locate=(item,t)=>item.box?multiply(t.matrix,[1/(item.unit||1),0,0,1/(item.unit||1),-item.box.left/(item.unit||1),-item.box.bottom/(item.unit||1)]):t.matrix;
     const places=[];
     if(oneUp){
       for(const [i,item] of items.entries()){
@@ -118,7 +122,9 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
           // A photo on A4, turned to suit the photo, with a white margin.
           const t=visualTransform(item.width,item.height,item.rotation,item.mirror),[W,H]=t.width>t.height?A4.landscape:A4.portrait;
           const s=Math.min((W-2*PHOTO_MARGIN)/t.width,(H-2*PHOTO_MARGIN)/t.height);
-          place(out.addPage([W,H]),item,t.matrix,s,(W-t.width*s)/2,(H-t.height*s)/2);
+          const x=(W-t.width*s)/2,y=(H-t.height*s)/2;
+          place(out.addPage([W,H]),item,t.matrix,s,x,y);
+          places.push({page:pages[i],sheet:i,matrix:multiply([s,0,0,s,x,y],t.matrix),width:W,height:H});
           continue;
         }
         const t=normalize?visualTransform(item.width,item.height,item.rotation,item.mirror):preservedTransform(item.width,item.height,item.rotation,item.mirror);
