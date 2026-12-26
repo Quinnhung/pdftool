@@ -1,6 +1,8 @@
 import {openPdf,closePdf} from './core.js';
 import {normalizeRotation,multiply,visualTransform,preservedTransform,drawOptions,visibleBox} from './pdf-geometry.js';
 import {flattenAnnotations} from './notes-pdf.js';
+import {takeFields} from './forms-pdf.js';
+import {drawButtons,drawFields,fieldMode} from './forms.js';
 import {preparePhoto,photoPageSize,photoOptions,PHOTO_MARGIN} from './photo.js';
 
 const A4={portrait:[595.28,841.89],landscape:[841.89,595.28]};
@@ -31,7 +33,7 @@ function sheetOrientation(layout,first){
 }
 
 // Fallback for files pdf-lib cannot read (e.g. encrypted): render the unrotated page with PDF.js.
-async function renderRasterPage(pdfjsDoc,index){
+async function renderRasterPage(pdfjsDoc,index,source){
   const page=await pdfjsDoc.getPage(index+1);
   const base=page.getViewport({scale:1,rotation:0});
   const scale=Math.min(2,Math.sqrt((2400*2400)/(base.width*base.height)));
@@ -39,7 +41,9 @@ async function renderRasterPage(pdfjsDoc,index){
   const canvas=document.createElement('canvas');
   canvas.width=Math.max(1,Math.ceil(viewport.width));
   canvas.height=Math.max(1,Math.ceil(viewport.height));
-  await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+  const mode=fieldMode(source);
+  await page.render({canvasContext:canvas.getContext('2d'),viewport,...mode}).promise;
+  if(source.fill){await drawButtons(canvas.getContext('2d'),source,viewport.transform,mode);await drawFields(canvas.getContext('2d'),source,viewport.transform)}
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('無法建立頁面影像')),'image/png'));
   canvas.width=canvas.height=0;
   page.cleanup?.();
@@ -52,8 +56,9 @@ async function renderRasterPage(pdfjsDoc,index){
 // unchanged): untouched pages are copied as they are, rotated / mirrored pages are
 // embedded and transformed. Only PDFs that pdf-lib cannot read are rasterised.
 // `places` tells where each page went, for links and the outline (see navigation.js).
+// Form fields are left out unless `fields`: they are made again at the end (forms-pdf.js).
 // photo: how JPG / PNG pages are made (see photo.js): {page:'fit'|'a4', size, strip}.
-export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,margin=12,normalize=true,forceRaster=false,photo={}}){
+export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,margin=12,normalize=true,forceRaster=false,photo={},fields=false}){
   const photoOpts=photoOptions({photoPage:photo.page,photoSize:photo.size,photoStrip:photo.strip});
   if(!pages?.length)throw Error('沒有可匯出的頁面');
   const out=await PDFLib.PDFDocument.create();
@@ -69,6 +74,8 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
       sources.set(fileKey(p.file),doc?{doc}:{raster:await openPdf(new Uint8Array(bytes),{name:p.file.name})});
     }
 
+    if(!fields)for(const [key,src] of sources)if(src.doc)takeFields(src.doc,pages.filter(p=>p.file.type==='application/pdf'&&fileKey(p.file)===key).map(p=>p.sourceIndex));
+
     const items=[];
     for(const p of pages){
       const userRotation=normalizeRotation(p.rotation||0),mirror=p.mirror||'none';
@@ -78,7 +85,7 @@ export async function buildOrganizerPdf({pages,mode=1,orientation='auto',gap=8,m
           const page=src.doc.getPage(p.sourceIndex),box=visibleBox(page.getMediaBox(),page.getCropBox());
           items.push({kind:'pdf',src,index:p.sourceIndex,page,box,width:box.width,height:box.height,rotation:normalizeRotation(page.getRotation().angle+userRotation),mirror});
         }else{
-          const raster=await renderRasterPage(src.raster,p.sourceIndex);
+          const raster=await renderRasterPage(src.raster,p.sourceIndex,p);
           rasterPages++;
           items.push({kind:'image',bytes:raster.bytes,png:true,width:raster.width,height:raster.height,box:{left:raster.left,bottom:raster.bottom},unit:raster.unit,rotation:normalizeRotation(raster.rotation+userRotation),mirror});
         }

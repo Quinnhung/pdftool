@@ -198,6 +198,70 @@ test('a stamp from a picture loses its white background and keeps its colour in 
   expect(n.width / n.height).toBeCloseTo(200 / 70, 0);
 });
 
+test('text can be dragged like a signature: while typing, and with 文字 still chosen', async ({ page }) => {
+  await start(page, { pages: 1 });
+  await typeText(page, '邊打邊移');
+  const box = page.locator('.note-typing textarea'), a = await box.boundingBox(), g = await page.locator('.note-move').boundingBox();
+  await drag(page, [g.x + g.width / 2, g.y + g.height / 2], [g.x + g.width / 2 + 60, g.y + g.height / 2 + 50]);
+  await expect(box).toBeFocused();
+  await page.keyboard.type('好');
+  const b = await box.boundingBox();
+  expect(Math.round(b.x - a.x)).toBe(60); expect(Math.round(b.y - a.y)).toBe(50);
+  // Clicking elsewhere puts it down (and starts the next one, left empty).
+  await page.mouse.click(...await at(page, 1, .3, .7));
+  const n = notes(page), c = await n.boundingBox();
+  await drag(page, [c.x + 8, c.y + c.height / 2], [c.x + 48, c.y + c.height / 2 + 40]);
+  await expect(page.locator('.note-typing')).toHaveCount(0);
+  await expect.poll(async () => { const d = await n.boundingBox(); return [Math.round(d.x - c.x), Math.round(d.y - c.y)]; }).toEqual([40, 40]);
+  await expect(n).toHaveAttribute('aria-label', '文字：邊打邊移好');
+  // A click without moving changes the text.
+  await page.waitForTimeout(350);
+  const d = await n.boundingBox();
+  await page.mouse.click(d.x + 8, d.y + d.height / 2);
+  await expect(box).toHaveValue('邊打邊移好');
+});
+
+test('便利貼: only the icon is on the page; the text opens, is in the list and in the file', async ({ page }) => {
+  await start(page, { pages: 2, sizes: [[400, 600], [400, 600]] });
+  await tool(page, 'memo');
+  await page.mouse.click(...await at(page, 1, .4, .3));
+  const card = page.locator('.note-card');
+  await expect(card.locator('textarea')).toBeFocused();
+  // Closed without text, nothing is left, also not in 復原.
+  await page.keyboard.press('Escape');
+  await expect(notes(page)).toHaveCount(0);
+  await expect(page.locator('.note-bar [data-act="undo"]')).toBeDisabled();
+  await page.mouse.click(...await at(page, 1, .4, .3));
+  await page.keyboard.type('請確認份數');
+  await card.locator('[data-card="x"]').click();
+  await expect(notes(page)).toHaveAttribute('aria-label', '便利貼：請確認份數');
+  await tool(page, 'box'); await dragOn(page, [.3, .5], [.5, .6]);
+  await done(page);
+  await expect(card).toHaveCount(0);
+  await notes(page).first().click();
+  await expect(card.locator('textarea')).toHaveValue('請確認份數');
+  await page.keyboard.press('Escape');
+  await page.locator('#vwSideBtn').click(); if (wide(page)) await page.locator('#vwSideBtn').click();
+  await page.locator('.vw-tabs [data-tab="notes"]').click();
+  const list = page.locator('.vw-noted button');
+  await expect(list).toHaveText([/第 1 頁 · 便利貼.*請確認份數/, /第 1 頁 · 方框/]);
+  const problems = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map(v => `${v.id}: ${v.nodes[0].target}`);
+  expect(problems).toEqual([]);
+  await list.first().click();
+  await expect(card.locator('textarea')).toHaveValue('請確認份數');
+  await page.keyboard.press('Escape');
+  const memo = bytes => page.evaluate(async data => { const d = await window.pdfjsLib.getDocument({ data: new Uint8Array(data) }).promise; return (await (await d.getPage(1)).getAnnotations()).filter(a => a.subtype === 'Text').map(a => a.contentsObj.str); }, [...bytes]);
+  const bytes = await save(page);
+  expect(await memo(bytes)).toEqual(['請確認份數']);
+  // Opened again, it can be read, and turning the page does not lose it.
+  await openApp(page); await dropFiles(page, [{ name: 'b.pdf', bytes }]);
+  await page.locator('.page').first().click(); await page.locator('#rot').click(); await page.locator('#clearSel').click();
+  expect(await memo((await exportFile(page)).bytes)).toEqual(['請確認份數']);
+  await page.locator('#modes [data-view="view"]').click();
+  await page.getByRole('button', { name: '便利貼：請確認份數' }).click();
+  await expect(card.locator('p')).toHaveText('請確認份數');
+});
+
 test('notes follow their page when it is turned, copied and deleted, also in the thumbnails', async ({ page }) => {
   await start(page, { pages: 2, sizes: [[400, 600], [400, 600]] });
   await tool(page, 'hl'); await dragOn(page, [.6, .2], [.8, .3]);

@@ -3,7 +3,7 @@ import {icon} from './icons.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
-export const APP_VERSION='V4.6.0';
+export const APP_VERSION='V4.7.0';
 const ACCEPT='application/pdf,image/jpeg,image/png';
 
 let enginePromise,sortablePromise,workspacePromise,viewerPromise;
@@ -121,8 +121,10 @@ function openHelp(){
     <h3>檢視和編輯</h3>
     <p>畫面上方可以切換。「檢視」連續看整份文件，看到的就是加工後的樣子，可以選取和複製文字、搜尋、看目錄、點連結和列印；「編輯」整理頁面、加工和輸出。兩邊是同一份文件，切換時會停在同一頁。</p>
     <h3>標註</h3>
-    <p>在「檢視」按「標註」，可以打字、用螢光筆、底線和刪除線、畫線條、箭頭和方框，或放上簽名和印章。用「選取」點一下標註，可以拖曳、改顏色或刪除。頁面之後旋轉、排序或複製，標註會跟著走。</p>
-    <p>下載後，螢光筆類、線條和方框可以在別的 PDF 軟體裡再改；文字和簽名會固定在頁面上。簽名只有勾選「記住」才會留在這台裝置，不會上傳；圖片簽名不等於有法律效力的電子簽章。</p>
+    <p>在「檢視」按「標註」，可以打字、用螢光筆、底線和刪除線、畫線條、箭頭和方框，貼便利貼，或放上簽名和印章。用「選取」點一下標註，可以拖曳、改顏色或刪除；打字時按住文字下方的藍色按鈕也可以拖曳。側邊欄的「標註」會列出全部標註，點一下就跳過去。頁面之後旋轉、排序或複製，標註會跟著走。</p>
+    <p>下載後，螢光筆類、線條、方框和便利貼可以在別的 PDF 軟體裡再改；文字和簽名會固定在頁面上。簽名只有勾選「記住」才會留在這台裝置，不會上傳；圖片簽名不等於有法律效力的電子簽章。</p>
+    <h3>填寫表單</h3>
+    <p>PDF 本身有欄位的話，在「檢視」會出現藍底欄位，點一下就能填，按 <kbd>Tab</kbd> 到下一個。下載後欄位還在，之後可以再改。沒有欄位的表單，請用「標註」的「文字」填寫。自動加總這類計算不會執行；有密碼保護的表單，填好的內容會固定在頁面上。</p>
     <h3>儲存</h3>
     <p>電腦版的 Edge 和 Chrome 下載時會詢問要存到哪裡、用什麼檔名；其他瀏覽器會存到「下載」資料夾。PDF 原本的目錄和連結會保留，指向已刪除頁面的會移除。</p>
     <h3>快速鍵</h3>

@@ -1,7 +1,7 @@
 import {state,toast,checkpoint,undo,redo} from './core.js';
 import {icon} from './icons.js';
 import {applyMatrix,invert} from './pdf-geometry.js';
-import {FONT,LINE,noteColors,newId,canMove,noteMatrix,newMatrix,moveNote,noteBox,mapBox,layoutText,baseline,arrowHead,strike,noteLabel} from './notes.js';
+import {FONT,LINE,noteColors,newId,canMove,noteMatrix,newMatrix,moveNote,MEMO,MEMO_INK,MEMO_SIZE,noteBox,mapBox,layoutText,baseline,arrowHead,strike,noteLabel} from './notes.js';
 import {foldRadicals} from './text-extract.js';
 import {askSignature} from './sign.js';
 
@@ -10,7 +10,7 @@ import {askSignature} from './sign.js';
 // `host` is what 檢視 lends: root, scroll, sheets[], pages() , frames[] ({view, W, H} of the pages
 // that are drawn), frame(i) (the same, worked out when needed), current(), changed(), render().
 
-const TOOLS=[['cur','cursor','選取'],['text','type','文字'],['hl','marker','螢光筆'],['ul','underline','底線'],['st','strike','刪除線'],['line','line','線條'],['arrow','arrow','箭頭'],['box','box','方框'],['sign','sign','簽名／蓋章']];
+const TOOLS=[['cur','cursor','選取'],['text','type','文字'],['hl','marker','螢光筆'],['ul','underline','底線'],['st','strike','刪除線'],['line','line','線條'],['arrow','arrow','箭頭'],['box','box','方框'],['memo','memo','便利貼'],['sign','sign','簽名／蓋章']];
 const DRAWN=new Set(['hl','ul','st','line','arrow','box']);
 const SIZES=[8,9,10,11,12,14,16,18,20,24,28,32,40,48,60,72],WIDTH=2;
 const SVG='http://www.w3.org/2000/svg';
@@ -22,11 +22,11 @@ let e=null; // {host, tool (null while 標註 is closed), sel:{i,id}, draft:{i,n
 
 export function attach(host){
   detach();
-  const mine=e={host,tool:null,sel:null,draft:null,typing:null,press:null,touches:new Map(),off:[]};
+  const mine=e={host,tool:null,sel:null,draft:null,typing:null,press:null,over:null,card:null,touches:new Map(),off:[]};
   const on=(el,type,fn,opt)=>{el.addEventListener(type,fn,opt);mine.off.push(()=>el.removeEventListener(type,fn,opt))};
   on(host.scroll,'pointerdown',down,true);
   on(host.scroll,'click',click);
-  on(host.scroll,'dblclick',ev=>{const n=e.tool==='cur'&&hit(ev);if(n?.note.type==='text'){ev.preventDefault();type(n.i,n.note)}});
+  on(host.scroll,'dblclick',ev=>{const n=e.tool==='cur'&&(hit(ev)||e.over);if(n?.note.type==='text'){ev.preventDefault();type(n.i,n.note)}});
   on(document,'pointermove',move);
   on(document,'pointerup',up);
   on(document,'pointercancel',cancel);
@@ -38,7 +38,7 @@ export function detach(){
   old.off.forEach(f=>f());old.bar?.remove();old.float?.remove();
 }
 export const isNoting=()=>!!e?.tool;
-export const finishTyping=()=>commit();
+export const finishTyping=()=>{commit();closeCard()};
 
 const notesOf=i=>e.host.pages()[i].notes||[];
 const chosen=()=>e.sel&&notesOf(e.sel.i).find(n=>n.id===e.sel.id)||null;
@@ -60,9 +60,16 @@ function remove(){
   setNotes(i,notesOf(i).filter(x=>x.id!==id));
   e.host.scroll.focus({preventScroll:true});
 }
+// Do the pages stay the same, so only 標註 and filled-in fields change?
+const onlyMarks=snap=>{
+  const how=docs=>docs.flatMap(d=>d.pages.map(p=>[p.id,p.rotation||0,p.mirror||'none',p.keep].join())).join('|');
+  return !!snap?.length&&how(snap)===how(state.docs);
+};
 export function step(back){
-  commit();
+  finishTyping();
   const stack=back?state.undo:state.redo;
+  // Without the bar, changes made in 編輯 are not undone from here.
+  if(!e.tool&&!onlyMarks(stack[stack.length-1]))return;
   // The first step is opening the file; that is not undone from here.
   if(!stack.length||(back&&!stack[stack.length-1].length))return toast(back?'沒有可以復原的操作':'沒有可以重做的操作');
   (back?undo:redo)(()=>e.host.render());
@@ -90,7 +97,7 @@ export function open(){
 }
 export function close(){
   if(!e?.tool)return;
-  commit();
+  finishTyping();
   e.tool=null;e.sel=e.draft=e.press=null;
   e.bar.remove();e.float.remove();e.bar=e.float=e.opts=null;
   e.host.root.classList.remove('noting');delete e.host.root.dataset.tool;
@@ -98,7 +105,7 @@ export function close(){
   paintAll();e.host.changed();
 }
 function setTool(t){
-  commit();
+  finishTyping();
   e.tool=t;e.host.root.dataset.tool=t;
   if(t!=='cur')getSelection().removeAllRanges();
   const old=e.sel;e.sel=null;
@@ -115,6 +122,7 @@ function onBar(ev){
     setTool(b.dataset.tool);
     // From the keyboard there is no place to click: start in the middle of the page.
     if(b.dataset.tool==='text'&&!ev.detail)typeInMiddle();
+    if(b.dataset.tool==='memo'&&!ev.detail)memoInMiddle();
   }
 }
 // The settings of the chosen note, or of the next one: next to the note on a computer, in the bar otherwise.
@@ -128,7 +136,7 @@ function showBar(){
   const btn=(k,ic,label,extra='')=>`<button class="btn btn-ghost btn-icon" type="button" data-k="${k}" aria-label="${label}" title="${label}" ${extra}>${ic}</button>`;
   o.innerHTML=(type&&type!=='sign'?`<div class="note-colors" role="radiogroup" aria-label="顏色">${noteColors(type).map(([name,c])=>`<button type="button" role="radio" aria-checked="${c===color}" aria-label="${name}" title="${name}" data-k="c${c}" data-color="${c}" style="--c:${c}"></button>`).join('')}</div>`:'')
     +(type==='text'?`${btn('small',icon('minus',16),'字縮小')}<output class="tnum" aria-label="字級">${size}</output>${btn('big',icon('plus',16),'字放大')}${btn('bold','<b>B</b>','粗體',`aria-pressed="${!!bold}"`)}`:'')
-    +(n&&!e.typing?`${n.type==='text'?btn('edit',icon('pen',16),'修改文字'):''}${btn('del',icon('trash',16),'刪除（Delete）')}`:'');
+    +(n&&!e.typing?`${n.type==='text'||n.type==='memo'?btn('edit',icon('pen',16),n.type==='memo'?'打開便利貼':'修改文字'):''}${btn('del',icon('trash',16),'刪除（Delete）')}`:'');
   const where=n&&!phone()?e.float:e.bar.querySelector('.note-side');
   if(o.parentNode!==where){where.append(o)}
   e.float.hidden=where!==e.float;
@@ -171,6 +179,10 @@ function shape(n){
   if(n.rects)return n.rects.flatMap(r=>{const s=strike(n.type,r);return [el('rect',{x:r[0],y:r[1],width:r[2],height:r[3],fill:'transparent'}),el('rect',{x:r[0],y:s.y-s.width/2,width:r[2],height:s.width,fill:color})]});
   if(n.type==='box'){const [x,y,width,height]=n.rect,r={x,y,width,height};return [el('rect',{...r,...stroke}),el('rect',{...r,...grip})]}
   if(n.type==='sign'){const [x,y,width,height]=n.rect;return [el('rect',{x,y,width,height,fill:'transparent'}),el('image',{x,y,width,height,href:n.src,preserveAspectRatio:'none'})]}
+  if(n.type==='memo'){
+    const [x,y,w,h]=n.rect,d=pts=>'M'+pts.map(([a,b])=>`${x+a*w} ${y+b*h}`).join('L'),line={fill:'none',stroke:MEMO_INK,'stroke-width':w*.05};
+    return [el('path',{d:d(MEMO.sheet)+'Z',fill:color,stroke:MEMO_INK,'stroke-width':w*.05}),...[MEMO.fold,...MEMO.lines].map(l=>el('path',{d:d(l),...line}))];
+  }
   if(n.type==='text'){
     const [x,y,width,height]=noteBox(n);
     return [el('rect',{x,y,width,height,fill:'transparent'}),...layoutText(n).lines.map((s,i)=>el('text',{x:n.x,y:n.y+(i*LINE+baseline())*n.size,fill:color,'font-size':n.size,'font-weight':n.bold?700:400,style:`font-family:${FONT.replace(/"/g,"'")}`},s))];
@@ -189,7 +201,7 @@ export function paint(i){
   if(!list.length)return;
   const svg=el('svg',{class:'vw-notes',viewBox:`0 0 ${f.W} ${f.H}`,preserveAspectRatio:'none'});
   for(const n of list){
-    const g=el('g',{class:`note note-${n.type}`,'data-id':n.id,transform:`matrix(${noteMatrix(n,f.view)})`,'aria-label':noteLabel(n),role:e.tool==='cur'?'button':'img',...(e.tool==='cur'?{tabindex:0}:{})},...shape(n));
+    const g=el('g',{class:`note note-${n.type}`,'data-id':n.id,transform:`matrix(${noteMatrix(n,f.view)})`,'aria-label':noteLabel(n),role:e.tool==='cur'||n.type==='memo'?'button':'img',...(e.tool==='cur'||(n.type==='memo'&&!e.tool)?{tabindex:0}:{})},...shape(n));
     if(e.tool==='cur')g.addEventListener('focus',()=>{if(e.sel?.i!==i||e.sel.id!==n.id)select(i,n.id)});
     svg.append(g);
   }
@@ -239,12 +251,19 @@ function pointOn(i,ev,inside=true){
   return inside?[Math.max(0,Math.min(f.W,x)),Math.max(0,Math.min(f.H,y))]:[x,y];
 }
 function down(ev){
+  if(e.card&&!e.card.el.contains(ev.target))closeCard();
   if(!e.tool)return;
   e.touches.set(ev.pointerId,[ev.clientX,ev.clientY]);
   if(e.touches.size>1&&DRAWN.has(e.tool)){cancelPress();return}
-  if(ev.button||ev.target.closest('.note-float')||e.typing?.box.contains(ev.target))return;
+  if(ev.target.closest('.note-move')){
+    // Text can be moved while it is being typed.
+    ev.preventDefault();ev.stopPropagation();
+    e.press={kind:'typing',i:e.typing.i,note:e.typing.note,from:pointOn(e.typing.i,ev,false)};return;
+  }
+  if(ev.button||ev.target.closest('.note-float,.note-card')||e.typing?.box.contains(ev.target))return;
   const grip=ev.target.closest('.note-grab'),on=hit(ev),i=sheetAt(ev);
   if(e.typing&&e.tool!=='text')commit();
+  e.over=on;
   if(e.tool==='cur'){
     if(grip){ev.preventDefault();ev.stopPropagation();e.press={kind:'grip',grip:grip.dataset.grip,i:e.sel.i,note:chosen(),from:pointOn(e.sel.i,ev)};return}
     if(!on){if(e.sel)select(e.sel.i,null);return}
@@ -255,6 +274,8 @@ function down(ev){
   }
   // Another way to look at the page starts only with 選取: here a press draws.
   ev.stopPropagation();
+  // With 文字, text that is there can be dragged; a click without moving changes it.
+  if(e.tool==='text'&&on?.note.type==='text'){e.press={kind:'move',i:on.i,note:on.note,from:pointOn(on.i,ev,false),x:ev.clientX,y:ev.clientY};return}
   if(!DRAWN.has(e.tool)||i<0||!e.host.frames[i])return;
   const at=pointOn(i,ev),base={id:newId(),type:e.tool,m:newMatrix(e.host.frames[i].view),color:colorOf(e.tool)};
   if(e.tool==='line'||e.tool==='arrow'||e.tool==='box'){e.press={kind:'draw',i,at,base:{...base,width:WIDTH}};return}
@@ -271,13 +292,16 @@ function move(ev){
   if(e.touches.size>1){if(was&&DRAWN.has(e.tool))e.host.scroll.scrollBy((was[0]-ev.clientX)/e.touches.size,(was[1]-ev.clientY)/e.touches.size);return}
   const p=e.press;
   if(!p)return;
+  if(p.kind==='typing'){
+    const [x,y]=pointOn(p.i,ev,false);
+    e.typing.note=keepOn(p.i,p.note,x-p.from[0],y-p.from[1],{...p.note,...e.typing.note,m:p.note.m});fitTyping();placeFloat(e.typing.note);return;
+  }
   const draft=note=>{e.draft=note&&{i:p.i,note};paint(p.i);if(note&&e.sel)placeFloat(note)};
   if(p.kind==='move'){
     if(!p.moved&&Math.hypot(ev.clientX-p.x,ev.clientY-p.y)<4)return;
     p.moved=true;
-    const f=e.host.frames[p.i],[x,y]=pointOn(p.i,ev,false),[l,t,w,h]=mapBox(noteMatrix(p.note,f.view),noteBox(p.note)),keep=(d,a,size,max)=>Math.max(12-a-size,Math.min(max-12-a,d));
-    // Some of it always stays on the page.
-    return draft(moveNote(p.note,f.view,keep(x-p.from[0],l,w,f.W),keep(y-p.from[1],t,h,f.H)));
+    const [x,y]=pointOn(p.i,ev,false);
+    return draft(keepOn(p.i,p.note,x-p.from[0],y-p.from[1]));
   }
   const at=pointOn(p.i,ev);
   if(p.kind==='grip')return draft(resize(p,at,ev.shiftKey));
@@ -289,6 +313,11 @@ function move(ev){
   if(Math.hypot(x2-x1,y2-y1)<3)return draft(null);
   const rect=[Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1)];
   draft(p.kind==='area'?{...p.base,rects:[rect]}:p.base.type==='box'?{...p.base,rect}:{...p.base,a:[x1,y1],b:[x2,y2]});
+}
+// Move a note; some of it always stays on the page.
+function keepOn(i,n,dx,dy,as=n){
+  const f=e.host.frames[i],[l,t,w,h]=mapBox(noteMatrix(n,f.view),noteBox(n)),keep=(d,a,size,max)=>Math.max(12-a-size,Math.min(max-12-a,d));
+  return moveNote(as,f.view,keep(dx,l,w,f.W),keep(dy,t,h,f.H));
 }
 const straight=([x1,y1],[x2,y2])=>{const a=Math.round(Math.atan2(y2-y1,x2-x1)/(Math.PI/4))*Math.PI/4,l=Math.hypot(x2-x1,y2-y1);return [x1+Math.cos(a)*l,y1+Math.sin(a)*l]};
 function resize(p,at,shift){
@@ -307,17 +336,28 @@ function up(ev){
   e.touches.delete(ev.pointerId);
   const p=e.press,d=e.draft;
   e.press=e.draft=null;
-  if(!p)return;
-  if(!d){paint(p.i);return}
+  if(!p||p.kind==='typing')return;
+  // A click that did not move anything; the note is not drawn again, or the click would be lost.
+  if(!d){if(p.kind==='move'){if(e.tool==='cur'&&p.note.type==='memo')openCard(p.i,p.note.id)}else paint(p.i);return}
+  if(p.kind==='move')e.moved=Date.now();
   if(p.kind==='move'||p.kind==='grip')change(p.i,d.note.id,()=>d.note);
   else add(p.i,d.note);
 }
 function cancel(ev){if(!e)return;e.touches.delete(ev.pointerId);cancelPress()}
 function cancelPress(){const p=e.press;e.press=e.draft=null;if(p)paint(p.i)}
 function click(ev){
+  if(!e.tool){const n=hit(ev);if(n?.note.type==='memo')openCard(n.i,n.note.id);return}
+  if(e.tool==='memo'&&!ev.target.closest('.note-card,.note-float')){
+    const i=sheetAt(ev),on=hit(ev);
+    if(on?.note.type==='memo')return openCard(on.i,on.note.id);
+    if(i>=0&&e.host.frames[i])addMemo(i,...pointOn(i,ev));
+    return;
+  }
+  // The end of a drag.
+  if(Date.now()-(e.moved||0)<300)return;
   if(e.tool!=='text'||e.typing?.box.contains(ev.target)||ev.target.closest('.note-float'))return;
   commit();
-  const on=hit(ev),i=sheetAt(ev);
+  const on=hit(ev)||e.over,i=sheetAt(ev);
   if(on?.note.type==='text')return type(on.i,on.note);
   if(i<0||!e.host.frames[i])return;
   const [x,y]=pointOn(i,ev);
@@ -385,7 +425,8 @@ function type(i,note,fresh=false){
   const box=document.createElement('div'),t=document.createElement('textarea'),old=e.sel;
   box.className='note-ui note-typing';
   t.setAttribute('aria-label','標註文字');t.spellcheck=false;t.value=note.text;t.rows=1;
-  box.append(t);
+  const grab=document.createElement('span');grab.className='note-move';grab.title='拖曳移動';grab.innerHTML=icon('move',14);
+  box.append(t,grab);
   e.sel=null;
   e.typing={i,note:{...note},fresh,box,t};
   if(old&&old.i!==i)paint(old.i);
@@ -402,6 +443,8 @@ function fitTyping(){
   const {note:n,t,i}=e.typing,D=noteMatrix(n,e.host.frames[i].view),made=layoutText(n);
   t.style.cssText=`transform:matrix(${[...D.slice(0,4).map(v=>v/K),...applyMatrix(D,n.x,n.y)]});width:${Math.min(n.w+1,Math.max(made.width+n.size*1.5,n.size*4))*K}px;font:${n.bold?700:400} ${n.size*K}px/${LINE} ${FONT};color:${n.color}`;
   t.style.height='0';t.style.height=`${t.scrollHeight}px`;
+  const [gx,gy]=applyMatrix(D,n.x,n.y+t.scrollHeight/K),g=e.typing.box.querySelector('.note-move');
+  g.style.left=`${gx}px`;g.style.top=`${gy}px`;
 }
 // Put what was typed on the page. Returns the id of the note, if one is left.
 function commit(){
@@ -417,7 +460,84 @@ function commit(){
   if(e.bar)showBar();
   return note.text.trim()?note.id:null;
 }
-function editChosen(){const n=chosen();if(n?.type==='text')type(e.sel.i,n)}
+function editChosen(){const n=chosen();if(n?.type==='text')type(e.sel.i,n);else if(n?.type==='memo')openCard(e.sel.i,n.id)}
+
+// ---------- 便利貼 ----------
+function addMemo(i,x,y){
+  const f=e.host.frames[i],s=MEMO_SIZE,at=(v,max)=>Math.max(0,Math.min(max-s,v-s/2));
+  const note={id:newId(),type:'memo',m:newMatrix(f.view),rect:[at(x,f.W),at(y,f.H),s,s],color:colorOf('memo'),text:''};
+  add(i,note);openCard(i,note.id,true);
+}
+async function memoInMiddle(){
+  const mine=e,i=e.host.current(),f=await e.host.frame(i);
+  if(e!==mine||!f||e.tool!=='memo')return;
+  const s=e.host.scroll.getBoundingClientRect();
+  addMemo(i,...pointOn(i,{clientX:s.left+s.width/2,clientY:s.top+s.height/2}));
+}
+function openCard(i,id,fresh=false){
+  closeCard();
+  const n=notesOf(i).find(x=>x.id===id),f=e.host.frames[i];
+  if(!n||!f)return;
+  const card=makeCard(i,mapBox(noteMatrix(n,f.view),n.rect),n.color,`<textarea aria-label="便利貼內容" placeholder="寫下註解…"></textarea>`,true),t=card.querySelector('textarea');
+  t.value=n.text;
+  e.card={el:card,i,id,fresh,t};
+  card.querySelector('[data-card=del]').onclick=()=>{const c=e.card;e.card=null;c.el.remove();if(fresh)state.undo.pop();setNotes(i,notesOf(i).filter(x=>x.id!==id),{join:fresh});e.host.scroll.focus({preventScroll:true})};
+  t.focus({preventScroll:true});
+}
+// The text of a 便利貼 that was already in the file. `box` in points of the page as shown.
+export function showCard(i,box,text){
+  closeCard();
+  const card=makeCard(i,box,'#FDE047','<p tabindex="0"></p>',false),p=card.querySelector('p');
+  p.textContent=text;e.card={el:card};p.focus({preventScroll:true});
+}
+function makeCard(i,[x,y,w],color,body,own){
+  const sheet=e.host.sheets[i],s=e.host.scroll,z=sheet.offsetWidth/e.host.frames[i].W,card=document.createElement('div');
+  card.className='note-card';card.setAttribute('role','dialog');card.setAttribute('aria-label','便利貼');card.style.setProperty('--c',color);
+  card.innerHTML=`<header><b>便利貼</b>${own?`<button class="btn btn-ghost btn-icon" type="button" data-card="del" aria-label="刪除便利貼" title="刪除">${icon('trash',15)}</button>`:''}<button class="btn btn-ghost btn-icon" type="button" data-card="x" aria-label="關閉便利貼" title="關閉">${icon('x',15)}</button></header>${body}`;
+  card.querySelector('[data-card=x]').onclick=()=>{closeCard();s.focus({preventScroll:true})};
+  card.onkeydown=ev=>{if(ev.key==='Escape'&&!ev.isComposing){ev.preventDefault();ev.stopPropagation();closeCard();s.focus({preventScroll:true})}};
+  s.querySelector('.vw-pages').append(card);
+  const W=card.offsetWidth,H=card.offsetHeight,right=sheet.offsetLeft+(x+w)*z+8,left=sheet.offsetLeft+x*z-W-8,max=s.scrollLeft+s.clientWidth-W-8;
+  card.style.left=`${Math.max(s.scrollLeft+8,right<=max?right:left>s.scrollLeft?left:max)}px`;
+  card.style.top=`${Math.max(s.scrollTop+8,Math.min(sheet.offsetTop+y*z,s.scrollTop+s.clientHeight-H-8))}px`;
+  return card;
+}
+function closeCard(){
+  const c=e?.card;
+  if(!c)return;
+  e.card=null;c.el.remove();
+  if(!c.t)return;
+  const text=foldRadicals(c.t.value).trim(),n=notesOf(c.i).find(x=>x.id===c.id);
+  if(!n)return;
+  // An empty new one leaves nothing behind, also not in 復原.
+  if(c.fresh&&!text){state.undo.pop();setNotes(c.i,notesOf(c.i).filter(x=>x!==n),{join:true})}
+  else if(text!==n.text)change(c.i,c.id,x=>({...x,text}),{join:c.fresh});
+}
+
+// ---------- the list in the side panel ----------
+// Every note of the document in reading order: [{i, id, type, text}].
+export function listNotes(pages,frames){
+  return pages.flatMap((p,i)=>(p.notes||[]).map(n=>{
+    const b=frames[i]?mapBox(noteMatrix(n,frames[i].view),noteBox(n)):null;
+    return {i,id:n.id,type:n.type,text:(n.text||'').replace(/\s+/g,' ').trim(),color:n.color,box:b,y:b?b[1]:0};
+  }).sort((a,b)=>a.y-b.y));
+}
+// Point out a note after the page has been brought on screen.
+export async function show(i,id){
+  const mine=e;
+  for(let t=0;t<60;t++){
+    const g=e.host.sheets[i].querySelector(`.note[data-id="${id}"]`);
+    if(g){
+      const n=notesOf(i).find(x=>x.id===id);
+      if(e.tool==='cur')select(i,id);
+      if(n?.type==='memo')openCard(i,id);
+      else{g.classList.add('note-flash');setTimeout(()=>g.classList.remove('note-flash'),1600)}
+      return;
+    }
+    await new Promise(r=>setTimeout(r,50));
+    if(e!==mine)return;
+  }
+}
 
 // ---------- 簽名／蓋章 ----------
 async function sign(){
@@ -437,8 +557,14 @@ async function sign(){
 // ---------- keyboard ----------
 let nudged=0;
 export function onNoteKey(ev){
-  if(!e?.tool)return false;
+  if(!e)return false;
   const mod=ev.ctrlKey||ev.metaKey,k=ev.key.toLowerCase(),n=chosen();
+  if(!e.tool){
+    if(mod&&!ev.altKey&&(k==='z'||k==='y')){step(k==='z'&&!ev.shiftKey);return true}
+    const g=(k==='enter'||k===' ')&&ev.target.closest?.('.note-memo');
+    if(!g)return false;
+    openCard(+g.closest('.vw-page').dataset.i,g.dataset.id);return true;
+  }
   if(mod&&!ev.altKey&&(k==='z'||k==='y')){step(k==='z'&&!ev.shiftKey);return true}
   if(mod||ev.altKey)return false;
   if(k==='escape'){
@@ -452,7 +578,7 @@ export function onNoteKey(ev){
   if(k==='delete'||k==='backspace'){remove();return true}
   // Buttons of the bar keep their own keys.
   if(ev.target.closest?.('button'))return false;
-  if((k==='enter'||k==='f2')&&n.type==='text'){editChosen();return true}
+  if((k==='enter'||k==='f2')&&(n.type==='text'||n.type==='memo')){editChosen();return true}
   const d={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];
   if(d&&canMove(n)){
     const by=ev.shiftKey?10:1,now=Date.now(),f=e.host.frames[e.sel.i];

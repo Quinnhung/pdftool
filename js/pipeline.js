@@ -8,7 +8,8 @@ import {pdfText} from './text-extract.js';
 import {collectImages} from './extract-images.js';
 import {photoOptions} from './photo.js';
 import {addNavigation,movePlaces} from './navigation.js';
-import {withNotes} from './notes-pdf.js';
+import {addNotes,flattenAnnotations,hasNotes} from './notes-pdf.js';
+import {addForms,hasForms,lostFields} from './forms-pdf.js';
 
 // One document, four steps: the pages the user kept (in order) → 加工 → the chosen output.
 // The editor preview runs the very same steps on a single page.
@@ -47,6 +48,18 @@ async function withPdfjs(bytes,fn){
 
 async function compress(bytes,preset){
   return withPdfjs(bytes,doc=>buildCompressedPdf(doc,preset));
+}
+
+// The pages with their fields and 標註, for outputs that do not go through addNavigation.
+export async function withMarks(bytes,places,{flat=false,values=true}={}){
+  const form=await hasForms(places);
+  if(!form&&!hasNotes(places.map(p=>p.page)))return bytes;
+  const pdf=await PDFLib.PDFDocument.load(bytes,{updateMetadata:false});
+  await addForms(pdf,places,{values});
+  if(values)await addNotes(pdf,places);
+  // Text is only read from the page itself.
+  if(flat)pdf.getPages().forEach(flattenAnnotations);
+  return pdf.save();
 }
 
 async function finishPdf(bytes,ops){
@@ -100,6 +113,7 @@ export async function runExport(docs,output,ops,{onProgress}={}){
   const processed=await processPages(pages,ops,{normalize:output.normalize!==false,withOps:opsApply(output.fmt),photo:photoOptions(output)});
   if(processed.rasterPages)notes.push(`${processed.rasterPages} 頁來自無法直接讀取的檔案（例如加密），改以影像輸出`);
   let {bytes,places}=processed;
+  if(await lostFields(pages))notes.push('有密碼保護的表單：填好的內容已固定在頁面上，不能再修改');
 
   if(output.fmt==='pdf'){
     if(Number(output.layout)>1){
@@ -136,7 +150,7 @@ export async function runExport(docs,output,ops,{onProgress}={}){
     return {blob:await zip.generateAsync({type:'blob'}),name:`${base}_split.zip`,message:`已拆成 ${files.length} 個 PDF`,notes};
   }
 
-  if(output.fmt==='image'||output.fmt==='text')bytes=await withNotes(bytes,places);
+  if(output.fmt==='image'||output.fmt==='text')bytes=await withMarks(bytes,places,{flat:output.fmt==='text'});
 
   if(output.fmt==='image'){
     const {images,fellBack}=await renderImages(bytes,output,(i,n)=>step(`轉成圖片… ${i} / ${n}`));
@@ -182,7 +196,7 @@ export async function previewPage(page,ops,{index=0,total=1,ids=[],normalize=tru
   const f=page.file,key=[f.name,f.size,f.lastModified,page.sourceIndex,page.rotation||0,page.mirror||'none',normalize,photo.page,photo.size,photo.strip].join('|');
   let bytes=previewBases.get(key);
   if(!bytes){
-    bytes=(await buildOrganizerPdf({pages:[page],mode:1,normalize,photo})).bytes;
+    bytes=(await buildOrganizerPdf({pages:[page],mode:1,normalize,photo,fields:true})).bytes;
     previewBases.set(key,bytes);
     if(previewBases.size>8)previewBases.delete(previewBases.keys().next().value);
   }

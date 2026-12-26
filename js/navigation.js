@@ -1,6 +1,7 @@
 import {getPDF} from './core.js';
 import {pageFrame,applyMatrix,multiply} from './pdf-geometry.js';
-import {addNotes} from './notes-pdf.js';
+import {addNotes,memoAnnotation} from './notes-pdf.js';
+import {addForms} from './forms-pdf.js';
 
 // The outline (目錄) and the links of the source files, put back into the finished PDF.
 //
@@ -31,7 +32,7 @@ async function readDest(doc,dest){
   }catch{return null}
 }
 
-// `notes`: also put the 標註 on the pages.
+// `notes`: also put the 標註 and what was filled in on the pages.
 export async function addNavigation(bytes,places,{notes=false}={}){
   const L=PDFLib,name=s=>L.PDFName.of(s);
   const pdf=await L.PDFDocument.load(bytes,{updateMetadata:false}),ctx=pdf.context,sheets=pdf.getPages(),frames=sheets.map(pageFrame);
@@ -66,6 +67,8 @@ export async function addNavigation(bytes,places,{notes=false}={}){
     }
     return external;
   });
+  // 便利貼 that came along with a copied page.
+  const memos=sheets.map(s=>{const a=s.node.Annots();return !!a&&a.asArray().some(r=>ctx.lookup(r)?.get?.(name('Subtype'))===name('Text'))});
   const docs=[];
   for(const f of files){try{docs.push(await getPDF(f))}catch{docs.push(null)}}
   for(const p of places){
@@ -74,6 +77,10 @@ export async function addNavigation(bytes,places,{notes=false}={}){
     let list=[];
     try{list=await(await doc.getPage(p.page.sourceIndex+1)).getAnnotations()}catch{}
     for(const a of list){
+      if(a.subtype==='Text'&&!memos[p.sheet]&&a.contentsObj?.str&&!a.hidden){
+        const c=point(p,(a.rect[0]+a.rect[2])/2,(a.rect[1]+a.rect[3])/2),half=10,color=a.color?.length===3?'#'+[...a.color].map(x=>Math.round(x).toString(16).padStart(2,'0')).join(''):'#FDE047',b=sheets[p.sheet].getMediaBox();
+        if(c.x>b.x&&c.y>b.y&&c.x<b.x+b.width&&c.y<b.y+b.height)sheets[p.sheet].node.addAnnot(memoAnnotation(ctx,[c.x-half,c.y-half,c.x+half,c.y+half],color,a.contentsObj.str));
+      }
       if(a.subtype!=='Link')continue;
       const entry={};
       if(a.dest){const d=await destination(doc,k,a.dest);if(!d)continue;entry.Dest=d}
@@ -136,6 +143,7 @@ export async function addNavigation(bytes,places,{notes=false}={}){
     ctx.assign(root,ctx.obj({Type:'Outlines',First:refs[0],Last:refs[refs.length-1],Count:shown}));
     pdf.catalog.set(name('Outlines'),root);
   }
+  await addForms(pdf,places,{values:notes});
   if(notes)await addNotes(pdf,places);
   removeLeftovers(pdf);
   return pdf.save();

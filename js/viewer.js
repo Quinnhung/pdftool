@@ -10,8 +10,10 @@ import {foldRadicals,itemsToText} from './text-extract.js';
 import {indexPage,findInPage,matchParts,snippet} from './viewer-text.js';
 import {printPages} from './viewer-print.js';
 import {multiply,mirrorMatrix} from './pdf-geometry.js';
-import {notesStamp,viewOfPlace,drawNotes} from './notes.js';
+import {notesStamp,viewOfPlace,NOTE_NAMES} from './notes.js';
 import * as notes from './notes-edit.js';
+import * as forms from './forms-edit.js';
+import {drawButtons,drawMarks,fieldMode,pageFields} from './forms.js';
 
 // 檢視: read the whole document, page after page, the way it will be downloaded.
 // Only the pages near the screen are drawn; the others are empty sheets of the right size.
@@ -48,11 +50,12 @@ export function mount(app,ctx){
     app.append(root);
     return;
   }
-  root.innerHTML=`<aside id="vwSide" class="vw-side" aria-label="縮圖、目錄和搜尋">
-      <div class="modes vw-tabs" role="group" aria-label="側邊欄內容"><button type="button" data-tab="thumbs">縮圖</button><button type="button" data-tab="outline">目錄</button><button type="button" data-tab="find">搜尋</button></div>
+  root.innerHTML=`<aside id="vwSide" class="vw-side" aria-label="縮圖、目錄、搜尋和標註">
+      <div class="modes vw-tabs" role="group" aria-label="側邊欄內容"><button type="button" data-tab="thumbs">縮圖</button><button type="button" data-tab="outline">目錄</button><button type="button" data-tab="find">搜尋</button><button type="button" data-tab="notes">標註</button></div>
       <div id="vwThumbs" class="vw-pane"></div>
       <div id="vwOutline" class="vw-pane" hidden></div>
       <div id="vwFind" class="vw-pane" hidden></div>
+      <div id="vwNoteList" class="vw-pane" hidden></div>
     </aside>
     <div id="vwScroll" class="vw-scroll" tabindex="0" role="region" aria-label="文件內容"><div class="vw-pages">${pages.map((p,i)=>`<div class="vw-page" data-i="${i}" role="group" aria-label="第 ${i+1} 頁"></div>`).join('')}</div></div>
     <div id="vwNote" class="vw-note" role="status" hidden></div>`;
@@ -61,7 +64,8 @@ export function mount(app,ctx){
   v.sheets=[...root.querySelectorAll('.vw-page')];
   root.querySelectorAll('.vw-tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
   buildThumbs();buildFind();
-  notes.attach({root,scroll:v.scroll,sheets:v.sheets,frames:v.frames,pages:()=>v.pages,frame:frameOf,current:()=>v.cur,changed:notesChanged,render:refresh});
+  const host={root,scroll:v.scroll,sheets:v.sheets,frames:v.frames,pages:()=>v.pages,frame:frameOf,current:()=>v.cur,changed:notesChanged,render:refresh,typed:showSaved,reveal};
+  notes.attach(host);forms.attach(host);
   buildTools();bindScroll();bindSelection();
   v.cur=startPage(pages);
   layout();goTo(v.cur);
@@ -75,7 +79,7 @@ export function mount(app,ctx){
 
 export function unmount(){
   if(!v)return;
-  notes.close();notes.detach();
+  notes.close();notes.detach();forms.detach();
   const old=v;v=null;
   old.cleanup.forEach(f=>f());
   cancelAnimationFrame(old.frame);
@@ -98,7 +102,7 @@ function startPage(pages){
 function buildTools(){
   const t=$('#viewTools'),n=v.pages.length;
   const b=(id,name,label,cls='')=>`<button id="${id}" class="btn btn-ghost btn-icon ${cls}" type="button" aria-label="${label}" title="${label}">${icon(name)}</button>`;
-  t.innerHTML=`${b('vwSideBtn','sidebar','側邊欄：縮圖、目錄、搜尋')}<span class="vw-sep"></span>
+  t.innerHTML=`${b('vwSideBtn','sidebar','側邊欄：縮圖、目錄、搜尋、標註')}<span class="vw-sep"></span>
     ${b('vwPrev','chevLeft','上一頁')}<label class="vw-num"><input id="vwPage" class="input tnum" inputmode="numeric" autocomplete="off" aria-label="頁碼，共 ${n} 頁" value="1"><span class="tnum" aria-hidden="true">/ ${n}</span></label>${b('vwNext','chevRight','下一頁')}<span class="vw-sep wide"></span>
     ${b('vwOut','minus','縮小','wide')}<output id="vwZoom" class="tnum wide" aria-label="縮放比例"></output>${b('vwIn','plus','放大','wide')}${b('vwWidth','fitWidth','符合寬度','wide')}${b('vwWhole','fitPage','符合整頁','wide')}<span class="vw-sep"></span>
     <button id="vwNotes" class="btn btn-ghost" type="button" aria-label="標註" title="標註：打字、螢光筆、簽名">${icon('pen')}<span>標註</span></button>${b('vwFindBtn','search','搜尋（Ctrl+F）')}${b('vwPrint','print','列印（Ctrl+P）','wide')}${b('vwFull','expand','全螢幕')}
@@ -132,12 +136,13 @@ function showSide(){
   $('#vwSideBtn').setAttribute('aria-controls','vwSide');
   v.root.querySelector('#vwSide').dataset.tab=v.tab;
   v.root.querySelectorAll('.vw-tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===v.tab)));
-  for(const [id,t] of [['#vwThumbs','thumbs'],['#vwOutline','outline'],['#vwFind','find']])v.root.querySelector(id).hidden=v.tab!==t;
+  for(const [id,t] of [['#vwThumbs','thumbs'],['#vwOutline','outline'],['#vwFind','find'],['#vwNoteList','notes']])v.root.querySelector(id).hidden=v.tab!==t;
   if(on)revealThumb();
 }
 function showTab(tab){
   v.tab=tab;v.side=true;showSide();
   if(tab==='outline')showOutline();
+  if(tab==='notes')showNoteList();
   if(tab==='find')v.root.querySelector('#vwQuery').focus();
 }
 function showSaved(){
@@ -197,6 +202,12 @@ function goTo(i){
   i=Math.min(v.pages.length-1,Math.max(0,i));
   setTop(i?v.tops[i]-GAP/2:0);
   setCurrent(i);
+}
+// Bring a part of page i on screen (`from`, `to`: parts of its height), if it is not there already.
+function reveal(i,from,to){
+  const h=sizeOf(i)[1]*zoomAt(i)*CSS,a=v.tops[i]+from*h,b=v.tops[i]+to*h,s=v.scroll;
+  if(a<s.scrollTop+12||b>s.scrollTop+s.clientHeight-12)setTop(Math.max(0,a-s.clientHeight/3));
+  if(i!==v.cur)setCurrent(i);
 }
 function setCurrent(i){
   v.cur=i;state.viewIndex=i;state.viewId=v.pages[i].id;
@@ -422,10 +433,14 @@ async function pump(){
     const vp=viewport(s,scale),c=document.createElement('canvas');
     c.width=Math.max(1,Math.round(vp.width));c.height=Math.max(1,Math.round(vp.height));
     if(s.mirror)c.style.transform=mirrorCss(s.mirror);
-    job.task=s.page.render({canvasContext:c.getContext('2d'),viewport:vp});
+    // On the page itself the fields are inputs (forms-edit.js).
+    const p=v.pages[i],mode=fieldMode(p,thumb?undefined:(await pageFields(p.file,p.sourceIndex)).length>0);
+    if(v!==mine||job.stopped)return;
+    job.task=s.page.render({canvasContext:c.getContext('2d'),viewport:vp,...mode});
     await job.task.promise;
     if(v!==mine)return;
-    if(thumb)await drawNotes(c.getContext('2d'),v.pages[i].notes,noteView(i,s,vp));
+    if(thumb)await drawMarks(c.getContext('2d'),v.pages[i],noteView(i,s,vp),mode);
+    else if(mode.annotationMode===2)await drawButtons(c.getContext('2d'),p,noteView(i,s,vp),mode);
     if(v!==mine||!(thumb?v.nearThumbs:v.near).has(i))return;
     const box=thumb?el.querySelector('.vw-thumb'):el;
     if(thumb){c.style.width=`${c.width/dpr}px`;c.style.height=`${c.height/dpr}px`}
@@ -466,6 +481,25 @@ function notesChanged(){
   const b=$('#vwNotes'),on=notes.isNoting();
   b.setAttribute('aria-pressed',String(on));b.classList.toggle('on',on);
   showSaved();pump();
+  if(v.side&&v.tab==='notes')showNoteList();
+}
+// Every 標註 of the document, page after page.
+async function showNoteList(){
+  const mine=v,box=v.root.querySelector('#vwNoteList'),turn=v.listing={};
+  // Where a note sits on its page decides the order.
+  for(let i=0;i<mine.pages.length;i++)if(mine.pages[i].notes?.length&&!mine.frames[i]){await frameOf(i);if(v!==mine||mine.listing!==turn)return}
+  const list=notes.listNotes(v.pages,v.frames),had=box.contains(document.activeElement)?document.activeElement.dataset.id:null;
+  box.innerHTML=list.length?`<p class="hint" role="status">共 ${list.length} 個標註，點一下跳過去</p><ul class="vw-noted">${list.map((n,k)=>`<li><button type="button" data-k="${k}" data-id="${n.id}"><span class="dot" style="--c:${n.color||'#1E3A8A'}"></span><span><small>第 ${n.i+1} 頁 · ${NOTE_NAMES[n.type]}</small>${esc(n.text||{sign:'圖片',line:'一條線',arrow:'一個箭頭',box:'框選一個區域'}[n.type]||'標示一個區域')}</span></button></li>`).join('')}</ul>`
+    :'<p class="hint">還沒有標註。按上方的「標註」就可以打字、畫重點或簽名。</p>';
+  box.onclick=ev=>{
+    const n=list[ev.target.closest('button')?.dataset.k];
+    if(!n)return;
+    if(compact()){v.side=false;showSide()}
+    const H=v.frames[n.i]?.H||1;
+    reveal(n.i,n.box?n.box[1]/H:0,n.box?(n.box[1]+n.box[3])/H:.1);
+    notes.show(n.i,n.id);
+  };
+  if(had)box.querySelector(`[data-id="${had}"]`)?.focus({preventScroll:true});
 }
 // After 復原 / 重做: the same pages only get their notes drawn again, so the place is kept.
 async function refresh(){
@@ -473,7 +507,7 @@ async function refresh(){
   if(next.length===v.pages.length&&next.every((p,i)=>how(p)===how(v.pages[i]))){
     v.pages=next;
     v.frames.forEach((f,i)=>{if(f&&v.near.has(i))notes.paint(i)});
-    notesChanged();return;
+    forms.sync();notesChanged();return;
   }
   const was=notes.isNoting();
   await v.ctx.render();
@@ -496,20 +530,25 @@ async function dressPage(i,el,s,mine){
   const marks=document.createElement('div');marks.className='vw-marks';
   el.append(marks,shell);if(links)el.append(links);
   shell.divs=layer.textDivs;
-  setFrame(i,s);notes.paint(i);
+  setFrame(i,s);notes.paint(i);forms.paint(i);
   el.dataset.text=s.from;
   paintMarks(i);
 }
 
 const percent=(el,x,y,w,h,W,H)=>{el.style.left=`${x/W*100}%`;el.style.top=`${y/H*100}%`;el.style.width=`${w/W*100}%`;el.style.height=`${h/H*100}%`};
 async function linkLayer(i,s,vp){
-  const list=(await s.page.getAnnotations()).filter(a=>a.subtype==='Link'&&(a.dest||a.url));
+  const list=(await s.page.getAnnotations()).filter(a=>a.subtype==='Link'?a.dest||a.url:a.subtype==='Text'&&a.contentsObj?.str&&!a.hidden);
   if(!list.length)return null;
   const box=document.createElement('div');box.className='vw-links';
   list.forEach(a=>{
     const [x1,y1]=vp.convertToViewportPoint(a.rect[0],a.rect[1]),[x2,y2]=vp.convertToViewportPoint(a.rect[2],a.rect[3]);
     let el;
-    if(a.url){
+    if(a.subtype==='Text'){
+      // A 便利貼 that is in the file: the page only shows its icon.
+      const text=a.contentsObj.str;
+      el=document.createElement('button');el.type='button';el.title=text;el.setAttribute('aria-label',`便利貼：${text}`);
+      el.onclick=()=>notes.showCard(i,[Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1)],text);
+    }else if(a.url){
       if(!/^(https?|mailto):/i.test(a.url))return;
       el=document.createElement('a');el.href=a.url;el.target='_blank';el.rel='noopener noreferrer';
       el.title=a.url;el.setAttribute('aria-label',`連結：${a.url}`);
@@ -757,7 +796,7 @@ function print(){
     for(let k=0;v===mine&&v.key&&look.key!==v.key&&!v.lookFailed&&k<1200;k++)await new Promise(r=>setTimeout(r,100));
     if(v!==mine)throw new Error('文件已經關閉');
     if(v.key&&look.key!==v.key)throw new Error('加工沒有完成，請先到「編輯」檢查設定');
-    const s=await source(i);
-    return {page:s.page,base:viewport(s,1),at:scale=>viewport(s,scale),mirror:s.mirror?mirrorCss(s.mirror):'',paint:(g,vp)=>drawNotes(g,v?.pages[i].notes,noteView(i,s,vp))};
+    const s=await source(i),mode=fieldMode(v.pages[i]);
+    return {page:s.page,base:viewport(s,1),at:scale=>viewport(s,scale),mirror:s.mirror?mirrorCss(s.mirror):'',mode,paint:(g,vp)=>drawMarks(g,v?.pages[i],noteView(i,s,vp),mode)};
   });
 }

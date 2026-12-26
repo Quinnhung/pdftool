@@ -1,18 +1,18 @@
 import {applyMatrix,multiply,pageFrame} from './pdf-geometry.js';
-import {LINE,arrowHead,baseline,drawText,isMark,layoutText,loadPicture,measureText,noteBox,noteMatrix,strike,viewOfPlace} from './notes.js';
+import {LINE,MEMO,MEMO_INK,arrowHead,baseline,drawText,isMark,layoutText,loadPicture,measureText,noteBox,noteMatrix,strike,viewOfPlace} from './notes.js';
 
 // 標註 in the finished PDF. Marks, lines and boxes are real PDF annotations, so other PDF programs
 // can change or remove them. Text and signatures become part of the page.
 
-const rgb=hex=>[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)/255*1000)/1000);
+export const rgb=hex=>[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)/255*1000)/1000);
 const n3=v=>{const s=(Math.round(v*1000)/1000).toString();return s==='-0'?'0':s};
-const nums=(...v)=>v.map(n3).join(' ');
+export const nums=(...v)=>v.map(n3).join(' ');
 
 export const hasNotes=pages=>pages.some(p=>p.notes?.length);
 
 // Typed text as a picture: {image, box}. PDF needs a font for text and Chinese fonts are many
 // megabytes; the picture looks the same everywhere. See hiddenText.
-function textPicture(pdf,n){
+export function textPicture(pdf,n){
   const box=noteBox(n),pad=n.size*.25,W=box[2]+2*pad,H=box[3]+2*pad;
   // 432 dpi, less for very large text.
   const scale=Math.min(6,Math.sqrt(12_000_000/(W*H))),c=document.createElement('canvas');
@@ -47,7 +47,7 @@ function pictureObject(pdf,Width,Height,data,mask,extra){
 
 // A font without shapes: the letters over a text picture cannot be seen, but can be searched and
 // copied. Up to 255 different letters to a font.
-function hiddenFonts(pdf){
+export function hiddenFonts(pdf){
   const L=PDFLib,ctx=pdf.context,fonts=[],codes=new Map();
   const code=(ch,bold)=>{
     const key=(bold?'b':'')+ch;
@@ -77,7 +77,7 @@ function hiddenFonts(pdf){
   };
   return {code,finish,hex};
 }
-function hiddenText(n,D,fonts,use){
+export function hiddenText(n,D,fonts,use){
   const out=['BT 3 Tr'];
   layoutText(n).lines.forEach((line,i)=>{
     if(!line.trim())return;
@@ -105,6 +105,13 @@ function ownParts(node){
   if(r){own(r,'Font',L.PDFDict);own(r,'XObject',L.PDFDict)}
 }
 
+// Where a place of the pipeline is on its finished page: `view` takes the source page to the page
+// as shown (points, y down), `matrix` that to the page's own coordinates.
+export function sheetMatrix(sheet,p){
+  const f=pageFrame(sheet),o=f.toPdf(0,0),ux=f.toPdf(1,0),uy=f.toPdf(0,1);
+  return {view:viewOfPlace(p),matrix:multiply([ux.x-o.x,ux.y-o.y,uy.x-o.x,uy.y-o.y,o.x,o.y],[f.width/p.width,0,0,f.height/p.height,0,0])};
+}
+
 // Add the notes of all pages to an open PDF. `places` says where each page went (navigation.js).
 export async function addNotes(pdf,places){
   const L=PDFLib,ctx=pdf.context,name=s=>L.PDFName.of(s),sheets=pdf.getPages(),pictures=new Map(),fonts=hiddenFonts(pdf);
@@ -113,10 +120,7 @@ export async function addNotes(pdf,places){
     const sheet=sheets[p.sheet],notes=p.page.notes;
     if(!sheet||!notes?.length)continue;
     ownParts(sheet.node);
-    const f=pageFrame(sheet),o=f.toPdf(0,0),ux=f.toPdf(1,0),uy=f.toPdf(0,1);
-    // The page as shown (points, y down) → the page's own coordinates.
-    const toPage=multiply([ux.x-o.x,ux.y-o.y,uy.x-o.x,uy.y-o.y,o.x,o.y],[f.width/p.width,0,0,f.height/p.height,0,0]);
-    const view=viewOfPlace(p),clip=p.clip||[0,0,p.width,p.height],content=[];
+    const {matrix:toPage,view}=sheetMatrix(sheet,p),clip=p.clip||[0,0,p.width,p.height],content=[];
     for(const n of notes){
       const seen=noteMatrix(n,view),D=multiply(toPage,seen),at=(x,y)=>applyMatrix(D,x,y),k=Math.sqrt(Math.abs(D[0]*D[3]-D[1]*D[2]));
       const grow=n.type==='box'||n.type==='line'||n.type==='arrow'?n.width*(n.type==='arrow'?4:1):0,[bx,by,bw,bh]=noteBox(n),big=[bx-grow,by-grow,bw+2*grow,bh+2*grow];
@@ -135,6 +139,7 @@ export async function addNotes(pdf,places){
         continue;
       }
 
+      if(n.type==='memo'){sheet.node.addAnnot(memoAnnotation(ctx,rect,n.color,n.text));continue}
       const color=rgb(n.color),draw=[],path=(...pts)=>pts.map(([x,y],i)=>`${nums(...at(x,y))} ${i?'l':'m'}`).join(' ');
       const entry={Type:'Annot',Rect:rect,F:4,C:color,CA:1};
       if(isMark(n)){
@@ -166,12 +171,11 @@ export async function addNotes(pdf,places){
   fonts.finish();
 }
 
-// For outputs that are not PDF (pictures, text): the pages with their notes.
-export async function withNotes(bytes,places){
-  if(!hasNotes(places.map(p=>p.page)))return bytes;
-  const pdf=await PDFLib.PDFDocument.load(bytes,{updateMetadata:false});
-  await addNotes(pdf,places);
-  return pdf.save();
+// A 便利貼 as other programs know it. The icon stands upright on the page's own sides.
+export function memoAnnotation(ctx,rect,color,text){
+  const [x,y,r,t]=rect,w=r-x,h=t-y,path=pts=>pts.map(([a,b],i)=>`${nums(x+a*w,t-b*h)} ${i?'l':'m'}`).join(' '),fill=nums(...rgb(color));
+  const look=ctx.register(ctx.stream([`${fill} rg ${nums(...rgb(MEMO_INK))} RG ${nums(w*.05)} w`,`${path(MEMO.sheet)} b`,...[MEMO.fold,...MEMO.lines].map(l=>`${path(l)} S`)].join('\n'),{Type:'XObject',Subtype:'Form',BBox:rect,Resources:{}}));
+  return ctx.register(ctx.obj({Type:'Annot',Subtype:'Text',Rect:rect,F:4,C:rgb(color),Name:'Note',Contents:PDFLib.PDFHexString.fromText(text),AP:{N:look}}));
 }
 
 // Copying a page into another page leaves its annotations behind. Draw what they show into the
@@ -181,6 +185,8 @@ export function flattenAnnotations(page){
   const L=PDFLib,{PDFName,PDFDict,PDFArray,PDFNumber,PDFStream,PDFRef}=L,name=s=>PDFName.of(s),node=page.node,ctx=node.context;
   if(flattened.has(node))return;
   flattened.add(node);
+  // pdf-lib refuses to embed an empty page.
+  if(!node.Contents())node.addContentStream(ctx.register(ctx.stream('')));
   const annots=node.Annots(),out=[];
   if(!annots)return;
   const numbers=(d,key)=>{const a=d.lookup(name(key));return a instanceof PDFArray?Array.from({length:a.size()},(_,i)=>{const x=a.lookup(i);return x instanceof PDFNumber?x.asNumber():0}):null};
@@ -189,7 +195,8 @@ export function flattenAnnotations(page){
     if(!(a instanceof PDFDict))continue;
     const type=a.get(name('Subtype')),flags=a.lookup(name('F')),f=flags instanceof PDFNumber?flags.asNumber():0;
     // Links are made again later; hidden ones stay hidden.
-    if(type===name('Link')||type===name('Popup')||f&2||f&32)continue;
+    // So are 便利貼, or their text would be lost.
+    if(type===name('Link')||type===name('Popup')||type===name('Text')||f&2||f&32)continue;
     const ap=a.lookup(name('AP')),rect=numbers(a,'Rect');
     if(!(ap instanceof PDFDict)||rect?.length!==4)continue;
     let ref=ap.get(name('N')),look=ctx.lookup(ref);
