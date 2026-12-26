@@ -212,7 +212,9 @@ export function redo(render){if(!state.redo.length)return toast('沒有可以重
 export async function readFiles(files){
   const good=files.filter(f=>/^(application\/pdf|image\/(jpeg|png))$/.test(f.type));
   if(!good.length)throw new Error('請選擇 PDF、JPG 或 PNG');
-  return Promise.all(good.map(async f=>{
+  return Promise.all(good.map(async source=>{
+    // Work on a copy in memory: the file on disk may be moved, or replaced by the very result.
+    const f=new File([await source.arrayBuffer()],source.name,{type:source.type,lastModified:source.lastModified});
     const n=f.type==='application/pdf'?(await getPDF(f)).numPages:1;
     return {file:f,name:f.name.replace(/\.[^.]+$/,''),count:n,pages:Array.from({length:n},(_,i)=>({id:'p'+(++state.seq),file:f,sourceIndex:i,rotation:0,mirror:'none',keep:true}))};
   }));

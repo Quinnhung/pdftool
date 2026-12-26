@@ -3,7 +3,7 @@ import {icon} from './icons.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
-export const APP_VERSION='V4.4.0';
+export const APP_VERSION='V4.5.0';
 const ACCEPT='application/pdf,image/jpeg,image/png';
 
 let enginePromise,sortablePromise,workspacePromise,viewerPromise;
@@ -120,6 +120,8 @@ function openHelp(){
     <p class="hint">手機和平板上，「加工」和「輸出」在畫面底部，點一下會從下方打開。</p>
     <h3>檢視和編輯</h3>
     <p>畫面上方可以切換。「檢視」連續看整份文件，看到的就是加工後的樣子，可以選取和複製文字、搜尋、看目錄、點連結和列印；「編輯」整理頁面、加工和輸出。兩邊是同一份文件，切換時會停在同一頁。</p>
+    <h3>儲存</h3>
+    <p>電腦版的 Edge 和 Chrome 下載時會詢問要存到哪裡、用什麼檔名；其他瀏覽器會存到「下載」資料夾。PDF 原本的目錄和連結會保留，指向已刪除頁面的會移除。</p>
     <h3>快速鍵</h3>
     <ul><li><kbd>Delete</kbd> 刪除選取的頁面</li><li><kbd>Ctrl</kbd> + <kbd>Z</kbd> 復原，<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 重做</li><li><kbd>Ctrl</kbd> + <kbd>A</kbd> 全選，<kbd>Esc</kbd> 取消選取</li><li><kbd>Shift</kbd> + 點選：一次選取連續的頁面</li><li>檢視時：<kbd>←</kbd> <kbd>→</kbd> 換頁，<kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> 縮放（或按住 <kbd>Ctrl</kbd> 滾動滑鼠），<kbd>Ctrl</kbd> + <kbd>0</kbd> 恢復原本大小</li><li>檢視時：<kbd>Ctrl</kbd> + <kbd>F</kbd> 搜尋，<kbd>Ctrl</kbd> + <kbd>P</kbd> 列印，<kbd>Ctrl</kbd> + <kbd>A</kbd> 再按 <kbd>Ctrl</kbd> + <kbd>C</kbd> 複製全部文字</li></ul>
     <h3>裝成電腦的 App</h3>
@@ -160,6 +162,8 @@ function bindFileLaunch(){
   if(!('launchQueue'in window))return;
   window.launchQueue.setConsumer(async params=>{
     const files=[],unread=[];
+    // 另存新檔 starts in the folder the PDF was opened from.
+    if(params?.files?.length)import('./save-file.js').then(m=>m.setHome(params.files[0])).catch(()=>{});
     for(const handle of params?.files||[]){
       try{files.push(await handle.getFile())}
       catch(e){unread.push(`${handle.name}（${humanError(e)}）`)}

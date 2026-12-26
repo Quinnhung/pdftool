@@ -1,7 +1,8 @@
 import {addPageNumbers,PAGE_NUMBER_FORMATS,PAGE_NUMBER_POSITIONS} from './pagenum.js';
 import {applyWatermark,WATERMARK_DEFAULTS,WATERMARK_POSITIONS,localDate,pagePosCount} from './watermark.js';
-import {buildSizedPdf} from './size.js';
-import {cropByMargins} from './crop.js';
+import {buildSizedPdf,paperPlace} from './size.js';
+import {cropByMargins,cropRectsFromMargins} from './crop.js';
+import {movePlaces} from './navigation.js';
 
 // 加工: optional steps that run on the pages before they are written out. Each type is added at
 // most once and can be switched off without losing its settings.
@@ -66,6 +67,17 @@ export function opProblem(type,s){
   if(type==='watermark'&&s.type==='image'&&!s.imageBytes)return '還沒選擇浮水印圖片';
   if(type==='watermark'&&s.type==='text'&&!String(s.text||'').trim())return '還沒輸入浮水印文字';
   return '';
+}
+
+// Where the pages are after the op (see navigation.js); only 裁切 and 頁面尺寸 move anything.
+// Used on the whole output, one page to a sheet.
+export function opPlaces(type,places,s,ids){
+  if(type==='size')return movePlaces(places,p=>paperPlace(p.width,p.height,s));
+  if(type==='crop'){
+    const only=scopeIndices('crop',s,ids);
+    return movePlaces(places,p=>{const {rect}=cropRectsFromMargins([p],s,only&&!only.includes(p.sheet)?[]:null)[0];return {scale:1,x:-rect.x,y:-(p.height-rect.y-rect.h),width:rect.w,height:rect.h}});
+  }
+  return places;
 }
 
 // Run one op. `offset` is the index of the first page of `bytes` in the whole output, `total`

@@ -1,12 +1,13 @@
 import {openPdf,closePdf} from './core.js';
 import {buildOrganizerPdf} from './organize-export-fix.js';
-import {APPLY_ORDER,applyOp} from './ops.js';
+import {APPLY_ORDER,applyOp,opPlaces} from './ops.js';
 import {buildCompressedPdf} from './compress.js';
 import {cleanMetadata} from './metadata.js';
 import {splitGroups} from './split.js';
 import {pdfText} from './text-extract.js';
 import {collectImages} from './extract-images.js';
 import {photoOptions} from './photo.js';
+import {addNavigation,movePlaces} from './navigation.js';
 
 // One document, four steps: the pages the user kept (in order) → 加工 → the chosen output.
 // The editor preview runs the very same steps on a single page.
@@ -23,12 +24,12 @@ const pad=(n,w=2)=>String(n).padStart(w,'0');
 // Pages as one PDF (1-up, as viewers show them), then the switched-on 加工 in order.
 export async function processPages(pages,ops,{normalize=true,withOps=true,offset=0,total,ids,photo}={}){
   const base=await buildOrganizerPdf({pages,mode:1,normalize,photo});
-  let bytes=base.bytes;
+  let bytes=base.bytes,places=base.places;
   if(withOps){
     const ctx={offset,total:total??pages.length,ids:ids??pages.map(p=>p.id)};
-    for(const type of APPLY_ORDER){const op=ops?.[type];if(op?.on)bytes=await applyOp(type,bytes,op.settings,ctx)}
+    for(const type of APPLY_ORDER){const op=ops?.[type];if(op?.on){bytes=await applyOp(type,bytes,op.settings,ctx);places=opPlaces(type,places,op.settings,ctx.ids)}}
   }
-  return {bytes,rasterPages:base.rasterPages};
+  return {bytes,places,rasterPages:base.rasterPages};
 }
 
 async function nUp(bytes,{layout,orientation,gap,margin}){
@@ -97,17 +98,23 @@ export async function runExport(docs,output,ops,{onProgress}={}){
   step('整理頁面中…');
   const processed=await processPages(pages,ops,{normalize:output.normalize!==false,withOps:opsApply(output.fmt),photo:photoOptions(output)});
   if(processed.rasterPages)notes.push(`${processed.rasterPages} 頁來自無法直接讀取的檔案（例如加密），改以影像輸出`);
-  let bytes=processed.bytes;
+  let {bytes,places}=processed;
 
   if(output.fmt==='pdf'){
-    if(Number(output.layout)>1){step('排版中…');bytes=(await nUp(bytes,output)).bytes}
+    if(Number(output.layout)>1){
+      step('排版中…');
+      const sheets=await nUp(bytes,output);
+      bytes=sheets.bytes;
+      places=movePlaces(places,p=>{const s=sheets.places[p.sheet];return {scale:s.scale,x:s.x,y:s.y,width:s.width,height:s.height,sheet:s.sheet}});
+    }
     if(output.size!=='orig'&&SIZE_PRESETS[output.size]){
       step('壓縮中…');
       const small=await compress(bytes,SIZE_PRESETS[output.size]);
       if(small.length<bytes.length)bytes=small;
       else notes.push('壓縮後沒有變小，已改給原始品質（保留文字）的版本');
     }
-    bytes=await finishPdf(bytes,ops);
+    step('整理目錄和連結…');
+    bytes=await finishPdf(await addNavigation(bytes,places),ops);
     return {blob:new Blob([bytes],{type:'application/pdf'}),name:`${base}.pdf`,message:'PDF 已下載',notes};
   }
 
@@ -119,7 +126,8 @@ export async function runExport(docs,output,ops,{onProgress}={}){
       step(`拆分中… ${n+1} / ${groups.length}`);
       const out=await PDFLib.PDFDocument.create();
       (await out.copyPages(src,group)).forEach(p=>out.addPage(p));
-      files.push(await finishPdf(await out.save(),ops));
+      const part=places.filter(p=>group.includes(p.sheet)).map(p=>({...p,sheet:group.indexOf(p.sheet)}));
+      files.push(await finishPdf(await addNavigation(await out.save(),part),ops));
     }
     if(files.length===1)return {blob:new Blob([files[0]],{type:'application/pdf'}),name:`${base}.pdf`,message:'PDF 已下載',notes};
     const JSZip=await loadZip(),zip=new JSZip();

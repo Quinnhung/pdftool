@@ -1,7 +1,8 @@
-import {state,toast,download,humanError} from './core.js';
+import {state,toast,humanError} from './core.js';
 import {keptPages,opsApply,runExport} from './pipeline.js';
 import {photoOptions} from './photo.js';
 import {opProblem,OP_LABELS} from './ops.js';
+import {saveFile} from './save-file.js';
 
 // What 檢視 and 整理頁面 share about the open document: how its pages look with the 加工, whether
 // it differs from the files that were opened, and the download itself.
@@ -44,9 +45,11 @@ export async function exportDocument({onProgress,onStart}={}){
   const key=contentKey();
   try{
     const res=await runExport(state.docs,state.output,state.ops,{onProgress});
-    download(res.blob,res.name);
+    const taken=new Set(state.docs.flatMap(d=>d.pages.map(p=>p.file.name.toLowerCase())));
+    const saved=await saveFile(res.blob,res.name,{taken:[...taken]});
+    if(!saved){toast('已取消，檔案沒有儲存');return}
     state.savedKey=key;
-    toast([`${res.message}：${res.name}`,...res.notes].join('。'));
+    toast([`${saved.downloaded?res.message:res.message.replace('已下載','已儲存')}：${saved.name}`,...res.notes].join('。'));
   }catch(e){console.error(e);toast(humanError(e),{kind:'error'})}
   finally{exporting=false}
 }
