@@ -1,7 +1,7 @@
 import {state,toast,checkpoint,esc} from './core.js';
 import {multiply} from './pdf-geometry.js';
 import {FONT,LINE} from './notes.js';
-import {emptyValue,fieldValue,isOn,layoutField,pageFields} from './forms.js';
+import {emptyValue,fieldValue,isOn,layoutField,fieldsOf} from './forms.js';
 
 // Filling in the fields of a PDF form in 檢視: real inputs over the pages, and a bar that says so.
 // `host` is the one of notes-edit.js, plus reveal(i, top, bottom): bring a part of page i on screen.
@@ -23,17 +23,21 @@ export function detach(){
   const old=e;e=null;
   clearTimeout(old.timer);old.off.forEach(f=>f());old.bar?.remove();
 }
-const field=i=>{const p=e.host.pages()[i];return pageFields(p.file,p.sourceIndex)};
+// While fields are being made, those are shown by notes-edit.js.
+const field=i=>fieldsOf(e.host.pages()[i],{own:!e.host.designing()});
 const wired=el=>el.closest?.('.vw-field')?.wired;
 
 // ---------- the bar ----------
-async function look(){
-  const mine=e;
+export async function look(){
+  if(!e)return;
+  const mine=e,turn=e.turn={};
   for(let i=0;i<mine.host.pages().length;i++){
     const list=await field(i);
-    if(e!==mine)return;
-    if(list.some(f=>!f.readOnly)){showBar();return}
+    if(e!==mine||mine.turn!==turn)return;
+    if(list.some(f=>!f.readOnly)){if(!e.bar)showBar();return}
   }
+  // The last field was taken out again.
+  mine.bar?.remove();mine.bar=null;mine.host.root.classList.remove('has-form');
 }
 function showBar(){
   const bar=e.bar=document.createElement('div');
@@ -52,7 +56,7 @@ export async function paint(i){
   if(e!==mine)return;
   const sheet=e.host.sheets[i],f=e.host.frames[i],old=sheet.querySelector('.vw-fields');
   if(!f||!sheet.querySelector('.vw-text')){old?.remove();return}
-  if(!list.length)return;
+  if(!list.length){old?.remove();return}
   const page=e.host.pages()[i],box=document.createElement('div'),had=old?.contains(document.activeElement)?wired(document.activeElement)?.f.id:null;
   box.className='vw-fields';
   for(const x of list)box.append(input(i,x,fieldValue(page,x),f));
@@ -65,6 +69,7 @@ function input(i,f,value,frame){
   const wrap=document.createElement('div'),type=f.kind;let el;
   wrap.className=`vw-field is-${type}`;
   if(f.readOnly)wrap.classList.add('fixed');
+  if(f.required){wrap.classList.add('must')}
   const m=multiply(frame.view,f.m);
   wrap.style.cssText=`width:${f.w*K}px;height:${f.h*K}px;transform:matrix(${[m[0]/K,m[1]/K,m[2]/K,m[3]/K,m[4],m[5]]})`;
   if(type==='text')el=document.createElement(f.multi?'textarea':'input');
@@ -80,7 +85,7 @@ function input(i,f,value,frame){
     const id=`opts-${i}-${f.id}`,d=document.createElement('datalist');
     d.id=id;d.innerHTML=f.options.map(o=>`<option value="${esc(o.displayValue)}"></option>`).join('');el.setAttribute('list',id);wrap.append(d);
   }
-  el.dataset.f=f.id;el.setAttribute('aria-label',f.label);el.title=f.label;
+  el.dataset.f=f.id;el.setAttribute('aria-label',f.label);el.title=f.required?`${f.label}（必填）`:f.label;if(f.required)el.required=true;
   el.autocomplete='off';el.spellcheck=false;
   if(f.maxLen&&type==='text')el.maxLength=f.maxLen;
   if(f.readOnly){if(type==='text')el.readOnly=true;else el.disabled=true}

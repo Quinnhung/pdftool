@@ -122,6 +122,7 @@ export async function addNotes(pdf,places){
     ownParts(sheet.node);
     const {matrix:toPage,view}=sheetMatrix(sheet,p),clip=p.clip||[0,0,p.width,p.height],content=[];
     for(const n of notes){
+      if(n.type==='field')continue; // forms-pdf.js
       const seen=noteMatrix(n,view),D=multiply(toPage,seen),at=(x,y)=>applyMatrix(D,x,y),k=Math.sqrt(Math.abs(D[0]*D[3]-D[1]*D[2]));
       const grow=n.type==='box'||n.type==='line'||n.type==='arrow'?n.width*(n.type==='arrow'?4:1):0,[bx,by,bw,bh]=noteBox(n),big=[bx-grow,by-grow,bw+2*grow,bh+2*grow];
       const bounds=(M,[x,y,w,h])=>{const q=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(c=>applyMatrix(M,...c)),xs=q.map(c=>c[0]),ys=q.map(c=>c[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};

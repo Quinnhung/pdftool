@@ -1,5 +1,5 @@
 import {applyMatrix,multiply} from './pdf-geometry.js';
-import {CHECK,fieldValue,isChanged,isForm,isOn,layoutField,pageFields} from './forms.js';
+import {CHECK,fieldValue,isChanged,isForm,isOn,layoutField,ownFields,pageFields} from './forms.js';
 import {hiddenFonts,hiddenText,nums,rgb,sheetMatrix,textPicture} from './notes-pdf.js';
 
 // The fields of a form in the finished PDF.
@@ -51,12 +51,13 @@ async function formDoc(file){
   return docs.get(file);
 }
 export async function hasForms(places){
+  if(places.some(p=>ownFields(p.page).length))return true;
   for(const f of new Set(places.map(p=>p.page.file)))if(await formDoc(f))return true;
   return false;
 }
 // Filled in, but the fields cannot be kept.
 export async function lostFields(pages){
-  for(const p of pages)if(p.fill&&!await formDoc(p.file))return true;
+  for(const p of pages)if(p.fill&&!p.mine&&(await pageFields(p.file,p.sourceIndex)).length&&!await formDoc(p.file))return true;
   return false;
 }
 
@@ -68,10 +69,14 @@ function textName(d){
 // `values`: false keeps what the file had (檢視 shows what is filled in by itself).
 export async function addForms(pdf,places,{values=true}={}){
   const L=PDFLib,ctx=pdf.context,sheets=pdf.getPages(),fonts=hiddenFonts(pdf),fields=new Map(),taken=new Map();
+  // Two files can use the same name for different fields.
+  const nameFor=(full,file)=>{let to=full;for(let k=2;taken.has(to)&&taken.get(to)!==file;k++)to=`${full}_${k}`;taken.set(to,file);return to};
   let form=null;
   for(const p of places){
     const sheet=sheets[p.sheet],doc=await formDoc(p.page.file);
-    if(!sheet||!doc)continue;
+    if(!sheet)continue;
+    const {matrix:toPage,view}=sheetMatrix(sheet,p),M=multiply(toPage,view),scale=Math.sqrt(Math.abs(M[0]*M[3]-M[1]*M[2])),turn=[M[0]/scale,M[1]/scale,M[2]/scale,M[3]/scale,0,0],clip=p.clip||[0,0,p.width,p.height];
+    if(doc){
     const copier=copierFor(doc,ctx),source=formOf(doc),list=await pageFields(p.page.file,p.page.sourceIndex);
     form??=ctx.obj({Fields:[]});
     // Fonts the fields name; the first file wins when two use the same name.
@@ -83,19 +88,18 @@ export async function addForms(pdf,places,{values=true}={}){
         if(from instanceof L.PDFDict){if(to instanceof L.PDFDict){for(const [k,v] of from.entries())if(!to.has(k))to.set(k,copier.copy(v))}else mine.set(name('Font'),copier.copy(from))}
       }
     }
-    const {matrix:toPage,view}=sheetMatrix(sheet,p),M=multiply(toPage,view),scale=Math.sqrt(Math.abs(M[0]*M[3]-M[1]*M[2])),turn=[M[0]/scale,M[1]/scale,M[2]/scale,M[3]/scale,0,0],turned=Math.abs(turn[0]-1)>.001||Math.abs(turn[3]-1)>.001;
+    const turned=Math.abs(turn[0]-1)>.001||Math.abs(turn[3]-1)>.001;
     for(const {ref,dict} of widgets(doc.getPage(p.page.sourceIndex))){
       const r=dict.lookup(name('Rect'));
       if(!(r instanceof L.PDFArray)||r.size()!==4)continue;
       const c=[0,1,2,3].map(i=>r.lookup(i).asNumber()),a=applyMatrix(M,c[0],c[1]),b=applyMatrix(M,c[2],c[3]);
-      const [mx,my]=applyMatrix(view,(c[0]+c[2])/2,(c[1]+c[3])/2),clip=p.clip||[0,0,p.width,p.height];
+      const [mx,my]=applyMatrix(view,(c[0]+c[2])/2,(c[1]+c[3])/2);
       // Cropped away.
       if(mx<clip[0]||my<clip[1]||mx>clip[0]+clip[2]||my>clip[1]+clip[3])continue;
       const full=textName(dict)||`field${ref.objectNumber||''}`,info=ref instanceof L.PDFRef?list.find(f=>parseInt(f.id,10)===ref.objectNumber):null;
-      // Two files can use the same name for different fields.
-      let to=full;
-      for(let k=2;taken.has(to)&&taken.get(to)!==doc;k++)to=`${full}_${k}`;
-      taken.set(to,doc);
+      // These are notes of the page now, see below.
+      if(p.page.mine&&info)continue;
+      const to=nameFor(full,p.page.file);
 
       const w=ctx.obj({Type:'Annot',Subtype:'Widget',Rect:[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])],P:sheet.ref});
       for(const k of WIDGET)if(dict.has(name(k)))w.set(name(k),copier.copy(dict.get(name(k))));
@@ -120,6 +124,40 @@ export async function addForms(pdf,places,{values=true}={}){
       const wref=ctx.register(w);
       field.widgets.push({w,ref:wref});
       sheet.node.addAnnot(wref);
+    }
+    }
+
+    // ---- fields made here ----
+    for(const info of values?ownFields(p.page):[]){
+      const T=multiply(M,info.m),q=[[0,0],[info.w,0],[0,info.h],[info.w,info.h]].map(c=>applyMatrix(T,...c)),xs=q.map(c=>c[0]),ys=q.map(c=>c[1]);
+      const [mx,my]=applyMatrix(multiply(view,info.m),info.w/2,info.h/2);
+      if(mx<clip[0]||my<clip[1]||mx>clip[0]+clip[2]||my>clip[1]+clip[3])continue;
+      form??=ctx.obj({Fields:[]});
+      baseFonts(ctx,form);
+      const to=nameFor(info.name,p.page.file),text=s=>L.PDFHexString.fromText(s),tick=info.kind==='check'||info.kind==='radio',size=+(info.size*scale).toFixed(2);
+      if(!fields.has(to)){
+        const flags=(info.readOnly?1:0)|(info.required?2:0)|(info.kind==='text'?(info.multi?1<<12:0)|(info.password?1<<13:0)|(info.comb?1<<24:0):info.kind==='radio'?1<<14|1<<15:info.kind==='choice'?(info.combo?1<<17:0)|(info.custom?1<<18:0)|(info.many?1<<21:0):0);
+        const f=ctx.obj({FT:info.kind==='text'?'Tx':info.kind==='choice'?'Ch':'Btn',Ff:flags,TU:text(info.kind==='radio'?info.group||info.name:info.label)});
+        if(!tick)f.set(name('DA'),L.PDFString.of(`/Helv ${size} Tf ${nums(...rgb(info.color))} rg`));
+        if(info.align)f.set(name('Q'),L.PDFNumber.of(info.align));
+        if(info.maxLen)f.set(name('MaxLen'),L.PDFNumber.of(info.maxLen));
+        if(info.kind==='choice')f.set(name('Opt'),ctx.obj(info.options.map(o=>o.exportValue===o.displayValue?text(o.displayValue):[text(o.exportValue),text(o.displayValue)])));
+        fields.set(to,{f,widgets:[]});
+      }
+      const field=fields.get(to),angle=((Math.round(Math.atan2(T[1],T[0])/(Math.PI/2))*90)%360+360)%360,mk={};
+      if(angle)mk.R=angle;
+      if(info.border)mk.BC=rgb(info.border);
+      if(info.bg)mk.BG=rgb(info.bg);
+      if(info.kind==='check')mk.CA=L.PDFString.of('4');
+      if(info.kind==='radio')mk.CA=L.PDFString.of('l');
+      const w=ctx.obj({Type:'Annot',Subtype:'Widget',Rect:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],P:sheet.ref,F:4,MK:mk,BS:{W:info.border?info.line*scale:0,S:'S'},TU:text(info.label)});
+      if(tick)w.set(name('DA'),L.PDFString.of(`/ZaDb 0 Tf ${nums(...rgb(info.color))} rg`));
+      // Names of states are kept plain; the label says what they mean.
+      const state=/^[\w-]+$/.test(info.on)&&info.on!=='Off'?info.on:`c${[...info.on].map(c=>c.charCodeAt(0).toString(36)).join('')}`;
+      fill(pdf,w,field.f,{...info,state},fieldValue(p.page,info),turn,fonts);
+      const ref=ctx.register(w);
+      field.widgets.push({w,ref});
+      sheet.node.addAnnot(ref);
     }
   }
   if(!fields.size)return;
@@ -151,6 +189,13 @@ export async function addForms(pdf,places,{values=true}={}){
   }
   fonts.finish();
   pdf.catalog.set(name('AcroForm'),ctx.register(form));
+}
+// The two fonts every PDF program has, for typing into fields made here.
+function baseFonts(ctx,form){
+  const L=PDFLib,dict=(d,key)=>{let v=d.lookup(name(key));if(!(v instanceof L.PDFDict)){v=ctx.obj({});d.set(name(key),v)}return v},font=dict(dict(form,'DR'),'Font');
+  if(!font.has(name('Helv')))font.set(name('Helv'),ctx.register(ctx.obj({Type:'Font',Subtype:'Type1',BaseFont:'Helvetica',Encoding:'WinAnsiEncoding'})));
+  if(!font.has(name('ZaDb')))font.set(name('ZaDb'),ctx.register(ctx.obj({Type:'Font',Subtype:'Type1',BaseFont:'ZapfDingbats'})));
+  if(!form.has(name('DA')))form.set(name('DA'),L.PDFString.of('/Helv 0 Tf 0 g'));
 }
 const copiers=new WeakMap();
 function copierFor(doc,ctx){
@@ -188,6 +233,7 @@ function fill(pdf,w,f,info,value,turn,fonts){
   };
   const box=()=>{
     const out=[],l=info.line||0,ring=info.kind==='radio'?ellipse(info.w/2,info.h/2,info.w/2-l/2,info.h/2-l/2):`${nums(l/2,l/2,info.w-l,info.h-l)} re`;
+    if(info.cover)out.push(`1 g ${nums(0,0,info.w,info.h)} re f`);
     if(info.bg)out.push(`${nums(...rgb(info.bg))} rg ${ring} f`);
     if(info.border&&l)out.push(`${nums(...rgb(info.border))} RG ${nums(l)} w ${ring} S`);
     return out;
@@ -197,7 +243,7 @@ function fill(pdf,w,f,info,value,turn,fonts){
     let state=looks instanceof L.PDFDict?looks.keys().find(k=>k!==name('Off')):null;
     if(!state){
       // No picture of the box in the file: draw one.
-      state=name(/^[\w-]+$/.test(info.on)?info.on:'Yes');
+      state=name(info.state||(/^[\w-]+$/.test(info.on)?info.on:'Yes'));
       const color=nums(...rgb(info.color)),mark=info.kind==='radio'?`${color} rg ${ellipse(info.w/2,info.h/2,info.w*.25,info.h*.25)} f`:`${color} RG ${nums(Math.max(1,Math.min(info.w,info.h)*.13))} w ${CHECK.map(([x,y],i)=>`${nums(x*info.w,(1-y)*info.h)} ${i?'l':'m'}`).join(' ')} S`;
       const N=ctx.obj({Off:ctx.register(ctx.stream(box().join('\n'),dict()))});
       N.set(state,ctx.register(ctx.stream([...box(),mark].join('\n'),dict())));

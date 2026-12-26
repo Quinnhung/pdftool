@@ -31,7 +31,7 @@ function contentKey(){
 // Every page of every file, in its own order and untouched, no 標註, nothing filled in and no 加工: nothing to download yet.
 function untouched(){
   return !activeOps().length&&state.docs.every(d=>d.pages.length===d.count&&d.pages.every((p,i)=>
-    p.file===d.file&&p.sourceIndex===i&&p.keep&&!p.notes?.length&&!p.fill&&!(p.rotation%360)&&(!p.mirror||p.mirror==='none')));
+    p.file===d.file&&p.sourceIndex===i&&p.keep&&!p.notes?.length&&!p.fill&&!p.mine&&!(p.rotation%360)&&(!p.mirror||p.mirror==='none')));
 }
 export const hasUnsavedChanges=()=>!!state.docs.length&&!untouched()&&state.savedKey!==contentKey();
 

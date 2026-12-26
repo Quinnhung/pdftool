@@ -64,7 +64,7 @@ export function mount(app,ctx){
   v.sheets=[...root.querySelectorAll('.vw-page')];
   root.querySelectorAll('.vw-tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
   buildThumbs();buildFind();
-  const host={root,scroll:v.scroll,sheets:v.sheets,frames:v.frames,pages:()=>v.pages,frame:frameOf,current:()=>v.cur,changed:notesChanged,render:refresh,typed:showSaved,reveal};
+  const host={root,scroll:v.scroll,sheets:v.sheets,frames:v.frames,pages:()=>v.pages,frame:frameOf,current:()=>v.cur,changed:notesChanged,render:refresh,typed:showSaved,reveal,designing:notes.isDesigning,designed(){v?.near.forEach(i=>forms.paint(i));forms.look()}};
   notes.attach(host);forms.attach(host);
   buildTools();bindScroll();bindSelection();
   v.cur=startPage(pages);
@@ -487,7 +487,7 @@ function notesChanged(){
 async function showNoteList(){
   const mine=v,box=v.root.querySelector('#vwNoteList'),turn=v.listing={};
   // Where a note sits on its page decides the order.
-  for(let i=0;i<mine.pages.length;i++)if(mine.pages[i].notes?.length&&!mine.frames[i]){await frameOf(i);if(v!==mine||mine.listing!==turn)return}
+  for(let i=0;i<mine.pages.length;i++)if(mine.pages[i].notes?.some(n=>n.type!=='field')&&!mine.frames[i]){await frameOf(i);if(v!==mine||mine.listing!==turn)return}
   const list=notes.listNotes(v.pages,v.frames),had=box.contains(document.activeElement)?document.activeElement.dataset.id:null;
   box.innerHTML=list.length?`<p class="hint" role="status">共 ${list.length} 個標註，點一下跳過去</p><ul class="vw-noted">${list.map((n,k)=>`<li><button type="button" data-k="${k}" data-id="${n.id}"><span class="dot" style="--c:${n.color||'#1E3A8A'}"></span><span><small>第 ${n.i+1} 頁 · ${NOTE_NAMES[n.type]}</small>${esc(n.text||{sign:'圖片',line:'一條線',arrow:'一個箭頭',box:'框選一個區域'}[n.type]||'標示一個區域')}</span></button></li>`).join('')}</ul>`
     :'<p class="hint">還沒有標註。按上方的「標註」就可以打字、畫重點或簽名。</p>';
@@ -507,7 +507,7 @@ async function refresh(){
   if(next.length===v.pages.length&&next.every((p,i)=>how(p)===how(v.pages[i]))){
     v.pages=next;
     v.frames.forEach((f,i)=>{if(f&&v.near.has(i))notes.paint(i)});
-    forms.sync();notesChanged();return;
+    v.near.forEach(i=>forms.paint(i));forms.look();notesChanged();return;
   }
   const was=notes.isNoting();
   await v.ctx.render();

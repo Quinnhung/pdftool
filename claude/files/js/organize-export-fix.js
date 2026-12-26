@@ -43,7 +43,8 @@ async function renderRasterPage(pdfjsDoc,index,source){
   canvas.height=Math.max(1,Math.ceil(viewport.height));
   const mode=fieldMode(source);
   await page.render({canvasContext:canvas.getContext('2d'),viewport,...mode}).promise;
-  if(source.fill){await drawButtons(canvas.getContext('2d'),source,viewport.transform,mode);await drawFields(canvas.getContext('2d'),source,viewport.transform)}
+  // Fields made here stay fields; only those of the file are drawn into the picture.
+  if(mode.annotationMode===2){await drawButtons(canvas.getContext('2d'),source,viewport.transform,mode);await drawFields(canvas.getContext('2d'),source,viewport.transform,{own:false})}
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('無法建立頁面影像')),'image/png'));
   canvas.width=canvas.height=0;
   page.cleanup?.();
