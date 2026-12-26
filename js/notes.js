@@ -14,9 +14,10 @@ import {applyMatrix,invert,multiply} from './pdf-geometry.js';
 //   {type:'box', rect:[x,y,w,h], color, width}
 //   {type:'text', x, y, w, size, bold, color, text}            w: where long lines wrap
 //   {type:'memo', rect:[x,y,w,h], color, text}             便利貼: an icon, the text shows when opened
+//   {type:'field', rect:[x,y,w,h], kind, name, label, …}   表單欄位 made here (fields-edit.js, forms.js)
 //   {type:'sign', rect:[x,y,w,h], src}                         a PNG as a data: address
 
-export const NOTE_NAMES={text:'文字',hl:'螢光筆',ul:'底線',st:'刪除線',line:'線條',arrow:'箭頭',box:'方框',memo:'便利貼',sign:'簽名／蓋章'};
+export const NOTE_NAMES={text:'文字',hl:'螢光筆',ul:'底線',st:'刪除線',line:'線條',arrow:'箭頭',box:'方框',memo:'便利貼',field:'表單欄位',sign:'簽名／蓋章'};
 export const MARKER_COLORS=[['黃','#FDE047'],['綠','#86EFAC'],['藍','#93C5FD'],['粉紅','#F9A8D4'],['橘','#FDBA74']];
 export const INK_COLORS=[['紅','#DC2626'],['藍','#1D4ED8'],['黑','#0F172A'],['綠','#15803D']];
 export const noteColors=type=>type==='hl'||type==='memo'?MARKER_COLORS:INK_COLORS;
@@ -33,7 +34,7 @@ const stamps=new WeakMap();let nextStamp=0;
 export function notesStamp(page){
   const of=x=>{if(!stamps.has(x))stamps.set(x,++nextStamp);return stamps.get(x)},notes=page.notes?.length?of(page.notes):0;
   // What was filled in on a form counts as well (forms.js).
-  return page.fill?`${notes}/${of(page.fill)}`:notes;
+  return page.fill||page.mine?`${notes}/${page.fill?of(page.fill):''}/${page.mine?1:0}`:notes;
 }
 
 // ---------- geometry ----------
@@ -123,6 +124,8 @@ export function drawText(g,n){
 // `view` here also holds the scale of the canvas.
 export async function drawNotes(g,notes,view){
   for(const n of notes||[]){
+    // Fields are drawn with what is filled in (forms.js).
+    if(n.type==='field')continue;
     const picture=n.type==='sign'?await loadPicture(n.src).catch(()=>null):null;
     g.save();
     g.transform(...noteMatrix(n,view));
@@ -148,6 +151,6 @@ export async function drawNotes(g,notes,view){
 
 // What a screen reader says, and what the note is called in messages.
 export function noteLabel(n){
-  const s=(n.text||'').replace(/\s+/g,' ').trim();
+  const s=(n.text||n.label||'').replace(/\s+/g,' ').trim();
   return NOTE_NAMES[n.type]+(s?`：${s.length>40?s.slice(0,40)+'…':s}`:'');
 }

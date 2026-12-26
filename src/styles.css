@@ -225,6 +225,8 @@ button{cursor:pointer}
 
 /* 標註 */
 .vw-page{isolation:isolate}
+/* The text keeps its own order inside, so that it does not cover the notes. */
+.vw-text{isolation:isolate}
 .vw-notes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .vw-notes text{white-space:pre}
 .vw-notes .note-hl{mix-blend-mode:multiply}
@@ -270,6 +272,21 @@ button{cursor:pointer}
 .vw-noted button:hover{background:var(--surface-sunken)}
 .vw-noted small{display:block;font-size:12px;color:var(--text-soft)}
 .vw-noted .dot{flex:0 0 12px;height:12px;margin-top:5px;border-radius:4px;background:var(--c);box-shadow:0 0 0 1px #94A3B8}
+/* 做表單欄位 */
+.vw.designing .note{pointer-events:none!important}
+.vw.designing .note-field{pointer-events:auto!important;cursor:move;touch-action:none;outline:none}
+.vw.designing .note-field:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vw[data-tool^="f-"] .vw-page{touch-action:none;cursor:crosshair}
+.note-tip,.note-what{font-size:13px;color:var(--text-soft);white-space:nowrap}
+.note-what{padding:0 6px 0 4px;font-weight:700;color:var(--text)}
+.note-card.for-field{background:var(--surface);color:var(--text);border-color:var(--border-strong);border-top-color:var(--c);color-scheme:inherit;overflow:visible;width:min(280px,calc(100vw - 24px))}
+.note-card.for-field .btn-icon{color:inherit}
+.field-set{padding:4px 12px 12px;display:grid;gap:10px;font-size:14px}
+.field-set .fs-row{display:grid;gap:4px;font-size:13px}
+.field-set :is(input:not([type=checkbox]),select,textarea).input{height:auto;min-height:38px;width:100%;box-sizing:border-box;padding:6px 10px;font-size:16px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);color:var(--text);white-space:pre}
+.field-set .check{display:flex;gap:8px;align-items:center}
+.field-set .hint{height:auto;padding:0;margin:0;font-size:12px;line-height:1.5}
+.vw-field.must :is(input,textarea,select):not(:focus){outline-color:#F87171}
 /* 填表單欄位 */
 .form-bar{position:absolute;inset:0 0 auto 0;z-index:5;height:46px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 16px;background:var(--accent-chip);color:var(--accent-chip-text);font-size:13px;border-bottom:1px solid var(--border)}
 .form-bar p{flex:1;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -293,7 +310,7 @@ button{cursor:pointer}
 .note-bar{position:absolute;inset:0 0 auto 0;z-index:6;height:52px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 16px;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto}
 .vw.noting,.vw.noting.has-form{padding-top:52px;box-sizing:border-box}
 .note-tools{display:flex;align-items:center;gap:2px}
-.note-tools button{height:38px;padding:0 10px;border:0;border-radius:10px;display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;background:transparent;color:var(--text-soft)}
+.note-tools button{height:38px;padding:0 8px;border:0;border-radius:10px;display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;background:transparent;color:var(--text-soft)}
 .note-tools button:hover{background:var(--surface-sunken)}
 .note-tools button[aria-pressed=true],.view-tools #vwNotes.on,.note-opts .btn[aria-pressed=true]{background:var(--accent-chip);color:var(--accent-chip-text);font-weight:700}
 .note-side{flex:1;display:flex;align-items:center;gap:2px}
@@ -544,7 +561,7 @@ dialog .toast{top:16px}
   .vw-side{position:absolute;inset:0 auto 0 0;z-index:5;box-shadow:var(--shadow)}
   .vw-note{right:12px;bottom:12px;max-width:calc(100% - 24px)}
 }
-@media (max-width:1359px){.note-tools button span{display:none}.note-tools button{width:38px;padding:0;justify-content:center}}
+@media (max-width:1439px){.vw:not(.designing) .note-tools button span{display:none}.vw:not(.designing) .note-tools button{width:38px;padding:0;justify-content:center}}
 @media (min-width:1024px) and (max-width:1179px){
   .view-tools .btn-icon,#vwNotes{width:32px!important}
   .view-tools{gap:0}.vw-sep{margin:0 1px}.vw-num .input{width:40px}.vw-num{gap:4px}
@@ -559,14 +576,15 @@ dialog .toast{top:16px}
   html.noting:not(.vw-full) .vw{height:calc(100vh - var(--header-h) - var(--alert-h,0px) - 116px);height:calc(100dvh - var(--header-h) - var(--alert-h,0px) - 116px - env(safe-area-inset-bottom))}
   .note-bar{position:fixed;inset:auto 0 0 0;z-index:41;height:116px;box-sizing:content-box;flex-direction:column-reverse;align-items:stretch;gap:0;padding:0 0 env(safe-area-inset-bottom);border:0;border-top:1px solid var(--border);overflow:hidden}
   .note-tools{height:62px;padding:0 8px;overflow-x:auto;justify-content:safe center}
-  .note-tools button{flex:0 0 auto;min-width:60px;width:auto;height:54px;padding:0 6px;flex-direction:column;justify-content:center;gap:2px;font-size:12px}
-  .note-tools button span{display:inline}
+  .vw .note-tools button{flex:0 0 auto!important;min-width:60px;width:auto!important;height:54px;padding:0 6px;flex-direction:column;justify-content:center;gap:2px;font-size:12px}
+  .vw .note-tools button span{display:inline!important}
   .note-side{flex:0 0 54px;padding:0 8px;overflow-x:auto}
   .note-side .btn-icon{width:40px;min-height:44px;flex-shrink:0}
   .note-side .btn{min-height:44px;flex-shrink:0}
   /* 復原, 重做 and 完成 stand where the document's name was. */
   .note-acts{position:fixed;inset:0 0 auto 0;z-index:42;height:var(--header-h);box-sizing:border-box;padding:0 8px 0 16px;gap:4px;background:var(--surface);border-bottom:1px solid var(--border)}
   .note-acts::before{content:'標註';flex:1;font-weight:700}
+  .designing .note-acts::before{content:'表單欄位'}
   .note-acts .btn{min-height:44px}.note-acts .btn-icon{width:44px}
   .note-colors{padding:0}
   .note-colors button{width:36px;height:44px}
