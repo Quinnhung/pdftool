@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>Qu's PDF 工作台 使用手冊</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<!-- One section (class s) per page. scripts/manual/pdf.mjs puts in the pictures (data-shot: a name in
+     guide/img, data-w: width on the page, data-crop: "x,y,w,h" of the picture), the rings, the list of
+     contents and the page numbers. data-guide: the chapter of the guide on the website that links to this page. -->
+
+<section class="s cover">
+  <div class="name"><h1>Qu's PDF 工作台<br>使用手冊</h1><p>合併、整理、加頁碼、標註、簽名、填表單、比較新舊版，都在瀏覽器裡完成，檔案不會上傳。</p></div>
+  <figure class="pic paper" data-shot="cover" data-w="500"></figure>
+  <div class="stamp"><b>使用手冊</b><span id="date"></span><br><span id="version"></span></div>
+</section>
+
+<section class="s" id="contents">
+  <h3>目錄</h3>
+  <p class="lead">點標題可以跳到那一頁。第一次使用，先看第 3 頁；想直接照著做，翻到後面的五個案例。</p>
+  <div class="toc" id="toc"></div>
+</section>
+
+<section class="s" data-chapter="開始使用" data-guide="start">
+  <h3>四步完成</h3>
+  <p class="lead">加工可以跳過。只想合併檔案的話，放進來之後直接下載就好。</p>
+  <div class="steps4">
+    <div><div class="frame"><svg width="300" height="236" viewBox="0 0 300 236"><rect x="2" y="92" width="296" height="142" rx="14" fill="#fff" stroke="#94A3B8" stroke-width="2.5" stroke-dasharray="9 7"/><path d="M150 204v-34m-14 13 14-14 14 14M124 200v10h52v-10" fill="none" stroke="#475569" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><g font-size="18" font-weight="700" text-anchor="middle" fill="#fff"><g transform="translate(34 22) rotate(-7 32 42)"><path d="M0 5a5 5 0 0 1 5-5h38l21 21v58a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5Z" fill="#fff" stroke="#94A3B8" stroke-width="2"/><rect x="-7" y="38" width="58" height="27" rx="4" fill="#DC2626"/><text x="22" y="58">PDF</text></g><g transform="translate(118 8)"><path d="M0 5a5 5 0 0 1 5-5h38l21 21v58a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5Z" fill="#fff" stroke="#94A3B8" stroke-width="2"/><rect x="-7" y="38" width="58" height="27" rx="4" fill="#1D4ED8"/><text x="22" y="58">JPG</text></g><g transform="translate(202 22) rotate(7 32 42)"><path d="M0 5a5 5 0 0 1 5-5h38l21 21v58a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5Z" fill="#fff" stroke="#94A3B8" stroke-width="2"/><rect x="-7" y="38" width="58" height="27" rx="4" fill="#15803D"/><text x="22" y="58">PNG</text></g></g></svg></div><h4><i>1</i>放進來</h4><p>拖放或選擇 PDF、JPG、PNG，可以一次放好幾個。</p></div>
+    <div><div class="frame"><figure class="pic" data-shot="organize" data-w="336" data-crop="36,196,340,262" data-norings></figure></div><h4><i>2</i>整理頁面</h4><p>點選頁面，旋轉、刪除或排除；拖曳可以調整順序。</p></div>
+    <div><div class="frame white"><figure class="pic" data-shot="ops-list" data-w="222" data-crop="8,10,322,410" data-norings></figure></div><h4><i>3</i>加工</h4><p>需要時再加頁碼、浮水印、頁面尺寸、裁切，或清除文件資訊。</p></div>
+    <div><div class="frame white"><figure class="pic" data-shot="out-pdf" data-w="272" data-crop="8,14,322,334" data-norings></figure></div><h4><i>4</i>輸出</h4><p>下載成一個 PDF、拆成好幾個 PDF、圖片或文字。</p></div>
+  </div>
+  <div class="also">
+    <p><b>檢視和標註</b>：從畫面上方切換到「檢視」，可以搜尋、列印、打字、畫重點、簽名，以及填寫和製作表單。</p>
+    <p><b>比較兩份 PDF</b>：在首頁下方。列出新舊版改了哪裡，還能存成 Excel。</p>
+  </div>
+</section>
+
+<section class="s">
+  <h3>首頁</h3>
+  <div class="body">
+    <figure class="pic" data-shot="home" data-w="980"></figure>
+    <ol class="rings">
+      <li><b>拖放區</b>：把檔案拖進來，或點一下選檔案。拖到畫面的其他地方也可以。</li>
+      <li><b>六個捷徑</b>：先幫你選好輸出方式。例如「壓縮檔案」會先選「平衡」。進去之後一樣可以整理和加工。</li>
+      <li><b>比較兩份 PDF</b>：獨立的功能，用來找新舊版差在哪裡。</li>
+      <li><b>深色模式</b>：會記住你的選擇。</li>
+      <li><b>說明</b>：重點說明、版本號，還有詳細說明的連結。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="s">
+  <h3>放進檔案之前</h3>
+  <div class="body even">
+    <div class="stack">
+      <h4>可以放什麼</h4>
+      <table class="opts">
+        <tr><th>PDF</th><td>可以一次放好幾個，之後還能再加。</td></tr>
+        <tr><th>JPG、PNG</th><td>每張圖片變成一頁。</td></tr>
+        <tr><th>有密碼的 PDF</th><td>會先請你輸入密碼。下載時頁面會變成影像，文字不能再搜尋和複製，也不會再有密碼。</td></tr>
+        <tr><th>有數位簽章的 PDF</th><td>可以放。在這裡修改後下載，簽章會失效，放進來時會提醒。</td></tr>
+        <tr><th>Word、Excel</th><td>不能直接放。請先另存成 PDF。</td></tr>
+        <tr><th>壞掉的檔案</th><td>說明原因並略過，其他檔案照常加入。</td></tr>
+      </table>
+    </div>
+    <div class="stack">
+      <h4>檔案會去哪裡</h4>
+      <p>哪裡都不去。所有處理都在你的瀏覽器裡完成，檔案不會上傳。第一次打開時會把整個程式存到你的裝置，之後沒有網路也能用。</p>
+      <p class="note"><mark>注意</mark>工作內容不會自動儲存。改過還沒下載，就重新整理或關掉分頁時，瀏覽器會先問你要不要離開。手機不一定會問，請記得先下載。</p>
+      <h4>該用哪個瀏覽器</h4>
+      <p>電腦建議用 Edge 或 Chrome，可以選擇儲存的資料夾，也能裝成 App。Firefox 和 Safari 沒有完整測試過。</p>
+      <h4>檔案大小</h4>
+      <p>沒有固定的上限，看電腦的記憶體。掃描檔和照片比較吃記憶體，太大時請分批處理。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-chapter="整理頁面" data-guide="organize">
+  <h3>整理頁面</h3>
+  <div class="body">
+    <figure class="pic" data-shot="organize" data-w="980"></figure>
+    <ol class="rings">
+      <li><b>加入檔案</b>：接在後面。</li>
+      <li><b>檔案的順序</b>：上移、下移，或移除整個檔案。</li>
+      <li><b>選取的頁面</b>：有藍框和打勾。</li>
+      <li><b>頁面操作</b>：選取頁面之後才會出現。</li>
+      <li><b>加工</b>：頁碼、浮水印、頁面尺寸、裁切、清除文件資訊。</li>
+      <li><b>輸出</b>：選擇要下載成什麼。</li>
+      <li><b>底部這一列</b>：左邊是頁數，右邊是復原、重做和下載。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="s">
+  <h3>選取和修改頁面</h3>
+  <figure class="pic bar" data-shot="pages-bar" data-w="1010" data-crop="14,14,690,48" style="margin-top:26px"></figure>
+  <div class="body even" style="margin-top:34px">
+    <div class="stack">
+      <h4>怎麼選取</h4>
+      <table class="opts">
+        <tr><th>點一下</th><td>選取；再點一下取消。</td></tr>
+        <tr><th><kbd>Shift</kbd>＋點</th><td>從上一次點的那頁，一路選到這一頁。</td></tr>
+        <tr><th>全選</th><td>按「全選」或 <kbd>Ctrl</kbd>＋<kbd>A</kbd>。</td></tr>
+        <tr><th>取消選取</th><td>按 <kbd>Esc</kbd>，或操作列最右邊的 ×。</td></tr>
+      </table>
+      <p>做錯了按 <kbd>Ctrl</kbd>＋<kbd>Z</kbd>，最多可以退 100 步。</p>
+    </div>
+    <div class="stack">
+      <h4>可以做什麼</h4>
+      <table class="opts">
+        <tr><th>旋轉</th><td>每按一次，順時針轉 90 度。</td></tr>
+        <tr><th>鏡像</th><td>水平、垂直，或兩個方向一起。</td></tr>
+        <tr><th>複製</th><td>在同一個檔案的最後面多放一份。</td></tr>
+        <tr><th>排除</th><td>縮圖留著但不輸出。再選取它按「恢復」就回來。</td></tr>
+        <tr><th>刪除</th><td>從工作台拿掉，也可以按 <kbd>Delete</kbd>。原本的檔案不會變。</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>合併檔案、調整順序</h3>
+  <p class="lead">沒有另外的「合併」按鈕。檔案都放進來、順序對了，按「下載 PDF」就是一份。</p>
+  <div class="body">
+    <figure class="pic" data-shot="organize" data-w="900" data-crop="16,64,870,580" data-norings></figure>
+    <div class="stack">
+      <h4>調整順序</h4>
+      <ul>
+        <li>檔案的順序：按每一區右上角的「上移」「下移」。</li>
+        <li>頁面的順序：直接拖曳。手機和平板先長按再拖。</li>
+        <li>可以把一頁拖進另一個檔案，例如把附件插到內文中間。</li>
+        <li>「移到最前」「移到最後」是移到那個檔案的最前面和最後面。</li>
+      </ul>
+      <h4>合併後的目錄</h4>
+      <p>只要其中一個檔案有目錄，合併後每個檔案在目錄裡都會有一項，方便跳到各份附件。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-chapter="加工" data-guide="ops">
+  <h3>加工</h3>
+  <p class="lead">加上去之後，縮圖和預覽會馬上顯示結果。原本的檔案不會被改動，隨時可以關掉。</p>
+  <div class="body">
+    <figure class="pic" data-shot="ops-list" data-w="490"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li><b>開關</b>：關掉只是先不套用，設定都還在。</li>
+        <li><b>編輯</b>：修改設定。要整個拿掉，在編輯視窗左下角按「移除這項加工」。</li>
+        <li>關掉的項目會變淡，輸出時不套用。</li>
+        <li><b>新增加工</b>：五種各可以加一項。</li>
+      </ol>
+      <h4>共同的規則</h4>
+      <ul>
+        <li><b>只套用在幾頁</b>：先點選頁面，再打開編輯視窗，把「套用到」改成「選取的頁面」。頁碼、浮水印和裁切可以這樣做。</li>
+        <li><b>套用的順序是固定的</b>：裁切、頁面尺寸、浮水印、頁碼，和加入的先後無關。</li>
+        <li><b>清除文件資訊</b>：移除作者、標題、關鍵字和建立程式，沒有其他設定。</li>
+        <li>輸出文字和內嵌圖片時不會套用加工。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>頁碼</h3>
+  <div class="body">
+    <figure class="pic" data-shot="op-number" data-w="980"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li><b>預覽</b>：按下面的箭頭換頁。</li>
+        <li><b>位置</b>：上方和下方各三個。</li>
+        <li><b>樣式</b>：1、1 / 12、- 1 -、Page 1，或中文的「第 1 頁」。</li>
+        <li><b>從幾號開始</b>，右邊是字級。</li>
+        <li><b>第 1 頁不加</b>：封面用。第 2 頁還是寫 2。</li>
+        <li><b>套用到</b>全部或選取的頁面。</li>
+      </ol>
+      <p>排除的頁面不算在頁碼裡。中文樣式是畫上去的圖，列印清楚，但搜尋不到。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>浮水印</h3>
+  <div class="body">
+    <figure class="pic" data-shot="op-text" data-w="950"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li><b>類型</b>：文字、圖片或日期章。</li>
+        <li><b>文字</b>，下面是顏色和字級。</li>
+        <li><b>位置</b>：九個固定位置。</li>
+        <li><b>直接拖曳</b>到想要的地方，也能用方向鍵微調。</li>
+        <li><b>只調整這一頁</b>：某一頁蓋到重要內容時，單獨移開。</li>
+      </ol>
+      <h4>用圖片當浮水印</h4>
+      <p>選「圖片」再放 PNG 或 JPG。透明背景的 PNG 效果最好，寬度可以設成頁寬的 5% 到 100%。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>日期章</h3>
+  <div class="body">
+    <figure class="pic" data-shot="op-stamp" data-w="950"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li>類型選<b>日期章</b>。</li>
+        <li><b>章面文字</b>：收件章、校對章。</li>
+        <li><b>日期</b>沒有改就是當天。右邊的文字可以留空，適合放單位名稱。</li>
+        <li><b>外框</b>：九種形狀。</li>
+        <li>拖到不會擋住內容的位置。</li>
+      </ol>
+      <h4>存成常用的樣式</h4>
+      <p>打開最下面「已存的樣式」，輸入名稱，按「儲存目前樣式」。下次選了按「套用」就好。樣式只存在這台裝置。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>頁面尺寸</h3>
+  <p class="lead">把大小不一的頁面放到同一種紙上，合併好幾份檔案要列印時特別有用。</p>
+  <div class="body">
+    <figure class="pic" data-shot="op-size" data-w="950"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li><b>紙張</b>：A4、A3、A5、Letter。</li>
+        <li><b>方向</b>：「跟著頁面」會讓橫的頁面用橫的紙。要全部同一個方向，選直向或橫向。</li>
+        <li><b>放進紙張的方式</b>，差別在下面。</li>
+      </ol>
+      <table class="opts narrow">
+        <tr><th>完整放入</th><td>不會裁到內容，但可能留白。</td></tr>
+        <tr><th>填滿紙張</th><td>不留白，但邊緣會被裁掉。要注意的事和下一頁的「裁切」一樣。</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>裁切</h3>
+  <div class="body">
+    <figure class="pic" data-shot="op-crop" data-w="950"></figure>
+    <div class="stack">
+      <ol class="rings tight">
+        <li><b>裁切框</b>：拖曳邊線或四個角改大小，拖曳框內是移動。</li>
+        <li><b>比例</b>：自由、A4、正方形、16:9、4:3。</li>
+        <li><b>四邊各裁幾公釐</b>。</li>
+        <li><b>四邊一起設</b>。</li>
+        <li><b>預覽裁切後的樣子</b>。</li>
+      </ol>
+      <p class="note"><mark>注意</mark>裁掉的部分只是看不到，內容還留在檔案裡，別人用其他軟體可以看回來。「頁面尺寸」的「填滿紙張」也一樣。</p>
+      <p>如果裁掉的是不能外流的內容，輸出時把「檔案大小」選成「平衡」或「最小」。頁面會變成影像，裁掉的部分才會真的不見。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-chapter="輸出" data-guide="output">
+  <h3>輸出成 PDF</h3>
+  <div class="body">
+    <figure class="pic" data-shot="out-pdf" data-w="372"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li><b>輸出格式</b>：選了之後，下面才會出現那一種的選項。</li>
+        <li><b>每張紙放幾頁</b>：2 頁或 4 頁會排在 A4 紙上，適合省紙列印。</li>
+        <li><b>檔案大小</b>：原始、平衡或最小，下一頁有說明。</li>
+        <li><b>進階設定</b>：每張紙放兩頁以上時，可以改紙張方向、間距和邊界。</li>
+      </ol>
+      <div class="sheets" style="margin-top:44px">
+        <div><span><i>1</i></span>1 頁</div>
+        <div><span class="l" style="grid-template-columns:1fr 1fr"><i>1</i><i>2</i></span>2 頁</div>
+        <div><span style="grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr"><i>1</i><i>2</i><i>3</i><i>4</i></span>4 頁</div>
+      </div>
+      <p style="margin-top:36px">藍色的下載按鈕會寫清楚你會拿到什麼，例如「下載 PDF」「下載 3 個 PDF（ZIP）」。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>把檔案變小</h3>
+  <p class="lead">掃描檔和照片多的檔案，效果最明顯。</p>
+  <div class="body even">
+    <div class="stack">
+      <table class="opts">
+        <tr><th>原始</th><td><b>畫質和文字都不變。</b>平常用這個。</td></tr>
+        <tr><th>平衡</th><td><b>每頁轉成約 150 DPI 的影像。</b>在螢幕上看和一般列印都清楚，適合寄信。</td></tr>
+        <tr><th>最小</th><td><b>每頁轉成約 96 DPI 的影像。</b>看得清楚就好，或附件大小限制很嚴的時候用。</td></tr>
+      </table>
+      <p class="note"><mark>注意</mark>「平衡」和「最小」會把頁面變成影像，文字不能再搜尋和複製。表單欄位、目錄和連結會保留。</p>
+    </div>
+    <div class="stack">
+      <h4>選哪一個</h4>
+      <ul>
+        <li>Word 轉出來的文字檔：用「原始」。轉成影像通常反而更大。</li>
+        <li>掃描檔、照片、簡報：先試「平衡」。</li>
+        <li>還是太大：試「最小」，或拆成幾份寄。</li>
+      </ul>
+      <h4>壓縮後沒有變小怎麼辦</h4>
+      <p>會自動改給你原始品質的版本，並且說明。有裁切的時候例外，一定會給影像的版本，裁掉的內容才不會留在檔案裡。</p>
+      <h4>只有照片</h4>
+      <p>照片可以另外設定「畫質」。見第 <a href="#photos"><span data-page-of="photos"></span></a> 頁。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>拆成多個 PDF</h3>
+  <div class="body">
+    <figure class="pic" data-shot="out-split" data-w="920"></figure>
+    <div class="stack">
+      <ol class="rings tight">
+        <li>選<b>拆成多個 PDF</b>。</li>
+        <li><b>拆分方式</b>：每幾頁一份、自訂範圍、奇數頁和偶數頁、前半和後半。</li>
+        <li><b>頁碼範圍</b>：用分號隔開每一份。</li>
+        <li>縮圖上標示<b>第幾份</b>，沒寫到的頁面標示「不輸出」。</li>
+        <li>兩份以上會打包成 ZIP。</li>
+      </ol>
+      <h4>範圍怎麼寫</h4>
+      <table class="opts">
+        <tr><th><code>1-3; 4; 5</code></th><td>三份：前三頁、第 4 頁、第 5 頁</td></tr>
+        <tr><th><code>1-10; 11-20</code></th><td>兩份，各十頁</td></tr>
+        <tr><th><code>1,3,5-8</code></th><td>一份，只要這幾頁</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>圖片、文字、內嵌圖片</h3>
+  <div class="body three">
+    <div class="stack">
+      <h4>圖片</h4>
+      <p>每頁一張圖，兩張以上打包成 ZIP。</p>
+      <figure class="pic" data-shot="out-image" data-w="420"></figure>
+      <table class="opts small">
+        <tr><th>JPG</th><td>一般用這個。</td></tr>
+        <tr><th>PNG</th><td>放進簡報，邊緣清楚。</td></tr>
+        <tr><th>300 DPI</th><td>要拿去列印時選「高」。</td></tr>
+      </table>
+    </div>
+    <div class="stack">
+      <h4>文字</h4>
+      <p>存成 TXT 或 Markdown，每一頁分開標示。</p>
+      <figure class="pic" data-shot="out-text" data-w="420"></figure>
+      <p>想轉成 Word 時，可以抓出文字再貼過去，表格和版面要重新排。</p>
+      <p class="note"><mark>注意</mark>掃描檔只有影像、沒有文字，會抓不到內容。</p>
+    </div>
+    <div class="stack">
+      <h4>內嵌圖片</h4>
+      <p>取出 PDF 裡原本放進去的圖片，例如報告裡的照片。</p>
+      <ul>
+        <li>JPEG 會保留原始檔，畫質不變。</li>
+        <li>其他格式存成 PNG。</li>
+        <li>重複出現的只存一次。</li>
+      </ul>
+      <p>和「圖片」不一樣：「圖片」是把整頁變成一張圖，這裡只取出頁面裡的圖片。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="photos">
+  <h3>照片</h3>
+  <p class="lead">放了 JPG 或 PNG，輸出面板的最下面才會出現這一區。</p>
+  <div class="body">
+    <figure class="pic" data-shot="out-photo" data-w="860"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li>手機照片會照拍攝時的方向自動轉正。</li>
+        <li><b>頁面</b>：跟照片同比例，或放進 A4 紙，四周留白。</li>
+        <li><b>畫質</b>，差別在下面。</li>
+        <li><b>移除隱藏資訊</b>：拍攝地點、相機型號和拍攝時間，預設會移除。</li>
+      </ol>
+      <table class="opts narrow">
+        <tr><th>原始</th><td>不縮小，檔案最大。</td></tr>
+        <tr><th>清晰</th><td>長邊 2400 像素，看單據、列印 A4 都夠。</td></tr>
+        <tr><th>較小</th><td>長邊 1600 像素，適合用螢幕看。</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>儲存和檔名</h3>
+  <div class="body even">
+    <div class="stack">
+      <h4>下載後會叫什麼名字</h4>
+      <p>以「規範.pdf」為例：</p>
+      <table class="opts">
+        <tr><th>一個 PDF</th><td>規範_修改.pdf，不會蓋掉原檔</td></tr>
+        <tr><th>合併多個檔案</th><td>merged.pdf</td></tr>
+        <tr><th>拆分</th><td>規範_split.zip，裡面是 規範_part01.pdf、規範_part02.pdf…</td></tr>
+        <tr><th>圖片</th><td>規範_images.zip，裡面是 規範_p001.jpg…</td></tr>
+        <tr><th>文字</th><td>規範.txt 或 規範.md</td></tr>
+        <tr><th>內嵌圖片</th><td>規範_embedded-images.zip</td></tr>
+      </table>
+    </div>
+    <div class="stack">
+      <h4>存在哪裡</h4>
+      <p>電腦版的 Edge 和 Chrome 會打開「另存新檔」，可以選資料夾、改檔名；按「取消」不會產生檔案。</p>
+      <p>其他瀏覽器和手機會直接存到「下載」資料夾，也不會加上「_修改」。</p>
+      <h4>哪些東西會保留</h4>
+      <ul>
+        <li>原本的目錄和連結會保留；指向已刪除頁面的那幾個會一起移除。</li>
+        <li>表單欄位和填好的內容會保留。</li>
+        <li>有密碼的檔案，下載後不會再有密碼。</li>
+        <li>有數位簽章的檔案，下載後簽章會失效，只剩下圖樣。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-chapter="檢視" data-guide="view">
+  <h3>檢視</h3>
+  <div class="body">
+    <figure class="pic" data-shot="view" data-w="980" data-small></figure>
+    <div class="stack"><ol class="rings tight">
+      <li><b>檢視／編輯</b>：切換時停在同一頁。</li>
+      <li><b>側邊欄</b>：打開或收起。</li>
+      <li><b>頁碼</b>：輸入數字按 <kbd>Enter</kbd> 跳頁。</li>
+      <li><b>縮放</b>：右邊是符合寬度、符合整頁。</li>
+      <li><b>標註</b>：打字、畫重點、簽名、表單。</li>
+      <li><b>搜尋</b>：找出文件裡的字。</li>
+      <li><b>列印</b>：和畫面看到的一樣。</li>
+      <li><b>全螢幕</b>：按 <kbd>Esc</kbd> 離開。</li>
+      <li><b>四個分頁</b>：縮圖、目錄、搜尋、標註。</li>
+      </ol>
+      <p>看到的就是加工後的樣子。只有「每張紙放幾頁」和「檔案大小」，下載後才看得到。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>搜尋和複製文字</h3>
+  <div class="body">
+    <figure class="pic" data-shot="view-find" data-w="980"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li><b>輸入要找的字</b>：不分大小寫和全形半形，中間換行也找得到。</li>
+        <li><b>上一個、下一個</b>：按 <kbd>Enter</kbd> 也會跳到下一個。</li>
+        <li><b>結果</b>：點一下跳到那裡。</li>
+        <li>目前這一個是橘色。</li>
+      </ol>
+      <h4>複製文字</h4>
+      <p>用滑鼠選取，再按 <kbd>Ctrl</kbd>＋<kbd>C</kbd>。</p>
+      <p>要整份文件的文字，先按 <kbd>Ctrl</kbd>＋<kbd>A</kbd>，再按 <kbd>Ctrl</kbd>＋<kbd>C</kbd>。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>目錄、連結和列印</h3>
+  <div class="body">
+    <figure class="pic" data-shot="side-outline" data-w="440"></figure>
+    <div class="stack">
+      <h4>目錄</h4>
+      <p>檔案本身有目錄時，側邊欄的「目錄」會列出章節，點一下就跳過去。</p>
+      <h4>連結</h4>
+      <p>頁面上的連結可以直接點。指向文件其他頁的會跳過去，網站會開在新的分頁。</p>
+      <h4>列印</h4>
+      <ul>
+        <li>印出來和檢視看到的一樣，包含頁碼、浮水印、標註和填好的內容。</li>
+        <li>直的和橫的頁面可以混在同一份。紙張大小在印表機的視窗選。</li>
+        <li>每一頁會先轉成影像再送去列印，頁數多的時候要等一下，過程中可以取消。</li>
+        <li>要一張紙印兩頁，先在「輸出」選「每張紙放 2 頁」，下載後再列印。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-chapter="標註" data-guide="notes">
+  <h3>標註工具</h3>
+  <figure class="pic" data-shot="notes-bar" data-w="1100" data-crop="0,3,853,44" style="margin-top:18px"></figure>
+  <div class="body" style="margin-top:20px">
+    <figure class="pic" data-shot="notes" data-w="830" data-small></figure>
+    <div class="stack">
+      <ol class="rings tight">
+        <li><b>選取</b>：點一下標註，就能拖曳、改顏色或刪除。</li>
+        <li><b>文字</b>：在頁面上打字。</li>
+        <li><b>螢光筆</b>，右邊是底線和刪除線。</li>
+        <li><b>線條</b>，右邊是箭頭和方框。</li>
+        <li><b>便利貼</b>：點開才看得到內容。</li>
+        <li><b>簽名／蓋章</b>：手寫，或上傳圖片。</li>
+        <li><b>標註的設定</b>：選取後出現，可以改顏色、字級、粗體和內容。</li>
+      </ol>
+      <p>標註跟著頁面走，之後旋轉、調整順序或複製頁面都不會跑掉。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>打字和畫重點</h3>
+  <div class="body even">
+    <div class="stack">
+      <h4>打字</h4>
+      <figure class="pic" data-shot="notes-text" data-w="660"></figure>
+      <ul>
+        <li>選「文字」，在頁面上點一下就可以打。</li>
+        <li>按住文字下方的藍色按鈕，可以邊打邊移動。</li>
+        <li>按 <kbd>Esc</kbd> 或點別的地方結束。</li>
+        <li>要改內容，在文字上點兩下。</li>
+        <li>拖曳右邊的小方塊，改變換行的寬度。</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <h4>螢光筆、底線、刪除線</h4>
+      <figure class="pic" data-shot="cover" data-w="660" data-crop="56,234,654,186"></figure>
+      <ul>
+        <li>從文字上開始拖曳，會自動貼齊文字，可以跨好幾行。</li>
+        <li>一次標一頁。跨頁的段落請分兩次標。</li>
+        <li>螢光筆有黃、綠、藍、粉紅、橘五種顏色。</li>
+        <li>掃描檔沒有文字可以貼齊：螢光筆會改成拖出一塊區域，底線和刪除線請用「線條」代替。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>線條、方框、便利貼</h3>
+  <div class="body even">
+    <div class="stack">
+      <h4>線條、箭頭、方框</h4>
+      <figure class="pic" data-shot="cover" data-w="620" data-crop="56,122,654,350"></figure>
+      <ul>
+        <li>在頁面上拖曳就會畫出來。</li>
+        <li>畫線條和箭頭時按住 <kbd>Shift</kbd>，會對齊水平、垂直或 45 度。</li>
+        <li>選取後可以拖曳兩端或四個角，改變長度和大小。</li>
+        <li>方框只有框線，不會蓋住下面的字。</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <h4>便利貼</h4>
+      <figure class="pic" data-shot="notes-memo" data-w="560"></figure>
+      <ul>
+        <li>頁面上只有一個小圖示，點開才看得到內容，適合寫審閱意見。</li>
+        <li>用其他 PDF 軟體打開，也看得到內容。</li>
+        <li>印出來只有圖示。要印出文字，請用「文字」。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="sign">
+  <h3>簽名／蓋章</h3>
+  <div class="body">
+    <figure class="pic" data-shot="sign" data-w="770"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li><b>手寫</b>，或<b>上傳</b>簽名、印章的圖片。上傳時可以去掉白色背景。</li>
+        <li>用滑鼠、手指或觸控筆寫。</li>
+        <li>選藍色或黑色；寫不好按「重寫」。</li>
+        <li><b>記住這個簽名</b>：下次可以直接用，最多記六個。只存在這台裝置，共用的電腦不要勾。</li>
+      </ol>
+      <p>按「放到頁面上」之後，拖曳可以移動，拉角落可以改大小。</p>
+      <p class="note"><mark>注意</mark>這是把簽名的圖片放到頁面上，和有法律效力的電子簽章不同。需要電子簽章的文件，請用公司或機關規定的方式。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>修改標註和下載之後</h3>
+  <div class="body">
+    <figure class="pic" data-shot="side-notes" data-w="440"></figure>
+    <div class="stack">
+      <h4>找到和修改</h4>
+      <ul>
+        <li>側邊欄的「標註」照頁面順序列出全部標註，點一下就跳過去。</li>
+        <li>選取後按方向鍵移動，加上 <kbd>Shift</kbd> 移動得快一點；按 <kbd>Delete</kbd> 刪除，<kbd>Ctrl</kbd>＋<kbd>Z</kbd> 復原。</li>
+      </ul>
+      <h4>下載之後還能改嗎</h4>
+      <table class="opts wide">
+        <tr><th>螢光筆、底線、刪除線、線條、箭頭、方框、便利貼</th><td>用其他 PDF 軟體可以再修改或刪除。</td></tr>
+        <tr><th>文字、簽名</th><td>固定在頁面上。打的字還是可以搜尋和複製。</td></tr>
+        <tr><th>重新放進工作台</th><td>看得到，但不能在這裡修改。原檔請留著，要改時從原檔重做。</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-chapter="表單" data-guide="forms">
+  <h3>填寫表單</h3>
+  <div class="body">
+    <figure class="pic" data-shot="form-fill" data-w="960"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li>檔案有欄位時，上方會出現這一列。</li>
+        <li><b>藍底的欄位</b>：點一下就能填。</li>
+        <li><b>下一個欄位</b>：也可以按 <kbd>Tab</kbd>。</li>
+        <li><b>清除填寫內容</b>：按 <kbd>Ctrl</kbd>＋<kbd>Z</kbd> 復原。</li>
+        <li><b>下載</b>：欄位會保留，之後打開還可以再改。</li>
+      </ol>
+      <p>沒有欄位的表格，用標註的「文字」直接打在上面。</p>
+      <p class="note"><mark>注意</mark>自動加總和格式檢查不會執行，數位簽章欄位不能在這裡簽。有密碼保護的表單，填好的內容會固定在頁面上。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="form-make">
+  <h3>製作可以填寫的表單</h3>
+  <p class="lead">先用 Word 把表格排好，另存成 PDF 放進來。切到「檢視」，按「標註」，再按「表單欄位」。</p>
+  <div class="body">
+    <figure class="pic" data-shot="form-make" data-w="890"></figure>
+    <ol class="rings">
+      <li><b>文字欄</b>，右邊是可以寫很多行的多行文字。</li>
+      <li><b>勾選框</b>可以複選，右邊的<b>單選</b>只能選一個。</li>
+      <li><b>下拉選單</b>：從幾個選項裡選一個。</li>
+      <li><b>選取欄位後</b>：設定、再放一個、刪除。</li>
+      <li><b>在表格的格子裡點一下</b>，欄位會貼滿那一格，並把旁邊的文字當成名稱。沒有格子的地方，用拖曳的。</li>
+      <li><b>點在印好的 □ 或 ○ 上</b>，欄位會對齊並蓋住它。</li>
+      <li><b>完成</b>：回到填寫的樣子，馬上試填。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="s">
+  <h3>欄位的設定</h3>
+  <p class="lead">在欄位上點兩下，或選取後按設定的圖示，就會打開。</p>
+  <div class="body">
+    <figure class="pic" data-shot="form-set" data-w="500"></figure>
+    <div class="stack">
+      <table class="opts">
+        <tr><th>名稱</th><td>填的人會看到，也是資料的欄位名稱。</td></tr>
+        <tr><th>字級</th><td>選「自動」會依欄位的高度調整。</td></tr>
+        <tr><th>選項</th><td>下拉選單才有，一行一個。</td></tr>
+        <tr><th>題目</th><td>單選才有。放在同一列或同一欄的，會自動算成同一題。</td></tr>
+        <tr><th>畫出外框</th><td>原本沒有印格線的地方用。</td></tr>
+        <tr><th>必填</th><td>只是標示，沒填一樣可以存檔。</td></tr>
+      </table>
+      <ul>
+        <li>要放好幾個一樣的欄位，選取後按 <kbd>Ctrl</kbd>＋<kbd>D</kbd>。</li>
+        <li>要改以前做好的表單，按「修改檔案原有的欄位」。</li>
+        <li>欄位數和頁數沒有限制。填的人用 Edge、Chrome 或 Acrobat Reader 打開就能填，不需要這個工作台。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-chapter="比較兩份 PDF" data-guide="compare">
+  <h3>放進舊版和新版</h3>
+  <p class="lead">逐字找出改了哪裡。適合規章、程序書這類以文字為主的文件。</p>
+  <div class="body">
+    <figure class="pic" data-shot="cmp-pick" data-w="960"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li><b>舊版</b>：點一下選檔案，或拖進來。</li>
+        <li><b>新版</b>：兩個檔案也可以一起拖。</li>
+        <li><b>對調</b>：放反了按這裡。</li>
+        <li><b>比較時忽略</b>：勾起來的不算差異。想列出來就取消勾選。</li>
+        <li><b>開始比較</b>：頁數多的文件要等一下。</li>
+      </ol>
+      <p>平常四項都勾著就好。改版時頁首的版次和日期一定會變，不忽略的話，每一頁都會多出一處。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>看比較結果</h3>
+  <div class="body">
+    <figure class="pic" data-shot="cmp-result" data-w="1000"></figure>
+    <ol class="rings">
+      <li><b>總共幾處</b>，以及修改、新增、刪除各幾處。</li>
+      <li><b>篩選</b>：例如只看修改。</li>
+      <li><b>差異清單</b>：點一處，兩邊一起跳到那裡。</li>
+      <li><b>舊版</b>：刪掉的字是紅底加刪除線。</li>
+      <li><b>新版</b>：新增的字是綠底加底線。</li>
+      <li><b>上一處、下一處</b>：一處一處看過去。</li>
+      <li><b>比較設定</b>：改了忽略的項目會重新比較。</li>
+      <li><b>下載差異清單</b>：存成 Excel。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="s">
+  <h3>Excel 差異清單和限制</h3>
+  <figure class="pic" data-shot="cmp-excel" data-w="1130" style="margin-top:22px"></figure>
+  <div class="body even" style="margin-top:22px">
+    <ul class="small">
+      <li>第一列有篩選按鈕，可以只看「修改」。</li>
+      <li>右邊可以自己加「備註」「確認人」。</li>
+      <li>第二張工作表「摘要」記下檔名、比較時間和忽略的項目。</li>
+    </ul>
+    <ul class="small">
+      <li>只比較文字。圖片、線條、版面和字型不會列出來。</li>
+      <li>掃描檔沒有文字，無法比較。</li>
+      <li>整段搬移會列成一處刪除和一處新增；重新編號時，每個變動的編號都會列出來。</li>
+    </ul>
+  </div>
+</section>
+
+<section class="s" data-chapter="手機和電腦 App" data-guide="mobile">
+  <h3>手機和平板</h3>
+  <p class="lead">功能和電腦版一樣，只是位置不同。製作表單和比較文件的操作比較多，用電腦會順手得多。</p>
+  <div class="body" style="grid-template-columns:940px minmax(0,1fr);margin-top:14px">
+    <div class="phones" style="margin-top:6px">
+      <div><figure class="pic" data-shot="phone-pages" data-w="222"></figure><p>整理頁面</p></div>
+      <div><figure class="pic" data-shot="phone-out" data-w="222"></figure><p>輸出</p></div>
+      <div><figure class="pic" data-shot="phone-notes" data-w="222"></figure><p>標註</p></div>
+      <div><figure class="pic" data-shot="phone-cmp-one" data-w="222"></figure><p>比較結果</p></div>
+    </div>
+    <div class="stack">
+      <ol class="rings">
+        <li><b>頁面操作</b>：點選頁面後出現，只有圖示。</li>
+        <li><b>加工</b>：從下方打開。</li>
+        <li><b>輸出</b>：從下方打開，按鈕上會寫目前的格式。</li>
+        <li><b>下載</b>：一直在右下角。</li>
+      </ol>
+      <ul>
+        <li>長按頁面再拖曳，可以調整順序。</li>
+        <li>標註的工具在畫面底部，左右滑可以看到更多。</li>
+        <li>畫線時，用兩隻手指捲動頁面。</li>
+        <li>比較結果先顯示清單，點一處之後可以切換舊版和新版。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-guide="app">
+  <h3>裝成電腦的 App</h3>
+  <p class="lead">裝好之後有自己的視窗和圖示，在 PDF 檔上按右鍵就能用它打開。</p>
+  <figure class="pic" data-shot="app-install" data-w="1300" style="margin-top:22px"></figure>
+  <div class="body even" style="margin-top:26px">
+    <ol class="rings tight">
+      <li>用電腦版的 Edge 或 Chrome 打開網站，按網址列右邊的<b>安裝圖示</b>。</li>
+      <li>按<b>安裝</b>。</li>
+      <li>之後在 PDF 上按右鍵，從<b>開啟檔案</b>選「Qu's PDF 工作台」。檔案會先用「檢視」打開。</li>
+    </ol>
+    <div class="stack">
+      <p>想要雙擊就用它打開：按右鍵，選「開啟檔案」、「選擇其他應用程式」，選好之後按「一律」。</p>
+      <p>第一次會問是否允許開啟，按「開啟」或「允許」。每打開一個檔案就是一個新視窗，不會混進正在編輯的文件。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>離線使用和更新</h3>
+  <p class="lead">App 用的是存在電腦裡的程式，打開時不連網站。沒有網路也能用，雙擊 PDF 也不會被網站的真人檢查擋住。</p>
+  <div class="body" style="grid-template-columns:760px minmax(0,1fr);margin-top:26px">
+    <div class="stack">
+      <figure class="pic" data-shot="app-update" data-w="760"></figure>
+      <p class="note"><mark>注意</mark>第一次使用，或清除瀏覽器資料之後，要在有網路的時候打開一次。</p>
+    </div>
+    <div class="stack">
+      <ol class="rings">
+        <li><b>版本號</b>：在畫面右上角的「說明」裡。</li>
+        <li><b>檢查更新</b>：按了才會連到網站。有新版會先整個下載好，再讓你按「換成新版」。</li>
+        <li><b>目前的狀態</b>：看到「已經存到這台裝置」，就可以離線使用。</li>
+      </ol>
+      <ul>
+        <li>有檔案開著時不會被打斷。存好檔案，關掉視窗再打開，就是新版。</li>
+        <li>網站要先確認你是真人時，按「打開網站」，在新視窗完成確認，之後會自動繼續檢查。</li>
+        <li>用瀏覽器分頁打開網站時，會自動換成最新版。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-chapter="五個案例">
+  <h3>案例一：會議紀錄和附件，合成一份</h3>
+  <p class="lead">會議紀錄 3 頁，附件一是橫的預算表，附件二是搬遷時程。要合成一份、加上頁碼，第一頁蓋收件章。</p>
+  <div class="body">
+    <div class="result" style="grid-template-columns:auto auto"><figure class="pic" data-shot="case-merge-1" data-w="400"></figure><div><figure class="pic" data-shot="case-merge-4" data-w="400"></figure><p class="cap" style="width:400px">成果：一個 PDF 共 5 頁，頁碼連續，橫的預算表用橫的紙。</p><div class="stamp done" style="right:40px;bottom:60px">完成</div></div></div>
+    <ol class="rings">
+      <li>三個檔案一起拖進首頁。</li>
+      <li>順序不對的話，用「上移」「下移」調整。</li>
+      <li>「新增加工」選<b>頁面尺寸</b>：A4，方向「跟著頁面」，橫的預算表會用橫的紙。</li>
+      <li>「新增加工」選<b>頁碼</b>：下方置中，樣式選「第 1 頁，共 12 頁」。總頁數會自動換成實際的頁數。</li>
+      <li>點選第 1 頁，再「新增加工」選<b>浮水印／印章</b>：類型「日期章」，「套用到」改成「選取的頁面」。</li>
+      <li>輸出選「PDF」，按<b>下載 PDF</b>。附件有掃描檔、檔案太大時，再把「檔案大小」改成「平衡」。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="s">
+  <h3>案例二：單據拍照，做成一份 PDF</h3>
+  <p class="lead">手機拍了好幾張單據，要整理成一份 PDF 申請費用。</p>
+  <div class="body">
+    <div class="stack" style="width:720px">
+      <ol class="rings">
+        <li>在首頁按<b>照片做成 PDF</b>，一次選好所有照片。</li>
+        <li>照片會自動轉正。順序不對就拖曳調整，拍壞的按「刪除」。</li>
+        <li>「輸出」的<b>每張紙放幾頁</b>選 2 頁或 4 頁，好幾張單據印在同一張 A4 上。</li>
+        <li>最下面的<b>照片</b>，畫質選「清晰」。</li>
+        <li>「移除隱藏資訊」保持勾選，拍攝地點不會跟著檔案出去。</li>
+        <li>按<b>下載 PDF</b>。</li>
+      </ol>
+      <p>單據四周拍到桌面的話，用加工的「裁切」去掉。每張要裁的範圍不同時，手機先裁好再放進來比較快。</p>
+    </div>
+    <div class="result"><figure class="pic" data-shot="case-photos" data-w="680"></figure><p class="cap">成果：一張 A4 放兩張單據。</p><div class="stamp done" style="bottom:20px">完成</div></div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>案例三：紙本報名表，改成可以直接填的 PDF</h3>
+  <p class="lead">原本印出來用手寫。加上欄位之後寄給大家，用電腦或手機打開就能填。</p>
+  <div class="body">
+    <div class="result" style="width:600px">
+      <figure class="pic" data-shot="case-form-before" data-w="410"></figure><p class="cap" style="margin:4px 0 14px">原本的 PDF</p>
+      <figure class="pic" data-shot="case-form-after" data-w="410"></figure><p class="cap" style="margin-top:4px">加上欄位之後</p>
+      <div class="stamp done" style="right:112px;bottom:52px">完成</div>
+    </div>
+    <ol class="rings">
+      <li>用 Word 打開報名表，另存成 PDF，放進工作台。</li>
+      <li>切到「檢視」，按「標註」，再按「表單欄位」。</li>
+      <li>選<b>文字欄</b>，在每個空格裡點一下，欄位會自動貼滿格子。大的格子用<b>多行文字</b>。</li>
+      <li>選<b>單選</b>，點在印好的 ○ 上；選<b>勾選框</b>，點在印好的 □ 上。</li>
+      <li>在欄位上點兩下，檢查「名稱」對不對，重要的勾選「必填」。</li>
+      <li>按<b>完成</b>，自己填一次試試看。</li>
+      <li>按「清除填寫內容」，再按<b>下載</b>，把空白的表單寄給大家。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="s">
+  <h3>案例四：作業規範改版，附上差異清單</h3>
+  <p class="lead">第 2 版改成第 3 版。送審時要說明改了哪些地方、為什麼改。</p>
+  <figure class="pic" data-shot="case-excel" data-w="1180" style="margin-top:20px"></figure>
+  <div class="body even" style="margin-top:28px">
+    <ol class="rings">
+      <li>在首頁按<b>比較兩份 PDF</b>，舊版和新版一起拖進來。</li>
+      <li>確認哪一份是舊版。放反了按「對調」，再按<b>開始比較</b>。</li>
+      <li>按「下一處」從頭看到尾，確認都是預期的修改。</li>
+    </ol>
+    <ol class="rings" style="counter-reset:r 3">
+      <li>按<b>下載差異清單（Excel）</b>。</li>
+      <li>在右邊加上「確認人」和「備註」，寫下修改的原因。上圖藍底的就是自己加的欄位。</li>
+      <li>新版 PDF 和這份 Excel 一起送審。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="s">
+  <h3>案例五：收到確認單，填好、簽名、寄回去</h3>
+  <p class="lead">對方寄來 PDF，沒有可以填的欄位。以前要印出來、簽名、再掃描。</p>
+  <div class="body">
+    <figure class="pic" data-shot="case-sign" data-w="850"></figure>
+    <div class="stack">
+      <ol class="rings">
+        <li>打開 PDF：拖進首頁再切到「檢視」。裝了 App 的話，在檔案上按右鍵，選「開啟檔案」。</li>
+        <li>按「標註」選<b>文字</b>，在空格裡點一下，打上內容。有藍底欄位的檔案，直接填就好。</li>
+        <li>選<b>簽名／蓋章</b>，手寫或上傳，按「放到頁面上」，拖到簽名的地方，再拉角落調整大小。</li>
+        <li>從頭看一遍，按<b>下載</b>。檔名會先加上「_修改」，不會蓋掉對方寄來的檔案。</li>
+      </ol>
+      <p class="note"><mark>注意</mark>先確認對方接受這種簽名方式。</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-chapter="查一下" data-guide="keys">
+  <h3>快速鍵</h3>
+  <p class="lead">Mac 請把 Ctrl 換成 ⌘。</p>
+  <div class="body three" style="margin-top:22px">
+    <div class="stack"><h4>編輯</h4><table class="opts keys small">
+      <tr><th><kbd>Ctrl</kbd>＋<kbd>A</kbd></th><td>全選頁面</td></tr>
+      <tr><th><kbd>Shift</kbd>＋點</th><td>選取連續的頁面</td></tr>
+      <tr><th><kbd>Delete</kbd></th><td>刪除選取的頁面</td></tr>
+      <tr><th><kbd>Esc</kbd></th><td>取消選取</td></tr>
+      <tr><th><kbd>Ctrl</kbd>＋<kbd>Z</kbd></th><td>復原</td></tr>
+      <tr><th><kbd>Ctrl</kbd>＋<kbd>Shift</kbd>＋<kbd>Z</kbd></th><td>重做</td></tr>
+    </table></div>
+    <div class="stack"><h4>檢視</h4><table class="opts keys small">
+      <tr><th><kbd>←</kbd> <kbd>→</kbd></th><td>上一頁、下一頁</td></tr>
+      <tr><th><kbd>Home</kbd> <kbd>End</kbd></th><td>第一頁、最後一頁</td></tr>
+      <tr><th><kbd>Ctrl</kbd>＋<kbd>+</kbd> / <kbd>-</kbd></th><td>放大、縮小</td></tr>
+      <tr><th><kbd>Ctrl</kbd>＋<kbd>0</kbd></th><td>恢復原本大小</td></tr>
+      <tr><th><kbd>Ctrl</kbd>＋<kbd>F</kbd></th><td>搜尋</td></tr>
+      <tr><th><kbd>Ctrl</kbd>＋<kbd>P</kbd></th><td>列印</td></tr>
+      <tr><th><kbd>Ctrl</kbd>＋<kbd>A</kbd>，<kbd>C</kbd></th><td>複製全部文字</td></tr>
+    </table></div>
+    <div class="stack"><h4>標註和表單</h4><table class="opts keys small">
+      <tr><th>方向鍵</th><td>移動選取的標註</td></tr>
+      <tr><th><kbd>Shift</kbd>＋方向鍵</th><td>移動得快一點</td></tr>
+      <tr><th><kbd>Enter</kbd></th><td>修改內容</td></tr>
+      <tr><th><kbd>Delete</kbd></th><td>刪除</td></tr>
+      <tr><th><kbd>Esc</kbd></th><td>回到「選取」</td></tr>
+      <tr><th><kbd>Shift</kbd>＋拖曳</th><td>線條對齊</td></tr>
+      <tr><th><kbd>Ctrl</kbd>＋<kbd>D</kbd></th><td>再放一個欄位</td></tr>
+      <tr><th><kbd>Tab</kbd></th><td>下一個欄位</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section class="s" data-guide="faq">
+  <h3>常見問題</h3>
+  <div class="qa">
+    <div><h4>做到一半，可以存起來下次再繼續嗎？</h4><p>不行。重新整理或關掉分頁就沒了，改過還沒下載時，電腦的瀏覽器會先問一次。請先下載，下次再把下載的檔案放進來繼續。</p></div>
+    <div><h4>為什麼搜尋不到字，也抓不出文字？</h4><p>多半是掃描檔，每一頁都是照片，裡面沒有文字。在「檢視」用滑鼠選看看，選不到字就是這種檔案。</p></div>
+    <div><h4>壓縮之後，為什麼不能選取文字了？</h4><p>「平衡」和「最小」會把頁面變成影像。要保留文字，請選「原始」。</p></div>
+    <div><h4>雙擊 PDF，卻出現確認真人的畫面？</h4><p>程式還沒有存到這台電腦。先完成確認，在「說明」看到「已經存到這台裝置」之後，再雙擊一次。</p></div>
+    <div><h4>浮水印擋住內容了？</h4><p>把「不透明度」調低，或勾選「拖曳時只調整預覽中的這一頁」，把那一頁的浮水印移開。</p></div>
+    <div><h4>合併之後，為什麼每頁大小不一樣？</h4><p>各個檔案原本的紙張就不同。加上「頁面尺寸」選 A4 就會統一。</p></div>
+    <div><h4>比較結果每一頁都有差異？</h4><p>檢查「比較時忽略」有沒有勾選「頁首、頁尾與頁碼」。</p></div>
+    <div><h4>出現錯誤訊息怎麼辦？</h4><p>訊息會留在畫面上。按「複製」會連同版本和瀏覽器資訊一起複製，貼給管理網站的人就能查。做好的修改不會受影響，可以直接再試一次。</p></div>
+  </div>
+</section>
+
+<section class="s">
+  <h3>做不到的事</h3>
+  <p class="lead">先知道這些，可以少花時間找。</p>
+  <div class="body" style="grid-template-columns:minmax(0,1fr)">
+    <table class="opts wide">
+      <tr><th>修改原有的文字</th><td>不能改 PDF 裡原本的字。請回到 Word 修改，再另存成 PDF。</td></tr>
+      <tr><th>轉成 Word 或 Excel</th><td>只能抓出文字（TXT、Markdown），版面要重新排。</td></tr>
+      <tr><th>辨識掃描檔的文字</th><td>沒有文字辨識（OCR）。掃描檔可以整理、標註和簽名，但不能搜尋、抓文字或比較。</td></tr>
+      <tr><th>塗黑個資或機密</th><td>方框不會蓋住字，裁切的內容也還在檔案裡。請用有遮蔽功能的軟體。</td></tr>
+      <tr><th>加上密碼</th><td>有密碼的檔案可以打開，但下載的檔案不會有密碼。</td></tr>
+      <tr><th>電子簽章</th><td>只能放簽名的圖片，不能用憑證簽署。已經簽過的檔案，在這裡修改後簽章會失效。</td></tr>
+      <tr><th>比較圖片和版面</th><td>只比較文字。圖片、表格線和字型的改變不會列出來。</td></tr>
+      <tr><th>自動儲存、多人一起編輯</th><td>檔案只在你的電腦處理，所以沒有雲端儲存和共同編輯。</td></tr>
+    </table>
+  </div>
+</section>
+</body>
+</html>
