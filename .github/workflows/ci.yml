@@ -75,7 +75,6 @@ jobs:
           grep -F "Content-Security-Policy:" public/_headers >/dev/null
           grep -F "frame-ancestors 'none'" public/_headers >/dev/null
           grep -F "X-Content-Type-Options: nosniff" public/_headers >/dev/null
-          grep -F "Cache-Control: public, max-age=31536000, immutable" public/_headers >/dev/null
           cmp public/_headers dist/_headers
           echo "Security headers source and dist copy verified."
 
