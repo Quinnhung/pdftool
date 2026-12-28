@@ -1,0 +1,21 @@
+{
+"base_tree": "7556ef0a6e3d01d4d37fb6c8e4687092959f1cf3",
+"tree": [
+{"path": "doc/HANDOVER.md", "mode": "100644", "type": "blob", "sha": "16e5af67c913b0d209c6cbd71dbcf39a7a616030"},
+{"path": "guide/index.html", "mode": "100644", "type": "blob", "sha": "26334fea2bd8ba325c4aed1d5e9e0c6e8dffb000"},
+{"path": "history.md", "mode": "100644", "type": "blob", "sha": "0dbe919bdc968d0abff8b17283a073dec741bf0a"},
+{"path": "js/app.js", "mode": "100644", "type": "blob", "sha": "d6f6d18f6c509623101a6a58801b24788e0df139"},
+{"path": "package-lock.json", "mode": "100644", "type": "blob", "sha": "f67717783366b79258365641cecf64224b48be64"},
+{"path": "package.json", "mode": "100644", "type": "blob", "sha": "41e9675e8828b6d7395ab8853b21721f1069a13a"},
+{"path": "public/404.html", "mode": "100644", "type": "blob", "sha": "7b57c6e263c4fa465645a58d6588a8174cdbec7f"},
+{"path": "public/_headers", "mode": "100644", "type": "blob", "sha": "6e45377c4a761e84c314fffa0505628e472384b5"},
+{"path": "scripts/check-bundle.mjs", "mode": "100644", "type": "blob", "sha": "3e37b3bd7e530eed6d919bfad80334092ff43ba4"},
+{"path": "scripts/site-files.mjs", "mode": "100644", "type": "blob", "sha": "56f9a2c559747a8b2dd5511926091cde961da26f"},
+{"path": "src/main.js", "mode": "100644", "type": "blob", "sha": "854cad5f0b600dc0c11e155b31ef040cf6eab915"},
+{"path": "src/start-over.js", "mode": "100644", "type": "blob", "sha": "6d2579fc8cf890ab764083a2fb580f9aa8acce68"},
+{"path": "src/styles.css", "mode": "100644", "type": "blob", "sha": "a17ce7d9e29173ee1e086be6cbc9449c2e38877a"},
+{"path": "tests/e2e/offline.spec.mjs", "mode": "100644", "type": "blob", "sha": "12902dcfc233df38be7e9ffb0f7a1e77ce136a17"},
+{"path": "tests/e2e/site.mjs", "mode": "100644", "type": "blob", "sha": "b802eb37969baefcee253fe845784d2577e8ec3e"},
+{"path": "vite.config.js", "mode": "100644", "type": "blob", "sha": "a4a5b1b6cd64315207b50755d2d88f326cacef0c"}
+]
+}
