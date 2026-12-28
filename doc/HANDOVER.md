@@ -2,7 +2,7 @@
 
 給之後要修改這個網站的人看，包含幾個月後的自己。最後一節〈[給接手的 AI](#12-給接手的-ai)〉是寫給 AI 讀的，人可以跳過。
 
-對應版本：V4.9.1。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
+對應版本：V4.10.0。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
 
 **要找什麼**
 
@@ -40,12 +40,12 @@
 ```
 index.html            工作台的入口（外框和標題列）
 js/                   工作台的程式，每個檔案一種功能
-src/                  入口 main.js、樣式 styles.css、顏色 tokens.css、套件的載入
+src/                  入口 main.js、樣式 styles.css、顏色 tokens.css、套件的載入、start-over.js（重新載入）
 guide/                詳細說明的網頁：index.html（內容）、guide.css、guide.js、img/（圖片）
 doc/HANDOVER.md       這份文件
 doc/manual/           簡報版手冊的原始檔（HTML、CSS）
 public/               原樣複製到網站：Service Worker、安全標頭、App 設定、圖示、手冊 PDF
-scripts/              check-bundle.mjs（建置後檢查）、manual/（拍圖片、做手冊 PDF）
+scripts/              site-files.mjs（離線要存的檔案清單）、check-bundle.mjs（建置後檢查）、manual/（拍圖片、做手冊 PDF）
 tests/                單元測試；tests/e2e/ 瀏覽器測試
 test-plan.html        人工驗收清單，內容在 src/test-plan.js
 history.md            變更歷程
@@ -94,6 +94,7 @@ state.undo/redo                                              // 整份 docs 的�
 | --- | --- |
 | `app.js` | 首頁、深色模式、「說明」、拖放檔案、切換檢視和編輯、從 Windows 開檔；其他畫面都由它按需載入 |
 | `core.js` | `state`、復原、錯誤訊息的中文化（`humanError`）、提示訊息、開啟 PDF 和密碼 |
+| `update.js` | 把網站存到使用者的裝置、「說明」裡的「檢查更新」、換成新版。搭配 `public/sw.js`，見[第 10 節](#10-部署離線與-app) |
 | `doc-state.js` | 判斷有沒有未下載的修改、執行下載 |
 | `save-file.js` | 另存新檔、檔名加「_修改」 |
 | `pdf-geometry.js` | 旋轉、鏡像、裁切框的座標換算，全站共用 |
@@ -154,10 +155,10 @@ state.undo/redo                                              // 整份 docs 的�
 
 12. 安全標頭（CSP）不允許行內 `<script>`，也不允許從其他網站載入任何東西。新的程式一定要放成檔案。
 13. 首頁只載入外框，PDF 套件和工作台按需載入。`scripts/check-bundle.mjs` 會擋下不小心變成一開始就載入的情況。
-14. `localStorage` 有時不能用（無痕視窗、公司政策），讀寫都要包在 `try/catch` 裡。目前的項目：`qpdf-theme`、`qpdf-side`、`qpdf-signs`、`qus-pdf-watermark-presets-v1`、`pdfToolTestPlan`。改名稱會讓使用者存的東西不見。
+14. `localStorage` 有時不能用（無痕視窗、公司政策），讀寫都要包在 `try/catch` 裡。目前的項目：`qpdf-theme`、`qpdf-side`、`qpdf-signs`、`qus-pdf-watermark-presets-v1`、`pdfToolTestPlan`。改名稱會讓使用者存的東西不見。`sessionStorage` 只有 `qpdf-updated`。
 15. 給使用者看的錯誤一律是中文，並說明可以怎麼做。套件丟出來的英文錯誤在 `humanError()` 統一轉換。
 16. 寬度 1023px 以下算手機和平板：加工和輸出改成從下方打開的面板，標註工具移到底部。
-17. Service Worker 不快取 `.pdf`、`.jpg`、`.png`。網站自己的圖片要用 `.webp` 或 `.svg`，離線才看得到。
+17. 網站的每個檔案都會存到使用者的裝置（約 8 MB，上限設 10 MB，`check-bundle.mjs` 會檢查）。不存的只有手冊 PDF、授權文字和驗收清單，規則在 `scripts/site-files.mjs`。加入大檔案之前先想一下要不要存。
 
 **比較**
 
@@ -193,7 +194,9 @@ npx playwright test --project=chromium      # 只跑電腦版
 npm run build && node scripts/check-bundle.mjs
 ```
 
-- 目前單元測試 89 項、瀏覽器測試 338 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
+- **離線和更新只能用建置後的網站測**，開發用的網站（`npm run dev`）不會存任何東西。`tests/e2e/offline.spec.mjs` 會自己建置兩個版本，用 `tests/e2e/site.mjs` 模擬 Cloudflare Pages，包含真人檢查的畫面。
+
+- 目前單元測試 90 項、瀏覽器測試 360 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
 - 測試用的 PDF 由 `tests/e2e/helpers.mjs` 產生，repo 裡沒有真實文件。**這個 repo 是公開的，不要放進公司文件或個人資料。**
 - CI（`.github/workflows/ci.yml`）分成 `checks`（單元測試、建置）、`e2e`（四組同時跑，最長一組約 6 分鐘）和 `build`（全部通過才會綠燈）。**看 `build` 就好。**
 - 自動測試蓋不到的（印表機、Windows 開檔、手機觸控）列在正式站的 `/test-plan`，改到相關功能時照著勾一次。
@@ -202,16 +205,15 @@ npm run build && node scripts/check-bundle.mjs
 
 1. 從最新的 `main` 建立分支。
 2. 改程式，補上或修改測試。
-3. 更新版本，只有三處：
-   - `npm version 4.9.2 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本從這裡來）
-   - `public/sw.js` 第一行的 `CACHE_NAME`
+3. 更新版本，只有兩處：
+   - `npm version 4.10.1 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
    - `history.md` 最上面加一段
 4. 畫面或功能有變：更新說明和手冊，見下一節。
 5. 執行單元測試、建置和瀏覽器測試。
 6. 開 PR，等 `build` 綠燈，合併到 `main`。Cloudflare Pages 會自動上線，通常幾分鐘。
-7. 上線後重新整理網站，按「說明」確認版本號。裝了 App 的電腦，先從桌面圖示打開一次。
+7. 上線後打開網站，按「說明」→「檢查更新」，確認換成新的版本號。**版本號一定要改**，沒有改的話，「檢查更新」會說已經是最新版。
 
-要退回上一版：在 GitHub 把那個 PR 按 Revert，再合併；或在 Cloudflare Pages 的部署清單選舊的部署，按 Rollback。
+要退回上一版：在 GitHub 把那個 PR 按 Revert，再合併；或在 Cloudflare Pages 的部署清單選舊的部署，按 Rollback。使用者的裝置會像一般更新一樣換回舊版。
 
 ## 9. 說明和使用手冊
 
@@ -238,15 +240,33 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 
 **Cloudflare Pages**：連結 GitHub repo，正式分支 `main`，建置指令 `npm run build`，輸出資料夾 `dist`。安全標頭在 `public/_headers`。
 
-**離線（`public/sw.js`）**：首頁和詳細說明先向網路要新的，沒有網路才用快取；其他檔案先用快取。每次發佈都要改 `CACHE_NAME`，舊的快取才會清掉。
+**離線優先（`public/sw.js`）**
+
+- 第一次打開網站時，把全部檔案存到使用者的裝置。之後打開首頁、詳細說明，或從 Windows 雙擊 PDF，都用存好的檔案，不連網站。開檔需要的部分會先載入，其他檔案之後才存，所以不會拖慢第一次開檔。
+- 這樣做的原因：網站前面有 Cloudflare 的真人檢查。以前打開 App 會先連網站，跳出檢查畫面時，雙擊的 PDF 就不見了。
+- 檔案清單在建置時產生（`scripts/site-files.mjs` 寫進 `dist/sw.js`），不用手動維護。每個檔案附一個內容代號，更新時只下載有變的檔案。改了 `public/_headers`，全部檔案都會重新下載，因為標頭會跟著檔案一起存。
+- 新版要**全部下載好才會換**，少一個檔案就不換，下次再從中斷的地方繼續。下載時會檢查拿到的是不是真的檔案，因為網站還沒更新完，或跳出真人檢查時，會拿到別的網頁。
+- 已經打開的視窗繼續用原本的版本，所以上一版的檔案會留到再下一次更新。
+
+**怎麼換成新版（`js/update.js`）**
+
+| 情況 | 行為 |
+| --- | --- |
+| 瀏覽器分頁 | 每次打開都問網站。還沒開始使用的頁面會自己換成新版 |
+| 裝好的 App | 按「檢查更新」才問。瀏覽器自己也會在每次打開時於背景問一次，這個關不掉；問到新版就先存好，下次打開時使用 |
+| 網站要先確認是真人 | 按「打開網站」開新視窗（網址帶 `?online`，直接連網站），完成後自動繼續 |
+| 有文件開著 | 不會重新載入，提示關掉視窗再打開 |
+
+**網址加上 `?online`** 會跳過存好的檔案，直接從網站載入。存好的版本有問題時，這是救急的方法。
 
 **裝成 App（`public/manifest.webmanifest`）**：Windows 的 Edge、Chrome 可以安裝，並從 PDF 檔的右鍵選單開啟；每開一個檔案就是一個新視窗。
 
 | 狀況 | 原因和處理 |
 | --- | --- |
-| 網站更新後，第一次雙擊 PDF 打不開 | 瀏覽器正在更新 App。先從桌面圖示打開一次就好 |
-| 裝好的 App 完全不能開 PDF | 多半是 manifest 沒有下載成功。Cloudflare 的真人檢查會擋掉沒有帶 cookie 的請求，所以 `index.html` 的 manifest 連結必須保留 `crossorigin="use-credentials"` |
-| 更新後還是舊畫面 | 重新整理兩次；還是一樣就檢查 `CACHE_NAME` 有沒有改 |
+| 雙擊 PDF 卻出現真人檢查，檔案沒有打開 | 程式還沒存到這台電腦（第一次使用、清除過瀏覽器資料，或 V4.9.1 以前的版本）。通過檢查，等「說明」顯示「已經存到這台裝置」，再雙擊一次 |
+| 裝好的 App 完全不能開 PDF | 多半是安裝時 manifest 沒有下載成功。Cloudflare 的真人檢查會擋掉沒有帶 cookie 的請求，所以 `index.html` 的 manifest 連結必須保留 `crossorigin="use-credentials"` |
+| 更新後還是舊畫面 | 按「說明」→「檢查更新」。寫著「已經是最新版」的話，檢查 `package.json` 的版本號有沒有改 |
+| 一直停在「新版沒有下載完成」 | 有檔案拿不到，或內容不對。打開瀏覽器的開發人員工具，在 Console 看是哪一個 |
 | `/guide/` 打開是 404 | 建置時少了 `vite.config.js` 的 `guide` 入口；`check-bundle.mjs` 會先擋下來 |
 
 **使用者回報錯誤**：請他在錯誤訊息上按「複製」，內容包含版本和瀏覽器。
@@ -285,8 +305,8 @@ project:
   name: Qu's PDF 工作台
   repo: Quinnhung/pdftool          # public: never commit company names, real people, real documents or secrets
   site: https://pdfs.w.yuai.us     # Cloudflare Pages, deploys main automatically (build: npm run build, output: dist)
-  version_at_writing: 4.9.1        # source of truth: package.json
-  status: feature-complete; the owner asked for no further feature work after V4.9.0
+  version_at_writing: 4.10.0       # source of truth: package.json
+  status: feature-complete; the owner wants no new PDF features (OCR etc.) after V4.9.0. Better user experience is welcome; report risks you find and let the owner decide
   owner_language: zh-TW            # reply in Traditional Chinese (Taiwan wording), short, plain, no jargon
   ui_language: zh-TW               # every string shown to users; code comments are in plain English
 
@@ -302,6 +322,7 @@ read_first:
   - doc/HANDOVER.md sections 3, 4, 5   # data flow, module map, rules
   - js/core.js                          # state, undo, openPdf/closePdf, humanError
   - js/pipeline.js                      # pages -> ops -> output; preview uses the same functions
+  - public/sw.js and js/update.js       # stored copy, updates; read section 10 first
   - js/navigation.js (header comment)   # the `places` structure
   - js/notes.js (header comment)        # the note formats and coordinate systems
   - js/forms-pdf.js (header comment)    # why fields are rebuilt at the end
@@ -317,17 +338,20 @@ invariants:                             # breaking one of these has caused a rea
   - outline, links, notes and form fields are added at the end by addNavigation(); then removeLeftovers()
   - foldRadicals() before comparing or searching text
   - localStorage only inside try/catch; keys are listed in section 5 and must not be renamed
-  - no inline scripts, no third-party hosts; site images are .webp or .svg (sw.js does not cache .png/.jpg/.pdf)
+  - no inline scripts, no third-party hosts
+  - opening a page answers from the stored files, never from the network first: the host's human check would replace the app and lose the PDF being opened
+  - a new version is stored completely or not at all; responses are checked (HTML only for pages, and only pages of this build)
+  - a window never reloads by itself once something was started in it (markUsed)
+  - the line `const VERSION = 'dev', BUILD = '', FILES = {}, PAGES = {};` in public/sw.js is replaced by the build
   - index.html keeps crossorigin="use-credentials" on the manifest link
   - manifest.webmanifest keeps launch_handler navigate-new and file_handlers; no "id" (installed apps would split)
   - home screen loads only the shell (scripts/check-bundle.mjs enforces it)
   - user-visible errors are Chinese and say what to do (humanError)
   - mobile layout switches at max-width 1023px
 
-versioning:                             # tests/guide.test.mjs fails if they disagree
+versioning:                             # tests/guide.test.mjs fails if they disagree; 檢查更新 compares this number
   - package.json + package-lock.json    # npm version X.Y.Z --no-git-tag-version
-  - public/sw.js CACHE_NAME             # qu-pdf-workspace-vX.Y.Z-sNN, NN = stage number, last used 31
-  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"
+  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 32
 
 docs_to_keep_in_step:
   - js/app.js openHelp()                # short version, must not need scrolling
@@ -341,6 +365,7 @@ verify_before_handing_over:
   - npm test
   - npm run build && node scripts/check-bundle.mjs
   - npm run test:e2e                    # about 16 min on 2 cores; CI splits it in 4
+  - for changes to public/sw.js, js/update.js or the build: tests/e2e/offline.spec.mjs (needs a build, not the dev server)
   - for output changes: open the produced PDF again with pdf.js and check positions, not only that a file came out
   - for UI changes: look at screenshots, desktop and phone, light and dark
 

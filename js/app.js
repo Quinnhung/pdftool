@@ -1,5 +1,7 @@
 import {$,state,toast,pick,humanError,checkpoint,readFiles,undo,redo,OUTPUT_DEFAULTS,setReportContext} from './core.js';
 import {icon} from './icons.js';
+import {followUpdates,markUsed,mountUpdate} from './update.js';
+import {startOver} from '../src/start-over.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
@@ -43,8 +45,8 @@ export async function render(){
     mod.mount(app,{render,addFiles,openPicker,setView});
   }catch(e){
     console.error(e);
-    app.innerHTML=`<div class="boot-error" role="alert"><b>工作台載入失敗</b><p>${humanError(e)}</p><button id="reload" class="btn btn-primary" type="button">重新整理</button></div>`;
-    $('#reload').onclick=()=>location.reload();
+    app.innerHTML=`<div class="boot-error" role="alert"><b>工作台載入失敗</b><p>${humanError(e)}</p><button id="reload" class="btn btn-primary" type="button">重新載入</button></div>`;
+    $('#reload').onclick=startOver;
   }
 }
 
@@ -106,6 +108,7 @@ export async function addFiles(files,{unread=[],read=false}={}){
     if(unread.length)toast(`無法讀取：${unread.join('、')}`,{kind:'error'});
     return;
   }
+  markUsed();
   const supported=files.filter(f=>/^(application\/pdf|image\/(jpeg|png))$/.test(f.type)),skipped=files.length-supported.length;
   if(!supported.length){toast('只支援 PDF、JPG、PNG 檔案',{kind:'error'});return}
   try{await loadPdfEngine()}catch(e){toast(humanError(e),{kind:'error'});return}
@@ -139,11 +142,12 @@ function openHelp(){
     <h3>還可以做什麼</h3>
     <ul><li><b>檢視和標註</b>：從畫面上方切換到「檢視」，可以搜尋、列印、打字、畫重點、簽名，以及填寫和製作表單。</li><li><b>比較兩份 PDF</b>：在首頁下方，列出新舊版改了哪裡。</li></ul>
     <p class="hint">檔案只在這台裝置上處理，不會上傳。</p>
-    <p class="hint">Qu's PDF 工作台 ${APP_VERSION}</p>
+    <div class="about"><p>Qu's PDF 工作台 ${APP_VERSION}</p><button type="button" class="btn btn-secondary btn-sm" data-update>檢查更新</button><p class="hint" data-update-note role="status"></p></div>
   </div><form method="dialog" class="dialog-foot"><a class="btn btn-secondary" href="./guide/" target="_blank" rel="noopener">詳細說明</a><button class="btn btn-primary">知道了</button></form>`;
   d.addEventListener('close',()=>d.remove(),{once:true});
   document.body.append(d);d.showModal();
-  d.querySelector('button').focus();
+  d.querySelector('.dialog-foot button').focus();
+  mountUpdate(d,()=>!!state.docs.length||!!comparing);
 }
 
 function readTheme(){try{const v=localStorage.getItem('qpdf-theme');if(v==='dark'||v==='light')return v==='dark'}catch{}return !!window.matchMedia?.('(prefers-color-scheme: dark)').matches}
@@ -175,6 +179,7 @@ function bindGlobalDrop(){
 function bindFileLaunch(){
   if(!('launchQueue'in window))return;
   window.launchQueue.setConsumer(async params=>{
+    if(params?.files?.length)markUsed();
     const files=[],unread=[];
     // 另存新檔 starts in the folder the PDF was opened from.
     if(params?.files?.length)import('./save-file.js').then(m=>m.setHome(params.files[0])).catch(()=>{});
@@ -201,16 +206,17 @@ function bindHistoryKeys(){
 }
 
 // Warm up in the background once the home screen is up: opening the first file is then quick,
-// and every chunk the workspace needs has been fetched (and cached by the service worker) for offline use.
+// which matters most on the first visit. Storing the whole site (js/update.js) waits until this is done.
 function preload(){
-  const go=()=>{
-    Promise.all([
-      loadWorkspace(),loadViewer(),loadSortable(),loadCompare().then(m=>m.warm()),
-      import('../src/utility-vendor.js').then(m=>m.loadJSZip()),
-      loadPdfEngine().then(()=>{const src=window.pdfjsLib?.GlobalWorkerOptions?.workerSrc;return src?fetch(src).catch(()=>{}):null})
-    ]).catch(()=>{});
-  };
-  if('requestIdleCallback'in window)requestIdleCallback(go,{timeout:2500});else setTimeout(go,1200);
+  const go=()=>Promise.all([
+    loadWorkspace(),loadViewer(),loadSortable(),loadCompare().then(m=>m.warm()),
+    import('../src/utility-vendor.js').then(m=>m.loadJSZip()),
+    loadPdfEngine().then(()=>{const src=window.pdfjsLib?.GlobalWorkerOptions?.workerSrc;return src?fetch(src).catch(()=>{}):null})
+  ]).catch(()=>{});
+  return new Promise(done=>{
+    const run=()=>go().then(done);
+    if('requestIdleCallback'in window)requestIdleCallback(run,{timeout:2500});else setTimeout(run,1200);
+  });
 }
 
 // The error bar's height, so the 加工 / 輸出 panel can stick below it.
@@ -230,4 +236,4 @@ bindGlobalDrop();
 bindFileLaunch();
 bindHistoryKeys();
 render();
-preload();
+followUpdates(preload());

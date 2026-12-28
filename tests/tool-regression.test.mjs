@@ -8,7 +8,7 @@ const readSource = name => fs.readFile(new URL(`../${name}`, import.meta.url), '
 test('the home screen loads only the shell; the workspace and PDF engines load on demand', async () => {
   const app = await readTool('app.js');
   const staticImports = [...app.matchAll(/^import .* from '([^']+)'/gm)].map(m => m[1]);
-  assert.deepEqual(staticImports.sort(), ['./core.js', './icons.js']);
+  assert.deepEqual(staticImports.sort(), ['../src/start-over.js', './core.js', './icons.js', './update.js']);
   assert.match(app, /import\('\.\/workspace\.js'\)/);
   assert.match(app, /import\('\.\.\/src\/pdf-engine\.js'\)/);
   const index = await readSource('index.html');

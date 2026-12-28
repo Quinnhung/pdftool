@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { addPdf, choose, dropFiles, exportFile, makePdfBytes, openApp, pdfInfo } from './helpers.mjs';
 
@@ -201,6 +202,23 @@ test('only PDF, JPG and PNG are accepted', async ({ page }) => {
   await expect(page.locator('#drop')).toBeVisible();
 });
 
+test('a chosen file arrives, also when the browser frees memory while the window to choose one is open', async ({ page }, testInfo) => {
+  await openApp(page);
+  const file = testInfo.outputPath('plan.pdf');
+  fs.writeFileSync(file, Buffer.from(await makePdfBytes({ pages: 2 })));
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Page.enable');
+  await devtools.send('Page.setInterceptFileChooserDialog', { enabled: true });
+  const opened = new Promise(resolve => devtools.on('Page.fileChooserOpened', resolve));
+  await page.locator('#drop').click();
+  const { backendNodeId } = await opened;
+  await devtools.send('HeapProfiler.enable');
+  for (let i = 0; i < 3; i++) await devtools.send('HeapProfiler.collectGarbage');
+  await devtools.send('DOM.setFileInputFiles', { files: [file], backendNodeId });
+  await expect(page.locator('.page')).toHaveCount(2);
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+});
+
 test('theme choice is kept after a reload', async ({ page }) => {
   await openApp(page, { engine: false });
   const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
@@ -245,11 +263,11 @@ test('no horizontal scrolling and the download button stays on screen at every t
   }
 });
 
-test('PWA manifest and service worker are available', async ({ page }) => {
-  await page.goto('/');
+// The stored copy and new versions need a built site: see offline.spec.mjs.
+test('the page can be installed as an app; the development server stores nothing', async ({ page }) => {
+  await openApp(page, { engine: false });
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', './manifest.webmanifest');
-  await expect.poll(async () => page.evaluate(async () => {
-    const registration = await navigator.serviceWorker?.getRegistration();
-    return registration?.active?.scriptURL || '';
-  })).toContain('/sw.js');
+  await page.locator('#help').click();
+  await expect(page.locator('dialog[open] .about')).toContainText(/V\d+\.\d+\.\d+/);
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 });

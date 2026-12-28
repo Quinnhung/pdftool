@@ -27,6 +27,9 @@ function pngChunk(type, data) {
   return Buffer.concat([length, body, crc]);
 }
 
+// A JPEG 2000 image, as many scanners write: 32 × 32 with the top-left quarter red.
+export const JPX_QUADRANT = 'AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAAIAAAACAAAwcHAAAAAAAPY29scgEAAAAAABAAAAHwanAyY/9P/1EALwAAAAAAIAAAACAAAAAAAAAAAAAAACAAAAAgAAAAAAAAAAAAAwcBAQcBAQcBAf9SAAwAAAABAAUEBAAB/1wAE0BASEhQSEhQSEhQSEhQSEhQ/2QAJQABQ3JlYXRlZCBieSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS40/5AACgAAAAABaQAB/5PPtAQAx9QEBy/H1AQHL4DPwAp+AFH4AYADGQMZBf9/z8AKfgBR+AGAAxkDGQX/f4DPwBp+ANB9QKAHoIji+F8HdT4cNpMJaJ4pv8/AGn4A0H1AoAegiOL4Xwd1Phw2kwlonim/gM/ALn4BcPtBwBcR/stoj5nz2M2XDGbHQsIbkl8YbmsWA90tGnHPz8AufgFw+0HAFxH+y2iPmfPYzZcMZsdCwhuSXxhuaxYD3S0acc+Az8A+fgHQ+0IAIW0ChEUmMQzFpfOQKgi/AMrSWYPPmE4PJfxFzo4k3VBZcj+y08/APn4B0PtCACFtAoRFJjEMxaXzkCoIvwDK0lmDz5hODyX8Rc6OJN1QWXI/stOAz8AyfgGwfUCAgv4OwmKOvAgNUmsXgv3voEJeuefD2wfSj4L/RF/PwDJ+AbB9QICC/g7CYo68CA1SaxeC/e+gQl6558PbB9KPgv9EX//Z';
+
 // Small RGB gradient PNG, generated here so no binary fixture has to be committed.
 export function makePngBytes(width = 32, height = 24) {
   const stride = 1 + width * 3;

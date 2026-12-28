@@ -60,8 +60,9 @@ test('manual: the printed PDF belongs to these pages, and the guide points into 
 test('one version everywhere: package.json is the source', () => {
   const { version } = JSON.parse(read('package.json')), lock = JSON.parse(read('package-lock.json'));
   assert.deepEqual([lock.version, lock.packages[''].version], [version, version]);
-  // The name of the cache changes with every release, or visitors keep old icons and fonts.
-  assert.match(read('public/sw.js'), new RegExp(`CACHE_NAME = 'qu-pdf-workspace-v${version.replaceAll('.', '\\.')}-s\\d+'`));
+  // The build writes it into the service worker (scripts/site-files.mjs).
+  assert.match(read('public/sw.js'), /^const VERSION = 'dev', BUILD = '', FILES = \{\}, PAGES = \{\};$/m);
+  assert.match(read('vite.config.js'), /writeSiteFiles\(.*__APP_VERSION__/);
   assert.match(read('history.md'), new RegExp(`^## \\d{4}-\\d{2}-\\d{2} — V${version.replaceAll('.', '\\.')} `, 'm'));
   assert.match(read('js/app.js'), /APP_VERSION=__APP_VERSION__/);
 });

@@ -114,10 +114,16 @@ export function download(blob,name){
   setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
 
+// The field stays in the page until something is chosen. Otherwise the browser may clear it away while its
+// window is open, and the chosen file never arrives.
+let picker=null;
 export function pick(multiple,accept,cb){
-  const i=document.createElement('input');
-  i.type='file';i.multiple=multiple;i.accept=accept;
-  i.onchange=()=>cb([...i.files]);
+  picker?.remove();
+  const i=picker=document.createElement('input');
+  i.type='file';i.multiple=multiple;i.accept=accept;i.hidden=true;
+  i.onchange=()=>{i.remove();cb([...i.files])};
+  i.oncancel=()=>i.remove();
+  document.body.append(i);
   i.click();
 }
 

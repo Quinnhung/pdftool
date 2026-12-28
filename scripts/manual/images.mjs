@@ -1,6 +1,7 @@
 // npm run manual:images [-- name …]    → guide/img/<name>.webp, and guide/img/shots.json (their sizes and where the rings go)
 // Every picture of the guide (guide/index.html) and the manual (doc/manual), taken from the app itself.
 import fs from 'node:fs';
+import { buildSite, serve } from '../../tests/e2e/site.mjs';
 import { openStudio, openApp, drop, choose, settle, take } from './studio.mjs';
 import { makeSamples } from './samples.mjs';
 
@@ -316,6 +317,17 @@ scene(['case-sign'], async () => {
   await drag(page, [box.x + box.width / 2, box.y + box.height / 2], [line.x + 285, line.y - 4]); await page.keyboard.press('Escape'); await tool(page, 'cur'); await settle(page, 400);
   const signed = await page.locator('.note-sign').first().boundingBox();
   await save('case-sign', page, { marks: [null, [[people[0] + 90, people[1], 0, people[3]], 'c'], [[signed.x, signed.y, signed.width, signed.height], 'tr'], ['#vwSave', 'b']] });
+});
+
+// ---------- 說明, with 檢查更新: only the built site stores itself, so this one is taken there ----------
+scene(['app-update'], async () => {
+  const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8')), dir = await buildSite(`V${version}`), site = await serve(dir);
+  try {
+    const page = await openApp(studio, { height: 640, url: site.url });
+    await page.locator('#help').click(); await page.locator('[data-update-note]').filter({ hasText: '已經存到' }).waitFor(); await settle(page, 300);
+    const about = await page.locator('.about').boundingBox(), dialog = await page.locator('dialog[open]').boundingBox();
+    await save('app-update', page, { clip: [dialog.x - 14, about.y - 34, dialog.width + 28, dialog.y + dialog.height - about.y + 33], marks: [['.about p', 'l'], ['[data-update]', 'r'], ['[data-update-note]', 'l']] });
+  } finally { await site.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 // ---------- phones ----------
