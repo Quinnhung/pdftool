@@ -120,7 +120,9 @@ test('the pipeline applies 加工 before N-up and compression, and clears docume
   const pdf = source.slice(source.indexOf("if(output.fmt==='pdf'){"), source.indexOf("if(output.fmt==='split'){"));
   const order = ['nUp(', 'compress(', 'finishPdf('].map(token => pdf.indexOf(token));
   assert.ok(order.every(i => i > 0) && order[0] < order[1] && order[1] < order[2], String(order));
-  assert.match(pdf, /if\(small\.length<bytes\.length\)bytes=small/); // compression never makes the file bigger
+  // Compression never makes the file bigger, unless the pages have to be pictures to be rid of what was cut off.
+  assert.match(pdf, /smaller=small\.length<bytes\.length/);
+  assert.match(pdf, /if\(smaller\|\|cutsOff\(ops\)\)bytes=small/);
   assert.match(source, /for\(const type of APPLY_ORDER\)/);
 });
 

@@ -2,7 +2,7 @@
 
 給之後要修改這個網站的人看，包含幾個月後的自己。最後一節〈[給接手的 AI](#12-給接手的-ai)〉是寫給 AI 讀的，人可以跳過。
 
-對應版本：V4.10.0。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
+對應版本：V4.10.1。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
 
 **要找什麼**
 
@@ -95,7 +95,8 @@ state.undo/redo                                              // 整份 docs 的�
 | `app.js` | 首頁、深色模式、「說明」、拖放檔案、切換檢視和編輯、從 Windows 開檔；其他畫面都由它按需載入 |
 | `core.js` | `state`、復原、錯誤訊息的中文化（`humanError`）、提示訊息、開啟 PDF 和密碼 |
 | `update.js` | 把網站存到使用者的裝置、「說明」裡的「檢查更新」、換成新版。搭配 `public/sw.js`，見[第 10 節](#10-部署離線與-app) |
-| `doc-state.js` | 判斷有沒有未下載的修改、執行下載 |
+| `doc-state.js` | 判斷有沒有未下載的修改、關掉視窗前的提醒、執行下載 |
+| `protection.js` | 判斷原檔有沒有密碼或數位簽章，下載前後用來提醒 |
 | `save-file.js` | 另存新檔、檔名加「_修改」 |
 | `pdf-geometry.js` | 旋轉、鏡像、裁切框的座標換算，全站共用 |
 | `icons.js` | 圖示 |
@@ -149,20 +150,21 @@ state.undo/redo                                              // 整份 docs 的�
 8. pdf-lib 複製頁面時，表單和目錄會掉，也可能把連結指到的「已刪除頁面」一起帶進來。所以最後才由 `addNavigation` 重建目錄、連結和欄位，再用 `removeLeftovers` 清掉殘留。
 9. PDF 內建的字型沒有中文字。中文頁碼和標註文字是畫成圖片，標註另外加一層看不見的文字，才能搜尋和複製。
 10. 有些 PDF 用外觀相同的「部首」字元代替一般中文字（⽉、月）。凡是比對文字，都要先經過 `foldRadicals()`。
-11. 裁切只是改變可見範圍，用「原始」輸出時內容還在檔案裡。說明裡有提醒，不要把裁切說成刪除。
+11. 裁切和頁面尺寸的「填滿紙張」只是改變可見範圍，內容還在檔案裡，頁面轉成影像才會真的去掉。所以有裁掉內容時（`cutsOff()`），壓縮後就算變大，也不能改回原始品質的版本。不要把裁切說成刪除。
+12. 下載的一定是新的檔案，原檔的密碼和數位簽章都留不住。這件事要讓使用者知道，提醒的文字在 `panel-output.js` 的 `outputNotes()` 和 `pipeline.js` 的 `runExport()`。
 
 **網頁**
 
-12. 安全標頭（CSP）不允許行內 `<script>`，也不允許從其他網站載入任何東西。新的程式一定要放成檔案。
-13. 首頁只載入外框，PDF 套件和工作台按需載入。`scripts/check-bundle.mjs` 會擋下不小心變成一開始就載入的情況。
-14. `localStorage` 有時不能用（無痕視窗、公司政策），讀寫都要包在 `try/catch` 裡。目前的項目：`qpdf-theme`、`qpdf-side`、`qpdf-signs`、`qus-pdf-watermark-presets-v1`、`pdfToolTestPlan`。改名稱會讓使用者存的東西不見。`sessionStorage` 只有 `qpdf-updated`。
-15. 給使用者看的錯誤一律是中文，並說明可以怎麼做。套件丟出來的英文錯誤在 `humanError()` 統一轉換。
-16. 寬度 1023px 以下算手機和平板：加工和輸出改成從下方打開的面板，標註工具移到底部。
-17. 網站的每個檔案都會存到使用者的裝置（約 8 MB，上限設 10 MB，`check-bundle.mjs` 會檢查）。不存的只有手冊 PDF、授權文字和驗收清單，規則在 `scripts/site-files.mjs`。加入大檔案之前先想一下要不要存。
+13. 安全標頭（CSP）不允許行內 `<script>`，也不允許從其他網站載入任何東西。新的程式一定要放成檔案。
+14. 首頁只載入外框，PDF 套件和工作台按需載入。`scripts/check-bundle.mjs` 會擋下不小心變成一開始就載入的情況。
+15. `localStorage` 有時不能用（無痕視窗、公司政策），讀寫都要包在 `try/catch` 裡。目前的項目：`qpdf-theme`、`qpdf-side`、`qpdf-signs`、`qus-pdf-watermark-presets-v1`、`pdfToolTestPlan`。改名稱會讓使用者存的東西不見。`sessionStorage` 只有 `qpdf-updated`。
+16. 給使用者看的錯誤一律是中文，並說明可以怎麼做。套件丟出來的英文錯誤在 `humanError()` 統一轉換。
+17. 寬度 1023px 以下算手機和平板：加工和輸出改成從下方打開的面板，標註工具移到底部。
+18. 網站的每個檔案都會存到使用者的裝置（約 8 MB，上限設 10 MB，`check-bundle.mjs` 會檢查）。不存的只有手冊 PDF、授權文字和驗收清單，規則在 `scripts/site-files.mjs`。加入大檔案之前先想一下要不要存。
 
 **比較**
 
-18. 忽略空白時，切詞之前要把英文字之間的空白放回去（`spaced()`），否則整句英文會被當成一個字，改一個字就整句標成不同。
+19. 忽略空白時，切詞之前要把英文字之間的空白放回去（`spaced()`），否則整句英文會被當成一個字，改一個字就整句標成不同。
 
 ## 6. 常見修改
 
@@ -196,7 +198,7 @@ npm run build && node scripts/check-bundle.mjs
 
 - **離線和更新只能用建置後的網站測**，開發用的網站（`npm run dev`）不會存任何東西。`tests/e2e/offline.spec.mjs` 會自己建置兩個版本，用 `tests/e2e/site.mjs` 模擬 Cloudflare Pages，包含真人檢查的畫面。
 
-- 目前單元測試 90 項、瀏覽器測試 360 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
+- 目前單元測試 91 項、瀏覽器測試 372 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
 - 測試用的 PDF 由 `tests/e2e/helpers.mjs` 產生，repo 裡沒有真實文件。**這個 repo 是公開的，不要放進公司文件或個人資料。**
 - CI（`.github/workflows/ci.yml`）分成 `checks`（單元測試、建置）、`e2e`（四組同時跑，最長一組約 6 分鐘）和 `build`（全部通過才會綠燈）。**看 `build` 就好。**
 - 自動測試蓋不到的（印表機、Windows 開檔、手機觸控）列在正式站的 `/test-plan`，改到相關功能時照著勾一次。
@@ -206,7 +208,7 @@ npm run build && node scripts/check-bundle.mjs
 1. 從最新的 `main` 建立分支。
 2. 改程式，補上或修改測試。
 3. 更新版本，只有兩處：
-   - `npm version 4.10.1 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
+   - `npm version 4.10.2 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
    - `history.md` 最上面加一段
 4. 畫面或功能有變：更新說明和手冊，見下一節。
 5. 執行單元測試、建置和瀏覽器測試。
@@ -289,7 +291,6 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 | 比較：認出整段搬移、合併連續的重新編號 | 目前會列成很多處。改 `compare-core.js`，單元測試已經很完整 |
 | 比較：差異報告 PDF、比較圖片和線條 | 圖片比較要先把頁面轉成影像，速度和誤判都要評估 |
 | 輸出時設定開啟密碼 | pdf-lib 不支援加密，需要另外找套件 |
-| 裁切視窗加一行「內容沒有真的刪除」的提醒 | 只改 `js/panel-ops.js` |
 | 掃描檔文字辨識（OCR） | 維持在瀏覽器處理、按需載入。先做繁體中文和英文，輸出可以搜尋的 PDF（原影像加一層看不見的文字）。候選引擎 PaddleOCR.js、Tesseract.js；模型檔有好幾 MB，要考慮下載和離線 |
 
 維護原則：先求穩定和一致，再加功能；常用、好維護的優先；不為了功能數量增加很少用、風險高的東西。
@@ -305,7 +306,7 @@ project:
   name: Qu's PDF 工作台
   repo: Quinnhung/pdftool          # public: never commit company names, real people, real documents or secrets
   site: https://pdfs.w.yuai.us     # Cloudflare Pages, deploys main automatically (build: npm run build, output: dist)
-  version_at_writing: 4.10.0       # source of truth: package.json
+  version_at_writing: 4.10.1       # source of truth: package.json
   status: feature-complete; the owner wants no new PDF features (OCR etc.) after V4.9.0. Better user experience is welcome; report risks you find and let the owner decide
   owner_language: zh-TW            # reply in Traditional Chinese (Taiwan wording), short, plain, no jargon
   ui_language: zh-TW               # every string shown to users; code comments are in plain English
@@ -336,6 +337,8 @@ invariants:                             # breaking one of these has caused a rea
   - all page coordinates go through js/pdf-geometry.js (/Rotate, CropBox, mirror)
   - pass bytes.slice() to openPdf() when the buffer is used again; closePdf() every document
   - outline, links, notes and form fields are added at the end by addNavigation(); then removeLeftovers()
+  - what 裁切 or 填滿紙張 cuts off (cutsOff() in js/ops.js) stays in a PDF until its pages are pictures; with a smaller file size never fall back to the original quality then
+  - a download is a new file and cannot keep a password or a digital signature; tell the user (js/protection.js)
   - foldRadicals() before comparing or searching text
   - localStorage only inside try/catch; keys are listed in section 5 and must not be renamed
   - no inline scripts, no third-party hosts
@@ -351,7 +354,7 @@ invariants:                             # breaking one of these has caused a rea
 
 versioning:                             # tests/guide.test.mjs fails if they disagree; 檢查更新 compares this number
   - package.json + package-lock.json    # npm version X.Y.Z --no-git-tag-version
-  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 32
+  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 33
 
 docs_to_keep_in_step:
   - js/app.js openHelp()                # short version, must not need scrolling

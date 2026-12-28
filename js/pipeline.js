@@ -1,6 +1,6 @@
 import {openPdf,closePdf} from './core.js';
 import {buildPages} from './build-pages.js';
-import {APPLY_ORDER,applyOp,opPlaces} from './ops.js';
+import {APPLY_ORDER,applyOp,cutsOff,opPlaces} from './ops.js';
 import {buildCompressedPdf} from './compress.js';
 import {cleanMetadata} from './metadata.js';
 import {splitGroups} from './split.js';
@@ -10,6 +10,7 @@ import {photoOptions} from './photo.js';
 import {addNavigation,movePlaces} from './navigation.js';
 import {addNotes,flattenAnnotations,hasNotes} from './notes-pdf.js';
 import {addForms,hasForms,lostFields} from './forms-pdf.js';
+import {protections} from './protection.js';
 
 // One document, four steps: the pages the user kept (in order) → 加工 → the chosen output.
 // The editor preview runs the very same steps on a single page.
@@ -114,6 +115,9 @@ export async function runExport(docs,output,ops,{onProgress}={}){
   if(processed.rasterPages)notes.push(`${processed.rasterPages} 頁來自無法直接讀取的檔案（例如加密），改以影像輸出`);
   let {bytes,places}=processed;
   if(await lostFields(pages))notes.push('有密碼保護的表單：填好的內容已固定在頁面上，不能再修改');
+  const had=await protections(pages);
+  if(had.locked)notes.push('下載的檔案沒有密碼保護');
+  if(had.signed&&(output.fmt==='pdf'||output.fmt==='split'))notes.push('原檔的數位簽章在這個檔案裡已經失效');
 
   if(output.fmt==='pdf'){
     if(Number(output.layout)>1){
@@ -124,9 +128,11 @@ export async function runExport(docs,output,ops,{onProgress}={}){
     }
     if(output.size!=='orig'&&SIZE_PRESETS[output.size]){
       step('壓縮中…');
-      const small=await compress(bytes,SIZE_PRESETS[output.size]);
-      if(small.length<bytes.length)bytes=small;
-      else notes.push('壓縮後沒有變小，已改給原始品質（保留文字）的版本');
+      const small=await compress(bytes,SIZE_PRESETS[output.size]),smaller=small.length<bytes.length;
+      // What was cut off must not come back with the original quality: people choose a smaller size to be
+      // rid of it (the guide and 輸出 say so).
+      if(smaller||cutsOff(ops))bytes=small;
+      if(!smaller)notes.push(cutsOff(ops)?'檔案沒有變小，但裁掉的內容已經去掉了':'壓縮後沒有變小，已改給原始品質（保留文字）的版本');
     }
     step('整理目錄、連結和標註…');
     bytes=await finishPdf(await addNavigation(bytes,places,{notes:true}),ops);

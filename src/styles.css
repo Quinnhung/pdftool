@@ -471,6 +471,7 @@ button{cursor:pointer}
 .panel-section{display:flex;flex-direction:column;gap:10px}
 .panel-title{display:flex;align-items:center;gap:8px}
 .panel-title h3{margin:0;font-size:16px;font-weight:700}
+.out-notes{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:var(--radius);background:var(--surface-muted)}.out-notes:empty{display:none}
 .chip{font-size:12px;color:var(--text-soft);background:var(--surface-sunken);border-radius:6px;padding:0 6px}
 .ws-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ws-title .chip{line-height:22px}

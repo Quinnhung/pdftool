@@ -1,7 +1,7 @@
 import {$,$$,state,toast,flat,checkpoint,esc,prunePDFCache,getPDF,undo,redo,openPdf,closePdf} from './core.js';
 import {icon} from './icons.js';
 import {renderOpsPanel} from './panel-ops.js';
-import {renderOutputPanel,FORMAT_SHORT} from './panel-output.js';
+import {renderOutputPanel,refreshNotes,FORMAT_SHORT} from './panel-output.js';
 import {keptPages,outputGroups,downloadLabel,opsApply,processPages,withMarks} from './pipeline.js';
 import {photoOptions,photoPageSize} from './photo.js';
 import {multiply} from './pdf-geometry.js';
@@ -172,7 +172,7 @@ function context(){
 }
 
 function renderPanels(){
-  const opsChanged=()=>{updateBar();refreshThumbs()};
+  const opsChanged=()=>{updateBar();refreshThumbs();refreshNotes($('#outPanel'))};
   // A task shortcut that adds 加工 opens the 加工 sheet, where the menu of 加工 is.
   if(state.pendingAddOp&&sheetMode())openSheet('ops');
   renderOpsPanel($('#opsPanel'),{context,onChange:opsChanged,applies:opsApply(state.output.fmt)});

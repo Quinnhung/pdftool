@@ -1,6 +1,8 @@
 import {state,esc} from './core.js';
 import {icon} from './icons.js';
-import {outputGroups} from './pipeline.js';
+import {keptPages,outputGroups} from './pipeline.js';
+import {cutsOff} from './ops.js';
+import {protections} from './protection.js';
 import {PHOTO_PAGES,PHOTO_SIZES} from './photo.js';
 
 // 輸出: pick one format, then its few options. Advanced options stay folded away.
@@ -69,12 +71,30 @@ function photoHtml(o){
   </fieldset>`;
 }
 
+// What to know before downloading: what the files had and the result will not, and what is still in it.
+export function outputNotes(o,ops,had={}){
+  const out=[],cut=cutsOff(ops);
+  if(had.locked)out.push('原檔有密碼保護，下載的檔案沒有。');
+  if(had.signed&&(o.fmt==='pdf'||o.fmt==='split'))out.push('原檔有數位簽章。下載的檔案裡，簽章會失效，只剩下圖樣。需要有效的簽章時，請用原檔。');
+  if(cut&&o.fmt==='pdf'&&o.size==='orig')out.push('裁掉的內容還在檔案裡。要真的去掉，請把「檔案大小」改成「平衡」或「最小」。');
+  if(cut&&o.fmt==='split')out.push('裁掉的內容還在檔案裡。要真的去掉，請先用「平衡」或「最小」輸出成一個 PDF，再拿它來拆分。');
+  return out;
+}
+export async function refreshNotes(box){
+  const had=await protections(keptPages(state.docs)),el=box?.querySelector('#outNotes');
+  if(!el)return;
+  const html=outputNotes(state.output,state.ops,had).map(t=>`<p class="hint hint-warn">${t}</p>`).join('');
+  if(el.innerHTML!==html)el.innerHTML=html;
+}
+
 export function renderOutputPanel(box,{keptCount,onChange,hasPhotos=()=>false}){
   const o=state.output;
   box.innerHTML=`<div class="panel-title"><h3 id="outTitle">輸出</h3></div>
+    <div id="outNotes" class="out-notes"></div>
     <fieldset class="formats"><legend class="vh">輸出格式</legend>${FORMATS.map(([v,name,desc,ic])=>`<label class="fmt"><input class="vh" type="radio" name="fmt" value="${v}"${o.fmt===v?' checked':''}><span class="fmt-icon">${icon(ic)}</span><span class="fmt-text"><b>${name}</b><small>${desc}</small></span></label>`).join('')}</fieldset>
     <div id="outOptions" class="panel-section">${optionsHtml(o,keptCount())}${hasPhotos()?photoHtml(o):''}</div>`;
-  const rerenderOptions=()=>{const keepOpen=box.querySelector('details.adv')?.open;box.querySelector('#outOptions').innerHTML=optionsHtml(o,keptCount())+(hasPhotos()?photoHtml(o):'');const d=box.querySelector('details.adv');if(d&&keepOpen)d.open=true};
+  const rerenderOptions=()=>{const keepOpen=box.querySelector('details.adv')?.open;box.querySelector('#outOptions').innerHTML=optionsHtml(o,keptCount())+(hasPhotos()?photoHtml(o):'');const d=box.querySelector('details.adv');if(d&&keepOpen)d.open=true;refreshNotes(box)};
+  refreshNotes(box);
   const num=(v,min,max,d)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.min(max,Math.max(min,n)):d};
   box.onchange=e=>{
     const t=e.target;

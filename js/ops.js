@@ -69,6 +69,13 @@ export function opProblem(type,s){
   return '';
 }
 
+// Does the 加工 take something off the edges of the pages? In a PDF that part only goes out of sight. It is
+// really gone once the pages are pictures (see pipeline.js).
+export function cutsOff(ops){
+  const {crop,size}=ops||{};
+  return !!crop?.on&&['top','right','bottom','left'].some(k=>Number(crop.settings[k])>0)||!!size?.on&&size.settings.mode==='cover';
+}
+
 // Where the pages are after the op (see navigation.js); only 裁切 and 頁面尺寸 move anything.
 // Used on the whole output, one page to a sheet.
 export function opPlaces(type,places,s,ids){
