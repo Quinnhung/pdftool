@@ -34,19 +34,22 @@ test('PWA manifest and service worker wiring are present', async () => {
   assert.match(update, /window\.open\('\.\/\?online'\)/);
 });
 
-test('the build lists every file the site needs, and the page each script belongs to', async t => {
+test('the build puts every file the site needs on the list, and the pages themselves with their headers', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'site-'));
   t.after(() => fs.rm(dir, { recursive: true }));
   const put = async (name, text) => { await fs.mkdir(path.dirname(path.join(dir, name)), { recursive: true }); await fs.writeFile(path.join(dir, name), text); };
   await put('index.html', '<script type="module" crossorigin src="./assets/main-1.js"></script>');
   await put('guide/index.html', '<script src="./theme.js"></script><script type="module" crossorigin src="../assets/guide-1.js"></script>');
   for (const name of ['assets/main-1.js', 'assets/guide-1.js', 'guide/theme.js', 'pdfjs/wasm/a.wasm', 'pdfjs/wasm/LICENSE_A', 'guide/manual.pdf', 'test-plan.html', '_headers', '.vite/manifest.json']) await put(name, name);
+  await put('_headers', '# Comment\n/*\n  Content-Security-Policy: default-src \'self\'; img-src data: blob:\n  X-Content-Type-Options: nosniff\n\n/assets/*\n  Cache-Control: immutable\n');
   await put('sw.js', await readSource('public/sw.js'));
   writeSiteFiles(dir, 'V1.2.3');
-  const { files, pages, build } = siteFiles(dir), sw = await fs.readFile(path.join(dir, 'sw.js'), 'utf8');
+  const { files, pages, headers, build } = siteFiles(dir), sw = await fs.readFile(path.join(dir, 'sw.js'), 'utf8');
   assert.deepEqual(Object.keys(files).sort(), ['./', './assets/guide-1.js', './assets/main-1.js', './guide/', './guide/theme.js', './pdfjs/wasm/a.wasm']);
-  assert.deepEqual(pages, { './': 'assets/main-1.js', './guide/': 'assets/guide-1.js' });
-  assert.ok(sw.includes(`const VERSION = "V1.2.3", BUILD = '${build}', FILES = ${JSON.stringify(files)}, PAGES = ${JSON.stringify(pages)};`));
+  assert.deepEqual(Object.keys(pages), ['./guide/', './']);
+  assert.match(pages['./guide/'], /assets\/guide-1\.js/);
+  assert.deepEqual(headers, { 'Content-Security-Policy': "default-src 'self'; img-src data: blob:", 'X-Content-Type-Options': 'nosniff' });
+  assert.ok(sw.includes(`const VERSION = "V1.2.3", BUILD = '${build}', FILES = ${JSON.stringify(files)}, PAGES = ${JSON.stringify(pages)}, HEADERS = ${JSON.stringify(headers)};`));
   // The mark changes with the contents, so visitors load only what changed.
   await put('pdfjs/wasm/a.wasm', 'new');
   const later = siteFiles(dir);

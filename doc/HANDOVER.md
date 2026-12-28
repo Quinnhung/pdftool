@@ -2,7 +2,7 @@
 
 給之後要修改這個網站的人看，包含幾個月後的自己。最後一節〈[給接手的 AI](#12-給接手的-ai)〉是寫給 AI 讀的，人可以跳過。
 
-對應版本：V4.10.1。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
+對應版本：V4.10.2。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
 
 **要找什麼**
 
@@ -196,9 +196,9 @@ npx playwright test --project=chromium      # 只跑電腦版
 npm run build && node scripts/check-bundle.mjs
 ```
 
-- **離線和更新只能用建置後的網站測**，開發用的網站（`npm run dev`）不會存任何東西。`tests/e2e/offline.spec.mjs` 會自己建置兩個版本，用 `tests/e2e/site.mjs` 模擬 Cloudflare Pages，包含真人檢查的畫面。
+- **離線和更新只能用建置後的網站測**，開發用的網站（`npm run dev`）不會存任何東西。`tests/e2e/offline.spec.mjs` 會自己建置兩個版本，用 `tests/e2e/site.mjs` 模擬 Cloudflare Pages，包含真人檢查的畫面。真人檢查有兩種模擬：全部擋，或只擋網頁（正式站比較像後者）。
 
-- 目前單元測試 91 項、瀏覽器測試 372 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
+- 目前單元測試 91 項、瀏覽器測試 376 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
 - 測試用的 PDF 由 `tests/e2e/helpers.mjs` 產生，repo 裡沒有真實文件。**這個 repo 是公開的，不要放進公司文件或個人資料。**
 - CI（`.github/workflows/ci.yml`）分成 `checks`（單元測試、建置）、`e2e`（四組同時跑，最長一組約 6 分鐘）和 `build`（全部通過才會綠燈）。**看 `build` 就好。**
 - 自動測試蓋不到的（印表機、Windows 開檔、手機觸控）列在正式站的 `/test-plan`，改到相關功能時照著勾一次。
@@ -208,7 +208,7 @@ npm run build && node scripts/check-bundle.mjs
 1. 從最新的 `main` 建立分支。
 2. 改程式，補上或修改測試。
 3. 更新版本，只有兩處：
-   - `npm version 4.10.2 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
+   - `npm version 4.10.3 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
    - `history.md` 最上面加一段
 4. 畫面或功能有變：更新說明和手冊，見下一節。
 5. 執行單元測試、建置和瀏覽器測試。
@@ -247,7 +247,9 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 - 第一次打開網站時，把全部檔案存到使用者的裝置。之後打開首頁、詳細說明，或從 Windows 雙擊 PDF，都用存好的檔案，不連網站。開檔需要的部分會先載入，其他檔案之後才存，所以不會拖慢第一次開檔。
 - 這樣做的原因：網站前面有 Cloudflare 的真人檢查。以前打開 App 會先連網站，跳出檢查畫面時，雙擊的 PDF 就不見了。
 - 檔案清單在建置時產生（`scripts/site-files.mjs` 寫進 `dist/sw.js`），不用手動維護。每個檔案附一個內容代號，更新時只下載有變的檔案。改了 `public/_headers`，全部檔案都會重新下載，因為標頭會跟著檔案一起存。
-- 新版要**全部下載好才會換**，少一個檔案就不換，下次再從中斷的地方繼續。下載時會檢查拿到的是不是真的檔案，因為網站還沒更新完，或跳出真人檢查時，會拿到別的網頁。
+- **首頁和詳細說明的內容也寫在 `dist/sw.js` 裡，更新時不另外下載網頁。** Cloudflare 的真人檢查預設不管程式、樣式和圖片這類靜態檔，只擋網頁等其他檔案；通過一次的有效時間預設 30 分鐘。App 整天離線，上次的確認早就過期。V4.10.0 更新到 V4.10.1 失敗，從模擬推論就是這個原因。字型、`wasm`、`manifest.webmanifest` 也可能被擋，不過很少改到。
+- 新版要**全部下載好才會換**，少一個檔案就不換，下次再從中斷的地方繼續。下載時會檢查拿到的是不是真的檔案，因為網站還沒更新完，或跳出真人檢查時，會拿到別的網頁。拿錯時會換一個網址（加上 `?` 和建置代號）再試一次，避開半路上留著的錯誤回應。
+- 不用的回應一定要 `cancel()`。Chrome 安裝新版時同時只允許 3 個請求，沒讀完的回應會一直佔著名額，佔滿就全部卡住，5 分鐘後才放棄。
 - 已經打開的視窗繼續用原本的版本，所以上一版的檔案會留到再下一次更新。
 
 **怎麼換成新版（`js/update.js`）**
@@ -256,7 +258,7 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 | --- | --- |
 | 瀏覽器分頁 | 每次打開都問網站。還沒開始使用的頁面會自己換成新版 |
 | 裝好的 App | 按「檢查更新」才問。瀏覽器自己也會在每次打開時於背景問一次，這個關不掉；問到新版就先存好，下次打開時使用 |
-| 網站要先確認是真人 | 按「打開網站」開新視窗（網址帶 `?online`，直接連網站），完成後自動繼續 |
+| 網站要先確認是真人，或有檔案被擋 | 按「打開網站」開新視窗（網址帶 `?online`，直接連網站），完成後自動繼續 |
 | 有文件開著 | 不會重新載入，提示關掉視窗再打開 |
 
 **網址加上 `?online`** 會跳過存好的檔案，直接從網站載入。存好的版本有問題時，這是救急的方法。
@@ -268,7 +270,7 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 | 雙擊 PDF 卻出現真人檢查，檔案沒有打開 | 程式還沒存到這台電腦（第一次使用、清除過瀏覽器資料，或 V4.9.1 以前的版本）。通過檢查，等「說明」顯示「已經存到這台裝置」，再雙擊一次 |
 | 裝好的 App 完全不能開 PDF | 多半是安裝時 manifest 沒有下載成功。Cloudflare 的真人檢查會擋掉沒有帶 cookie 的請求，所以 `index.html` 的 manifest 連結必須保留 `crossorigin="use-credentials"` |
 | 更新後還是舊畫面 | 按「說明」→「檢查更新」。寫著「已經是最新版」的話，檢查 `package.json` 的版本號有沒有改 |
-| 一直停在「新版沒有下載完成」 | 有檔案拿不到，或內容不對。打開瀏覽器的開發人員工具，在 Console 看是哪一個 |
+| 出現「新版沒有下載完成」 | 括號裡是拿不到的檔案。`200` 表示拿到的是網頁，通常是網站還沒更新完；`403` 表示被網站擋住。請使用者用安裝 App 的瀏覽器打開 `?online` 一次，等「說明」顯示「已經存到這台裝置」，再打開 App。V4.10.0 和 V4.10.1 沒有括號，處理方式相同 |
 | `/guide/` 打開是 404 | 建置時少了 `vite.config.js` 的 `guide` 入口；`check-bundle.mjs` 會先擋下來 |
 
 **使用者回報錯誤**：請他在錯誤訊息上按「複製」，內容包含版本和瀏覽器。
@@ -306,7 +308,7 @@ project:
   name: Qu's PDF 工作台
   repo: Quinnhung/pdftool          # public: never commit company names, real people, real documents or secrets
   site: https://pdfs.w.yuai.us     # Cloudflare Pages, deploys main automatically (build: npm run build, output: dist)
-  version_at_writing: 4.10.1       # source of truth: package.json
+  version_at_writing: 4.10.2       # source of truth: package.json
   status: feature-complete; the owner wants no new PDF features (OCR etc.) after V4.9.0. Better user experience is welcome; report risks you find and let the owner decide
   owner_language: zh-TW            # reply in Traditional Chinese (Taiwan wording), short, plain, no jargon
   ui_language: zh-TW               # every string shown to users; code comments are in plain English
@@ -343,9 +345,12 @@ invariants:                             # breaking one of these has caused a rea
   - localStorage only inside try/catch; keys are listed in section 5 and must not be renamed
   - no inline scripts, no third-party hosts
   - opening a page answers from the stored files, never from the network first: the host's human check would replace the app and lose the PDF being opened
-  - a new version is stored completely or not at all; responses are checked (HTML only for pages, and only pages of this build)
+  - a new version is stored completely or not at all; every response is checked, and HTML is always a wrong answer
+  - storing a version never downloads a page: the build writes the pages into sw.js (PAGES), because the host lets static files through but stops pages
+  - in the install event, cancel the body of every response that is not used (Chrome allows 3 requests at a time there; unread ones block the rest)
+  - the messages between public/sw.js and js/update.js ('version', {stored}, {failed, check}) are read by windows of other versions; do not change them
   - a window never reloads by itself once something was started in it (markUsed)
-  - the line `const VERSION = 'dev', BUILD = '', FILES = {}, PAGES = {};` in public/sw.js is replaced by the build
+  - the line `const VERSION = 'dev', BUILD = '', FILES = {}, PAGES = {}, HEADERS = {};` in public/sw.js is replaced by the build
   - index.html keeps crossorigin="use-credentials" on the manifest link
   - manifest.webmanifest keeps launch_handler navigate-new and file_handlers; no "id" (installed apps would split)
   - home screen loads only the shell (scripts/check-bundle.mjs enforces it)
@@ -354,7 +359,7 @@ invariants:                             # breaking one of these has caused a rea
 
 versioning:                             # tests/guide.test.mjs fails if they disagree; 檢查更新 compares this number
   - package.json + package-lock.json    # npm version X.Y.Z --no-git-tag-version
-  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 33
+  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 34
 
 docs_to_keep_in_step:
   - js/app.js openHelp()                # short version, must not need scrolling
@@ -368,7 +373,7 @@ verify_before_handing_over:
   - npm test
   - npm run build && node scripts/check-bundle.mjs
   - npm run test:e2e                    # about 16 min on 2 cores; CI splits it in 4
-  - for changes to public/sw.js, js/update.js or the build: tests/e2e/offline.spec.mjs (needs a build, not the dev server)
+  - for changes to public/sw.js, js/update.js or the build: tests/e2e/offline.spec.mjs (needs a build, not the dev server); also update from a build of the version that is live now, with a host that stops pages only (site.askForProof('pages'))
   - for output changes: open the produced PDF again with pdf.js and check positions, not only that a file came out
   - for UI changes: look at screenshots, desktop and phone, light and dark
 

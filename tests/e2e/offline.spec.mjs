@@ -1,6 +1,9 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { addPdf, dropFiles, JPX_QUADRANT, makePdfBytes, plainDownloads } from './helpers.mjs';
+import { writeSiteFiles } from '../../scripts/site-files.mjs';
 import { buildSite, serve } from './site.mjs';
 
 // The site stored on the visitor's computer, and how it gets a new version (public/sw.js, js/update.js).
@@ -113,10 +116,10 @@ test('a page nobody has used yet moves to a new version by itself; one in use st
   await addPdf(page, { pages: 2 });
   await stored(page, NEXT);
   await expect(page.locator('.page')).toHaveCount(2);
-  // Only what changed was loaded again.
+  // Only what changed was loaded again. The pages come with sw.js.
   const loaded = new Set(site.requests());
-  expect(loaded.has('/')).toBe(true);
-  expect([...loaded].filter(url => url.startsWith('/pdfjs/') || url.endsWith('.webp'))).toEqual([]);
+  expect(loaded.has(`/${scriptOf(next)}`)).toBe(true);
+  expect([...loaded].filter(url => url.startsWith('/pdfjs/') || url.endsWith('.webp') || url.endsWith('/'))).toEqual([]);
   await page.locator('#help').click();
   await expect(note(page)).toContainText(`新版 ${NEXT} 已經下載好。存好手上的檔案`);
   await page.getByRole('button', { name: '知道了' }).click();
@@ -186,13 +189,54 @@ test('檢查更新 when the site wants a check first: one window to confirm, the
   site.publish(next);
   site.askForProof();
   await askForUpdate(page);
-  await expect(note(page)).toHaveText('網站要先確認你是真人，才能檢查更新。');
+  await expect(note(page)).toHaveText('網站要先確認你是真人，才能更新。');
   const [confirm] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: '打開網站' }).click()]);
   await expect(confirm).toHaveTitle('Just a moment...');
   await expect(note(page)).toContainText(`新版 ${NEXT} 已經下載好`, { timeout: 20_000 });
   await expect(page.locator('.vw-page')).toHaveCount(2);
   // The window has nothing left to do. Where the browser does not let it close, it says so.
   if (!confirm.isClosed()) await expect(confirm.locator('#statusText')).toHaveText('已經連上網站，可以關掉這個視窗。');
+});
+
+test('檢查更新 long after the last proof of being human: the files are let through, the pages come along with sw.js', async ({ page }) => {
+  await asApp(page);
+  await firstVisit(page);
+  // One of the files was asked for too early, and the wrong answer is still kept somewhere on the way.
+  site.publish(next, { [`/assets/${fs.readdirSync(`${next}/assets`).find(name => /^workspace-.+\.js$/.test(name))}`]: 'kept' });
+  site.askForProof('pages');
+  await askForUpdate(page);
+  await expect(note(page)).toHaveText(`新版 ${NEXT} 已經下載好。`, { timeout: 20_000 });
+  await page.getByRole('button', { name: '換成新版' }).click();
+  await expect(page.locator('#statusText')).toHaveText(`已經換成新版 ${NEXT}`);
+  expect(await running(page)).toBe(NEXT);
+  await openInApp(page, 2);
+  // The pages are the ones of the site, with the same security headers.
+  for (const [address, file] of [['', 'index.html'], ['guide/', 'guide/index.html']]) {
+    const answer = await page.evaluate(async url => { const r = await fetch(url); return [await r.text(), r.headers.get('content-security-policy')]; }, site.url + address);
+    expect(answer).toEqual([fs.readFileSync(`${next}/${file}`, 'utf8'), /Content-Security-Policy: (.*)/.exec(fs.readFileSync(`${next}/_headers`, 'utf8'))[1]]);
+  }
+});
+
+test('檢查更新 when some files are held back: it does not get stuck, and one window to confirm is enough', async ({ page }) => {
+  // New headers belong to every file, so everything is loaded again, also what the site does not let through.
+  const all = fs.mkdtempSync(path.join(os.tmpdir(), 'qu-pdf-site-'));
+  fs.cpSync(next, all, { recursive: true });
+  fs.appendFileSync(`${all}/_headers`, '\n# changed\n');
+  fs.copyFileSync('public/sw.js', `${all}/sw.js`);
+  writeSiteFiles(all, 'V99.1.0');
+  await asApp(page);
+  await firstVisit(page);
+  // One file stays out of reach even then. The message names it, instead of asking to confirm again and again.
+  site.publish(all, { '/pdfjs/cmaps/UniCNS-UCS2-H.bcmap': 'forbidden' });
+  site.askForProof('pages');
+  await askForUpdate(page);
+  await expect(note(page)).toHaveText('網站要先確認你是真人，才能更新。', { timeout: 20_000 });
+  await page.getByRole('button', { name: '打開網站' }).click();
+  await expect(note(page)).toHaveText('新版沒有下載完成，現在的版本可以繼續用。（403 ./pdfjs/cmaps/UniCNS-UCS2-H.bcmap）', { timeout: 20_000 });
+  site.publish(all);
+  await page.getByRole('button', { name: '再試一次' }).click();
+  await expect(note(page)).toHaveText('新版 V99.1.0 已經下載好。', { timeout: 20_000 });
+  fs.rmSync(all, { recursive: true });
 });
 
 test('檢查更新 without a network, and when the new version is only half there', async ({ page, context }) => {
@@ -212,7 +256,8 @@ test('檢查更新 without a network, and when the new version is only half ther
   site.publish(next, { [`/assets/${late}`]: 'missing' });
   site.requests();
   await button(page).click();
-  await expect(note(page)).toHaveText('新版沒有下載完成。現在的版本可以繼續用。', { timeout: 20_000 });
+  await expect(note(page)).toHaveText(`新版沒有下載完成，現在的版本可以繼續用。（200 ./assets/${late}）`, { timeout: 20_000 });
+  expect(await page.locator('dialog[open]').evaluate(d => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(0);
   await page.reload();
   expect(await running(page)).toBe(NOW);
   // Complete now. What was loaded the first time is not loaded again.
@@ -220,7 +265,7 @@ test('檢查更新 without a network, and when the new version is only half ther
   const before = site.requests();
   await askForUpdate(page);
   await expect(note(page)).toHaveText(`新版 ${NEXT} 已經下載好。`, { timeout: 20_000 });
-  expect(site.requests().filter(url => before.includes(url) && !url.endsWith(late) && url !== '/sw.js')).toEqual([]);
+  expect(site.requests().filter(url => before.includes(url) && !url.includes(late) && url !== '/sw.js')).toEqual([]);
 });
 
 test('a damaged copy can be loaded again', async ({ page, context }) => {

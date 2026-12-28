@@ -81,10 +81,11 @@ const pictures = [...guide.matchAll(/<img src="\.\.\/(assets\/[^"]+)"/g)].map(([
 const lost = [...pictures, 'guide/theme.js', 'guide/pdf-workspace-manual.pdf'].filter((file) => !fs.existsSync(path.join(distDir, file)));
 if (pictures.length < 20 || lost.length) throw new Error(`Guide not complete: ${pictures.length} pictures, missing ${lost.join(', ') || 'none'}`);
 
-// What a visitor stores (public/sw.js): the version, and exactly the files of this build.
+// What a visitor stores (public/sw.js): the version, and exactly the files and pages of this build.
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const worker = fs.readFileSync(path.join(distDir, 'sw.js'), 'utf8'), stored = siteFiles(distDir), storedUrls = Object.keys(stored.files);
-if (!worker.includes(`const VERSION = "V${version}", BUILD = '${stored.build}', FILES = ${JSON.stringify(stored.files)}`)) throw new Error('dist/sw.js does not list the files of this build');
+if (!worker.includes(`const VERSION = "V${version}", BUILD = '${stored.build}', FILES = ${JSON.stringify(stored.files)}, PAGES = ${JSON.stringify(stored.pages)}, HEADERS = ${JSON.stringify(stored.headers)};`)) throw new Error('dist/sw.js does not hold the files of this build');
+if (!/default-src 'self'/.test(stored.headers['Content-Security-Policy'])) throw new Error('The stored pages have no security headers');
 for (const needed of ['./', './guide/', './manifest.webmanifest', './pdfjs/wasm/openjpeg.wasm', './pdfjs/wasm/jbig2.wasm', './pdfjs/cmaps/UniCNS-UCS2-H.bcmap', './pdfjs/standard_fonts/FoxitFixed.pfb']) {
   if (!(needed in stored.files)) throw new Error(`Not stored for use without a network: ${needed}`);
 }
