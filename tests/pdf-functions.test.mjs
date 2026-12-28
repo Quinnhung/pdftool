@@ -5,8 +5,9 @@ import { parseSplitGroup, splitGroups } from '../js/split.js';
 import { PAGE_NUMBER_FORMATS, isStandardFontText, labelPosition, pageNumberText } from '../js/pagenum.js';
 import { WATERMARK_DEFAULTS, deletePreset, pagePosCount, presetToSettings, readPresets, savePreset, watermarkCenter, watermarkPoint } from '../js/watermark.js';
 import { MM, cropRectsFromMargins, dragRect, drawRect, fitRatio, marginsToRect, ratioValue, rectToMargins } from '../js/crop.js';
-import { APPLY_ORDER, OP_DEFAULTS, newOp, opProblem, opSummary, scopeIndices, scopeText } from '../js/ops.js';
+import { APPLY_ORDER, OP_DEFAULTS, cutsOff, newOp, opProblem, opSummary, scopeIndices, scopeText } from '../js/ops.js';
 import { downloadLabel, keptPages, opsApply, outputGroups, outputName } from '../js/pipeline.js';
+import { outputNotes } from '../js/panel-output.js';
 
 const store = new Map();
 globalThis.localStorage = {
@@ -175,4 +176,23 @@ test('outputs: kept pages, download labels, file names and which outputs take �
   assert.equal(downloadLabel({ fmt: 'text', textFmt: 'md' }), '下載 Markdown');
   assert.equal(downloadLabel({ fmt: 'embed' }), '下載內嵌圖片（ZIP）');
   assert.deepEqual(['pdf', 'split', 'image', 'text', 'embed'].map(opsApply), [true, true, true, false, false]);
+});
+
+test('輸出 says what a download will not have, and what is still in it', () => {
+  const crop = newOp('crop'), cover = newOp('size'), none = newOp('crop');
+  cover.settings.mode = 'cover';
+  Object.assign(none.settings, { top: 0, right: 0, bottom: 0, left: 0 });
+  // Only 裁切 with a margin and 填滿紙張 take something away, and only while they are on.
+  assert.deepEqual([{}, undefined, { crop }, { size: cover }, { crop: none }, { size: newOp('size') }, { crop: { ...crop, on: false } }, { watermark: newOp('watermark') }].map(cutsOff),
+    [false, false, true, true, false, false, false, false]);
+  const pdf = { fmt: 'pdf', size: 'orig' }, split = { fmt: 'split' }, image = { fmt: 'image' };
+  assert.deepEqual(outputNotes(pdf, {}, {}), []);
+  assert.match(outputNotes(pdf, { crop }).join(), /還在檔案裡.*「平衡」或「最小」/);
+  assert.deepEqual(outputNotes({ ...pdf, size: 'mid' }, { crop }), []); // the pages are pictures then
+  assert.deepEqual(outputNotes(image, { crop }), []);
+  assert.match(outputNotes(split, { crop }).join(), /輸出成一個 PDF，再拿它來拆分/); // there is no 檔案大小 to choose
+  // No format keeps a password. A picture or a text has no signature that could look valid.
+  for (const o of [pdf, split, image]) assert.match(outputNotes(o, {}, { locked: true }).join(), /密碼保護，下載的檔案沒有/);
+  assert.deepEqual([pdf, split, image].map(o => outputNotes(o, {}, { signed: true }).length), [1, 1, 0]);
+  assert.equal(outputNotes(pdf, { crop }, { locked: true, signed: true }).length, 3);
 });

@@ -28,15 +28,26 @@ export function lookKey({photos=false}={}){
 function contentKey(){
   return JSON.stringify([state.output,state.docs.map(d=>d.pages.map(p=>[p.id,p.rotation||0,p.mirror||'none',p.keep,notesStamp(p)])),activeOps().map(t=>[t,sig(state.ops[t].settings)])]);
 }
-// Every page of every file, in its own order and untouched, no 標註, nothing filled in and no 加工: nothing to download yet.
+// Every page of every file, in its own order and untouched, no 標註, nothing filled in and no 加工, and the
+// files in the order they were added: nothing to download yet.
+const added=d=>Number(d.pages[0]?.id.slice(1));
 function untouched(){
-  return !activeOps().length&&state.docs.every(d=>d.pages.length===d.count&&d.pages.every((p,i)=>
+  return !activeOps().length&&state.docs.every((d,k)=>(!k||added(d)>added(state.docs[k-1]))&&d.pages.length===d.count&&d.pages.every((p,i)=>
     p.file===d.file&&p.sourceIndex===i&&p.keep&&!p.notes?.length&&!p.fill&&!p.mine&&!(p.rotation%360)&&(!p.mirror||p.mirror==='none')));
 }
 export const hasUnsavedChanges=()=>!!state.docs.length&&!untouched()&&state.savedKey!==contentKey();
 
 let exporting=false;
 export const isExporting=()=>exporting;
+
+// Closing the window, or loading the page again, asks first while something would be lost: changes that
+// were not downloaded, files put together in 編輯, a download that is still being made, or text that is
+// being typed on the page. The words of the question are the browser's own.
+const typing=()=>[...document.querySelectorAll('.note-typing textarea,.note-card :is(textarea,input)')].some(t=>t.value.trim()!==t.defaultValue.trim());
+const together=()=>state.view==='edit'&&state.docs.length>1&&state.savedKey!==contentKey();
+const wouldBeLost=()=>!!state.docs.length&&(exporting||hasUnsavedChanges()||together()||typing());
+globalThis.addEventListener?.('beforeunload',e=>{if(wouldBeLost()){e.preventDefault();e.returnValue=true}}); // returnValue: Edge and Chrome before 119
+
 // Produce the chosen output and download it. Problems are shown as a message.
 export async function exportDocument({onProgress,onStart}={}){
   if(exporting)return;

@@ -144,11 +144,13 @@ function presetsHtml(){
   </div></details>`;
 }
 
+// See cutsOff in ops.js.
+const CUT_NOTE='<p class="hint hint-warn">裁掉的部分只是看不到，內容還在檔案裡。要真的去掉，請在「輸出」把「檔案大小」選「平衡」或「最小」。</p>';
 function sizeHtml(s){
   return `<fieldset class="field"><legend>紙張</legend>${seg('paper',Object.keys(PAPER).map(k=>[k,k]),s.paper)}</fieldset>
     <fieldset class="field"><legend>方向</legend>${seg('orientation',[['auto','跟著頁面'],['portrait','直向'],['landscape','橫向']],s.orientation)}</fieldset>
     <fieldset class="field"><legend>放進紙張的方式</legend>${seg('mode',[['contain','完整放入'],['cover','填滿紙張']],s.mode)}
-      <p class="hint">${s.mode==='cover'?'填滿紙張：不留白，但超出紙張的邊緣會被裁掉。':'完整放入：內容不裁切；比例不同時，上下或左右會留白。'}</p></fieldset>`;
+      <p class="hint">${s.mode==='cover'?'填滿紙張：不留白，但超出紙張的邊緣會被裁掉。':'完整放入：內容不裁切；比例不同時，上下或左右會留白。'}</p>${s.mode==='cover'?CUT_NOTE:''}</fieldset>`;
 }
 
 function cropHtml(s,ui){
@@ -156,7 +158,8 @@ function cropHtml(s,ui){
     <div class="field-row">${num('top',s.top,{min:0,max:500,step:0.1,unit:'mm',text:'上'})}${num('bottom',s.bottom,{min:0,max:500,step:0.1,unit:'mm',text:'下'})}${num('left',s.left,{min:0,max:500,step:0.1,unit:'mm',text:'左'})}${num('right',s.right,{min:0,max:500,step:0.1,unit:'mm',text:'右'})}</div>
     <div class="quick-row"><span>四邊一起設：</span>${[0,5,10,20].map(v=>`<button type="button" class="btn btn-secondary btn-sm" data-all="${v}">${v} mm</button>`).join('')}</div>
     <label class="check"><input type="checkbox" id="cropResult"${ui.cropResult?' checked':''}>預覽裁切後的樣子</label>
-    <p class="hint">在預覽上拖曳框線或四角調整範圍，拖曳框內可以移動，在框外拖曳可以重畫。以頁面目前看到的方向為準，每邊最多裁到只剩頁面的 10%。</p>`;
+    <p class="hint">在預覽上拖曳框線或四角調整範圍，拖曳框內可以移動，在框外拖曳可以重畫。以頁面目前看到的方向為準，每邊最多裁到只剩頁面的 10%。</p>
+    ${CUT_NOTE}`;
 }
 
 const FORMS={pagenum:pagenumHtml,watermark:watermarkHtml,size:sizeHtml,crop:cropHtml};

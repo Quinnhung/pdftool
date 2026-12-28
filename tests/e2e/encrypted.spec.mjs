@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { addPdf, dropFile, plainDownloads } from './helpers.mjs';
+import { addPdf, choose, closePanel, dropFile, openPanel, plainDownloads } from './helpers.mjs';
 
 // Acceptance round 1 (#24): a PDF with an open password asks for it, keeps it for export,
 // and the download produces the pages as images with a note.
@@ -18,6 +18,7 @@ test('encrypted PDF asks for the password, retries on a wrong one, then exports 
   const dialog = page.locator('dialog[open]');
   await expect(dialog).toContainText('此 PDF 需要密碼');
   await expect(dialog).toContainText('secret.pdf');
+  await expect(dialog).toContainText('頁面會變成影像，而且沒有密碼保護');
   await dialog.locator('input').fill('wrong');
   await dialog.getByRole('button', { name: '開啟' }).click();
   await expect(page.locator('dialog[open]')).toContainText('密碼不正確');
@@ -25,10 +26,18 @@ test('encrypted PDF asks for the password, retries on a wrong one, then exports 
   await page.locator('dialog[open] input').fill('test1234');
   await page.locator('dialog[open] input').press('Enter');
   await expect(page.locator('.page')).toHaveCount(2);
+  // The download has no password, whatever the format. Said before and after.
+  await openPanel(page, 'out');
+  await expect(page.locator('#outNotes')).toHaveText('原檔有密碼保護，下載的檔案沒有。');
+  await choose(page, 'fmt', 'text');
+  await expect(page.locator('#outNotes')).toHaveText('原檔有密碼保護，下載的檔案沒有。');
+  await choose(page, 'fmt', 'pdf');
+  await closePanel(page);
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
   await expect(page.locator('dialog[open]')).toHaveCount(0); // the password is not asked again
   await expect(page.locator('#statusText')).toContainText('改以影像輸出');
+  await expect(page.locator('#statusText')).toContainText('下載的檔案沒有密碼保護');
   const bytes = Array.from(Buffer.concat(await (await download.createReadStream()).toArray()));
   const result = await page.evaluate(async data => {
     const task = window.pdfjsLib.getDocument({ data: new Uint8Array(data) });

@@ -22,7 +22,7 @@ test('the contents and the search lead to a topic', async ({ page }, info) => {
   if (phone(info)) { await expect(page.locator('#side')).toBeHidden(); await page.locator('#sideBtn').click(); }
 
   const search = page.locator('#find'), hits = page.locator('#hits a b');
-  for (const [words, topic] of [['簽名', '簽名／蓋章'], ['怎麼把檔案變小', '把檔案變小'], ['密碼', '可以幫 PDF 加上密碼嗎？'], ['Ａ４', '頁面尺寸']]) {
+  for (const [words, topic] of [['簽名', '簽名／蓋章'], ['怎麼把檔案變小', '把檔案變小'], ['密碼', '可以幫 PDF 加上密碼嗎？'], ['數位簽章', '有數位簽章的 PDF，可以在這裡修改嗎？'], ['Ａ４', '頁面尺寸']]) {
     await search.fill(words);
     await expect(hits.first()).toContainText(topic);
   }

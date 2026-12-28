@@ -122,12 +122,21 @@ export async function addFiles(files,{unread=[],read=false}={}){
     if(reading)state.view='view';
     checkpoint();state.docs.push(...docs);await render();
   }
-  const parts=[];
+  const parts=[],signed=await signedFiles(docs);
   // In 檢視 the first file is already on screen; a message would only cover it.
   if(docs.length&&!(reading&&!failed.length))parts.push(`已加入 ${docs.length} 個檔案`);
   if(failed.length)parts.push(`無法讀取：${failed.join('、')}`);
   if(skipped)parts.push(`略過 ${skipped} 個不支援的檔案`);
+  if(signed.length)parts.push(`${signed.join('、')}有數位簽章，在這裡修改後下載，簽章會失效`);
   if(parts.length)toast(parts.join('；'),{kind:failed.length?'error':'info'});
+}
+
+// Files with a digital signature: worth knowing before anything is changed (see protection.js).
+async function signedFiles(docs){
+  try{
+    const {protectionOf}=await import('./protection.js'),found=await Promise.all(docs.map(d=>protectionOf(d.file)));
+    return docs.filter((d,i)=>found[i].signed).map(d=>`「${d.file.name}」`);
+  }catch(e){console.warn(e);return[]}
 }
 
 // The short version. Everything else is on a page of its own (guide/), which opens in a new tab so

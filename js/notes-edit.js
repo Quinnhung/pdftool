@@ -476,7 +476,7 @@ function type(i,note,fresh=false){
   commit();
   const box=document.createElement('div'),t=document.createElement('textarea'),old=e.sel;
   box.className='note-ui note-typing';
-  t.setAttribute('aria-label','標註文字');t.spellcheck=false;t.value=note.text;t.rows=1;
+  t.setAttribute('aria-label','標註文字');t.spellcheck=false;t.defaultValue=note.text;t.rows=1;
   const grab=document.createElement('span');grab.className='note-move';grab.title='拖曳移動';grab.innerHTML=icon('move',14);
   box.append(t,grab);
   e.sel=null;
@@ -568,7 +568,7 @@ function openCard(i,id,fresh=false){
   const n=notesOf(i).find(x=>x.id===id),f=e.host.frames[i];
   if(!n||!f)return;
   const card=makeCard(i,mapBox(noteMatrix(n,f.view),n.rect),n.color,`<textarea aria-label="便利貼內容" placeholder="寫下註解…"></textarea>`,true),t=card.querySelector('textarea');
-  t.value=n.text;
+  t.defaultValue=n.text;
   e.card={el:card,i,id,fresh,t};
   card.querySelector('[data-card=del]').onclick=()=>{const c=e.card;e.card=null;c.el.remove();if(fresh)state.undo.pop();setNotes(i,notesOf(i).filter(x=>x.id!==id),{join:fresh});e.host.scroll.focus({preventScroll:true})};
   t.focus({preventScroll:true});
