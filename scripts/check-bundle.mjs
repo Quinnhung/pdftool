@@ -81,6 +81,16 @@ const pictures = [...guide.matchAll(/<img src="\.\.\/(assets\/[^"]+)"/g)].map(([
 const lost = [...pictures, 'guide/theme.js', 'guide/pdf-workspace-manual.pdf'].filter((file) => !fs.existsSync(path.join(distDir, file)));
 if (pictures.length < 20 || lost.length) throw new Error(`Guide not complete: ${pictures.length} pictures, missing ${lost.join(', ') || 'none'}`);
 
+// The host can ask for proof of being human before it gives out anything but the usual types of files. An update
+// must not depend on others, or an app that has been offline for a while cannot get it.
+const unusual = walk(path.join(distDir, 'assets')).filter((file) => !/\.(js|css|webp|svg|png)$/.test(file));
+if (unusual.length) throw new Error(`Built files the host may hold back: ${unusual.join(', ')}`);
+
+// The host answers a file that is not there with 404.html and status 404, and no answer may be kept for long: a
+// wrong one would be kept as well.
+if (!fs.existsSync(path.join(distDir, '404.html'))) throw new Error('404.html is missing');
+if (/cache-control/i.test(fs.readFileSync(path.join(distDir, '_headers'), 'utf8').replace(/^#.*$/gm, ''))) throw new Error('_headers: Cache-Control also holds for wrong answers');
+
 // What a visitor stores (public/sw.js): the version, and exactly the files and pages of this build.
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const worker = fs.readFileSync(path.join(distDir, 'sw.js'), 'utf8'), stored = siteFiles(distDir), storedUrls = Object.keys(stored.files);

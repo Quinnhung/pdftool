@@ -650,6 +650,7 @@ dialog .toast{top:16px}
 .drop-overlay div{padding:18px 26px;border:2px dashed var(--accent);border-radius:16px;background:var(--surface);color:var(--text);font-size:16px;font-weight:700;box-shadow:var(--shadow)}
 
 .boot-error{max-width:560px;margin:48px auto;padding:20px;border:1px solid #FECACA;border-radius:14px;background:#FEF2F2;color:#991B1B}
+.boot-wait{max-width:560px;margin:48px auto;padding:20px;text-align:center;color:var(--text-soft)}
 
 @media (max-width:1023px){
   /* 加工 and 輸出 open as sheets from the bar here, so the pages get the whole width. */

@@ -34,8 +34,11 @@ async function openInApp(page, pages) {
   await dropFiles(page, [{ name: 'e2e.pdf', bytes: await makePdfBytes({ pages }) }]);
   await expect(page.locator('.vw-page')).toHaveCount(pages);
 }
+// The built files of a version, as they are below /assets/.
+const built = dir => fs.readdirSync(`${dir}/assets`, { recursive: true }).map(String).filter(name => /\.\w+$/.test(name));
+const one = (dir, name) => built(dir).find(file => new RegExp(`(^|/)${name}-[^/]+\\.js$`).test(file));
 // The version a page runs, found without touching it; and the version that will answer the next one.
-const scriptOf = dir => /assets\/main-[^"]+\.js/.exec(fs.readFileSync(`${dir}/index.html`, 'utf8'))[0];
+const scriptOf = dir => /assets\/[^"]*main-[^"]+\.js/.exec(fs.readFileSync(`${dir}/index.html`, 'utf8'))[0];
 const runs = (page, dir) => expect.poll(() => page.locator('script[type="module"]').getAttribute('src').catch(() => ''), { timeout: 20_000 }).toBe(`./${scriptOf(dir)}`);
 const answers = (page, version) => expect.poll(() => page.evaluate(async () => {
   const worker = (await navigator.serviceWorker.getRegistration()).active, { port1, port2 } = new MessageChannel();
@@ -81,7 +84,7 @@ test('without a network everything is there: every file of the site, scans, comp
   await firstVisit(page);
   await context.setOffline(true);
   await page.goto(site.url);
-  const files = fs.readdirSync(now, { recursive: true }).map(String).filter(name => fs.statSync(`${now}/${name}`).isFile() && !/^(sw\.js|_headers|test-plan\.html|\.vite.*)$|index\.html$|LICENSE|\.pdf$/.test(name));
+  const files = fs.readdirSync(now, { recursive: true }).map(String).filter(name => fs.statSync(`${now}/${name}`).isFile() && !/^(sw\.js|_headers|404\.html|test-plan\.html|\.vite.*)$|index\.html$|LICENSE|\.pdf$/.test(name));
   expect(files.length).toBeGreaterThan(200);
   expect(await page.evaluate(names => Promise.all(names.map(name => fetch(`./${name}`).then(r => (r.ok ? '' : name), () => name))).then(all => all.filter(Boolean)), files)).toEqual([]);
   // A scan in JPEG 2000: its decoder is a file that is loaded when it is needed. Without it the page would stay white.
@@ -173,7 +176,7 @@ test('檢查更新 with a document open: the document stays, the next window has
   await page.getByRole('button', { name: '知道了' }).click();
   await expect(page.locator('.vw-page')).toHaveCount(2);
   // Files of the version this window runs, which the site no longer has.
-  const old = fs.readdirSync(`${now}/assets`).filter(name => /\.m?js$/.test(name) && !fs.existsSync(`${next}/assets/${name}`));
+  const old = built(now).filter(name => /\.m?js$/.test(name) && !fs.existsSync(`${next}/assets/${name}`));
   expect(old.length).toBeGreaterThan(1);
   expect(await page.evaluate(names => Promise.all(names.map(async name => (await fetch(`./assets/${name}`)).headers.get('content-type'))), old)).toEqual(old.map(() => 'application/javascript'));
   const other = await context.newPage();
@@ -202,7 +205,7 @@ test('檢查更新 long after the last proof of being human: the files are let t
   await asApp(page);
   await firstVisit(page);
   // One of the files was asked for too early, and the wrong answer is still kept somewhere on the way.
-  site.publish(next, { [`/assets/${fs.readdirSync(`${next}/assets`).find(name => /^workspace-.+\.js$/.test(name))}`]: 'kept' });
+  site.publish(next, { [`/assets/${one(next, 'workspace')}`]: 'kept' });
   site.askForProof('pages');
   await askForUpdate(page);
   await expect(note(page)).toHaveText(`新版 ${NEXT} 已經下載好。`, { timeout: 20_000 });
@@ -221,7 +224,7 @@ test('檢查更新 when some files are held back: it does not get stuck, and one
   // New headers belong to every file, so everything is loaded again, also what the site does not let through.
   const all = fs.mkdtempSync(path.join(os.tmpdir(), 'qu-pdf-site-'));
   fs.cpSync(next, all, { recursive: true });
-  fs.appendFileSync(`${all}/_headers`, '\n# changed\n');
+  fs.writeFileSync(`${all}/_headers`, fs.readFileSync(`${all}/_headers`, 'utf8').replace('/*\n', '/*\n  X-Changed: yes\n'));
   fs.copyFileSync('public/sw.js', `${all}/sw.js`);
   writeSiteFiles(all, 'V99.1.0');
   await asApp(page);
@@ -251,12 +254,12 @@ test('檢查更新 without a network, and when the new version is only half ther
   site.publish(now, { '/sw.js': 'error' });
   await button(page).click();
   await expect(note(page)).toContainText('現在連不上網站');
-  // One file is not there yet: the site answers with its start page, as if all were well.
-  const late = fs.readdirSync(`${next}/assets`).find(name => /^app-.+\.js$/.test(name));
+  // One file is not there yet.
+  const late = one(next, 'app');
   site.publish(next, { [`/assets/${late}`]: 'missing' });
   site.requests();
   await button(page).click();
-  await expect(note(page)).toHaveText(`新版沒有下載完成，現在的版本可以繼續用。（200 ./assets/${late}）`, { timeout: 20_000 });
+  await expect(note(page)).toHaveText(`新版沒有下載完成，現在的版本可以繼續用。（404 ./assets/${late}）`, { timeout: 20_000 });
   expect(await page.locator('dialog[open]').evaluate(d => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(0);
   await page.reload();
   expect(await running(page)).toBe(NOW);
@@ -268,22 +271,54 @@ test('檢查更新 without a network, and when the new version is only half ther
   expect(site.requests().filter(url => before.includes(url) && !url.includes(late) && url !== '/sw.js')).toEqual([]);
 });
 
-test('a damaged copy can be loaded again', async ({ page, context }) => {
+test('a damaged copy is noticed at the start, and loaded again without asking', async ({ page, context }) => {
   await firstVisit(page);
   await page.evaluate(async () => {
-    const store = await caches.open((await caches.keys())[0]), app = (await store.keys()).find(request => /\/assets\/app-[^/]+\.js$/.test(request.url));
+    const store = await caches.open((await caches.keys())[0]), app = (await store.keys()).find(request => /\/app-[^/]+\.js$/.test(request.url));
     await store.put(app, new Response('damaged(', { headers: { 'Content-Type': 'text/javascript' } }));
   });
   // A window of its own that does not use what this one still has in memory. This one stays open.
-  const other = await context.newPage(), devtools = await context.newCDPSession(other);
+  const other = await context.newPage(), devtools = await context.newCDPSession(other), errors = [];
+  other.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await devtools.send('Network.enable');
   await devtools.send('Network.setCacheDisabled', { cacheDisabled: true });
   await other.goto(site.url);
-  await expect(other.locator('.boot-error')).toContainText('工作台載入失敗');
-  await other.getByRole('button', { name: '重新載入' }).click();
-  await expect(other.locator('#drop')).toBeVisible();
+  await expect(other.locator('#drop')).toBeVisible({ timeout: 20_000 });
+  expect(errors.join()).toContain('初始化失敗');
   await stored(other);
   site.askForProof();
   await other.goto(site.url);
   await expect(other.locator('#drop')).toBeVisible();
+});
+
+test('a wrong copy that is kept on the way does not stop the program from starting', async ({ page }) => {
+  // What people saw after V4.10.2: the start page in place of a script, every time.
+  site.publish(now, { [`/assets/${one(now, 'app')}`]: 'kept', [`/assets/${one(now, 'workspace')}`]: 'kept' });
+  await plainDownloads(page);
+  await page.goto(site.url);
+  await expect(page.locator('#drop')).toBeVisible({ timeout: 20_000 });
+  await stored(page);
+  await addPdf(page, { pages: 2 });
+});
+
+test('a file that is not there: one try without asking, then a message, and 重新載入 works once it is there', async ({ page }) => {
+  site.publish(now, { [`/assets/${one(now, 'app')}`]: 'missing' });
+  await plainDownloads(page);
+  await page.goto(site.url);
+  await expect(page.locator('.boot-error')).toContainText('工作台載入失敗', { timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  expect(site.requests().filter(url => /^\/(\?online)?$/.test(url))).toEqual(['/', '/?online']);
+  site.publish(now);
+  await page.getByRole('button', { name: '重新載入' }).click();
+  await expect(page.locator('#drop')).toBeVisible({ timeout: 20_000 });
+  await addPdf(page, { pages: 1 });
+});
+
+test('an address that does not exist says so, and no answer is to be kept for long', async ({ page }) => {
+  const file = await page.request.get(`${site.url}assets/v2/nothing.js`);
+  expect([file.status(), file.headers()['cache-control']]).toEqual([404, 'public, max-age=0, must-revalidate']);
+  expect((await page.goto(`${site.url}nothing/here`)).status()).toBe(404);
+  await expect(page.locator('h1')).toHaveText('找不到這一頁');
+  await page.getByRole('link', { name: '回到 PDF 工作台' }).click();
+  await expect(page.locator('#drop')).toBeVisible();
 });
