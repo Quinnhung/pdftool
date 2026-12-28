@@ -13,14 +13,14 @@ export async function openStudio() {
 }
 
 // The app in a window of the given size. `ready`: wait until the engines are there.
-export async function openApp(studio, { width = 1240, height = 800, phone = false, scale = 2 } = {}) {
+export async function openApp(studio, { width = 1240, height = 800, phone = false, scale = 2, url = studio.url } = {}) {
   const context = await studio.browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, isMobile: phone, hasTouch: phone, locale: 'zh-TW', reducedMotion: 'reduce', colorScheme: 'light' });
   const page = await context.newPage();
   page.on('pageerror', e => console.error('page error:', e.message));
   await page.addInitScript(() => { delete window.showSaveFilePicker; });
   // The short messages that come and go would only cover something.
   await page.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>#status:not(.toast-error){display:none!important}</style>')));
-  await page.goto(studio.url);
+  await page.goto(url);
   await page.waitForFunction(() => window.PDFLib && window.pdfjsLib);
   return page;
 }

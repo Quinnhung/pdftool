@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
+import { writeSiteFiles } from './scripts/site-files.mjs';
 
 // The version is written in one place: package.json. See doc/HANDOVER.md for what else changes with it.
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
@@ -37,10 +38,24 @@ function pdfjsAssets() {
   };
 }
 
+// The service worker stores the whole site, so it needs the list of files of the finished build.
+function storedSite() {
+  let config;
+  return {
+    name: 'stored-site',
+    apply: 'build',
+    configResolved(resolved) { config = resolved; },
+    closeBundle: {
+      order: 'post',
+      handler() { writeSiteFiles(path.resolve(config.root, config.build.outDir), JSON.parse(config.define.__APP_VERSION__)); }
+    }
+  };
+}
+
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(`V${version}`) },
-  plugins: [pdfjsAssets()],
+  plugins: [pdfjsAssets(), storedSite()],
   build: {
     target: 'es2020',
     sourcemap: false,

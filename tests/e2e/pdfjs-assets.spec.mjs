@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { JPX_QUADRANT } from './helpers.mjs';
 
 // pdf.js 6 loads image decoders (wasm), CJK CMaps and standard fonts from URLs at run time.
 // These tests open documents through the app's own openPdf() so a missing or blocked asset fails here.
-
-const JPX_QUADRANT = 'AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAAIAAAACAAAwcHAAAAAAAPY29scgEAAAAAABAAAAHwanAyY/9P/1EALwAAAAAAIAAAACAAAAAAAAAAAAAAACAAAAAgAAAAAAAAAAAAAwcBAQcBAQcBAf9SAAwAAAABAAUEBAAB/1wAE0BASEhQSEhQSEhQSEhQSEhQ/2QAJQABQ3JlYXRlZCBieSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS40/5AACgAAAAABaQAB/5PPtAQAx9QEBy/H1AQHL4DPwAp+AFH4AYADGQMZBf9/z8AKfgBR+AGAAxkDGQX/f4DPwBp+ANB9QKAHoIji+F8HdT4cNpMJaJ4pv8/AGn4A0H1AoAegiOL4Xwd1Phw2kwlonim/gM/ALn4BcPtBwBcR/stoj5nz2M2XDGbHQsIbkl8YbmsWA90tGnHPz8AufgFw+0HAFxH+y2iPmfPYzZcMZsdCwhuSXxhuaxYD3S0acc+Az8A+fgHQ+0IAIW0ChEUmMQzFpfOQKgi/AMrSWYPPmE4PJfxFzo4k3VBZcj+y08/APn4B0PtCACFtAoRFJjEMxaXzkCoIvwDK0lmDz5hODyX8Rc6OJN1QWXI/stOAz8AyfgGwfUCAgv4OwmKOvAgNUmsXgv3voEJeuefD2wfSj4L/RF/PwDJ+AbB9QICC/g7CYo68CA1SaxeC/e+gQl6558PbB9KPgv9EX//Z';
 
 async function openApp(page) {
   await page.goto('/');

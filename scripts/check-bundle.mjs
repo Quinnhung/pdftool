@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { leftOut, siteFiles, walk } from './site-files.mjs';
 
 const distDir = path.resolve('dist');
 const manifestPath = path.join(distDir, '.vite', 'manifest.json');
@@ -80,9 +81,21 @@ const pictures = [...guide.matchAll(/<img src="\.\.\/(assets\/[^"]+)"/g)].map(([
 const lost = [...pictures, 'guide/theme.js', 'guide/pdf-workspace-manual.pdf'].filter((file) => !fs.existsSync(path.join(distDir, file)));
 if (pictures.length < 20 || lost.length) throw new Error(`Guide not complete: ${pictures.length} pictures, missing ${lost.join(', ') || 'none'}`);
 
+// What a visitor stores (public/sw.js): the version, and exactly the files of this build.
+const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const worker = fs.readFileSync(path.join(distDir, 'sw.js'), 'utf8'), stored = siteFiles(distDir), storedUrls = Object.keys(stored.files);
+if (!worker.includes(`const VERSION = "V${version}", BUILD = '${stored.build}', FILES = ${JSON.stringify(stored.files)}`)) throw new Error('dist/sw.js does not list the files of this build');
+for (const needed of ['./', './guide/', './manifest.webmanifest', './pdfjs/wasm/openjpeg.wasm', './pdfjs/wasm/jbig2.wasm', './pdfjs/cmaps/UniCNS-UCS2-H.bcmap', './pdfjs/standard_fonts/FoxitFixed.pfb']) {
+  if (!(needed in stored.files)) throw new Error(`Not stored for use without a network: ${needed}`);
+}
+const storedBytes = walk(distDir).filter((file) => !leftOut(path.relative(distDir, file).split(path.sep).join('/'))).reduce((sum, file) => sum + fs.statSync(file).size, 0);
+const MAX_STORED = 10 * 1024 * 1024;
+if (storedBytes > MAX_STORED) throw new Error(`The stored site is over its budget: ${storedBytes} bytes > ${MAX_STORED} bytes`);
+
 console.log('Bundle check passed.');
 console.log(`Initial JS: ${(initialBytes / 1024).toFixed(1)} KB across ${initialFiles.size} file(s)`);
 console.log(`Lazy JS: ${(dynamicBytes / 1024).toFixed(1)} KB across ${dynamicFiles.size} file(s)`);
 console.log(`Home screen JS (shell included): ${(homeBytes / 1024).toFixed(1)} KB across ${homeFiles.size} file(s)`);
 console.log(`Initial JS budget: ${MAX_INITIAL_JS / 1024} KB`);
 console.log(`Guide: ${pictures.length} pictures and the manual`);
+console.log(`Stored on the visitor's computer: ${(storedBytes / 1024 / 1024).toFixed(1)} MB in ${storedUrls.length} files`);
