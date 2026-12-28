@@ -52,18 +52,24 @@ function storedSite() {
   };
 }
 
+// Not "assets" as before V4.10.3: browsers may still have wrong copies of files at those addresses.
+const ASSETS = 'assets/v2';
+
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(`V${version}`) },
   plugins: [pdfjsAssets(), storedSite()],
   build: {
     target: 'es2020',
+    assetsDir: ASSETS,
     sourcemap: false,
     manifest: true,
     assetsInlineLimit: 4096,
     rollupOptions: {
       input: { main: path.resolve('index.html'), guide: path.resolve('guide/index.html'), testPlan: path.resolve('test-plan.html') },
       output: {
+        // The host may hold back what is not a usual type of file, and .mjs (the worker of pdf.js) is not one.
+        assetFileNames: ({ names }) => `${ASSETS}/[name]-[hash]${names.some(name => name.endsWith('.mjs')) ? '.js' : '[extname]'}`,
         manualChunks: {
           'pdf-engine': ['pdfjs-dist', 'pdf-lib'],
           'utility-vendor': ['jszip', 'sortablejs']

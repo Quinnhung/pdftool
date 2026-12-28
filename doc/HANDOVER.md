@@ -2,7 +2,7 @@
 
 給之後要修改這個網站的人看，包含幾個月後的自己。最後一節〈[給接手的 AI](#12-給接手的-ai)〉是寫給 AI 讀的，人可以跳過。
 
-對應版本：V4.10.2。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
+對應版本：V4.10.3。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
 
 **要找什麼**
 
@@ -40,7 +40,7 @@
 ```
 index.html            工作台的入口（外框和標題列）
 js/                   工作台的程式，每個檔案一種功能
-src/                  入口 main.js、樣式 styles.css、顏色 tokens.css、套件的載入、start-over.js（重新載入）
+src/                  入口 main.js、樣式 styles.css、顏色 tokens.css、套件的載入、start-over.js（載入失敗時重新下載）
 guide/                詳細說明的網頁：index.html（內容）、guide.css、guide.js、img/（圖片）
 doc/HANDOVER.md       這份文件
 doc/manual/           簡報版手冊的原始檔（HTML、CSS）
@@ -157,7 +157,7 @@ state.undo/redo                                              // 整份 docs 的�
 
 13. 安全標頭（CSP）不允許行內 `<script>`，也不允許從其他網站載入任何東西。新的程式一定要放成檔案。
 14. 首頁只載入外框，PDF 套件和工作台按需載入。`scripts/check-bundle.mjs` 會擋下不小心變成一開始就載入的情況。
-15. `localStorage` 有時不能用（無痕視窗、公司政策），讀寫都要包在 `try/catch` 裡。目前的項目：`qpdf-theme`、`qpdf-side`、`qpdf-signs`、`qus-pdf-watermark-presets-v1`、`pdfToolTestPlan`。改名稱會讓使用者存的東西不見。`sessionStorage` 只有 `qpdf-updated`。
+15. `localStorage` 有時不能用（無痕視窗、公司政策），讀寫都要包在 `try/catch` 裡。目前的項目：`qpdf-theme`、`qpdf-side`、`qpdf-signs`、`qus-pdf-watermark-presets-v1`、`pdfToolTestPlan`。改名稱會讓使用者存的東西不見。`sessionStorage` 有 `qpdf-updated` 和 `qpdf-again`。
 16. 給使用者看的錯誤一律是中文，並說明可以怎麼做。套件丟出來的英文錯誤在 `humanError()` 統一轉換。
 17. 寬度 1023px 以下算手機和平板：加工和輸出改成從下方打開的面板，標註工具移到底部。
 18. 網站的每個檔案都會存到使用者的裝置（約 8 MB，上限設 10 MB，`check-bundle.mjs` 會檢查）。不存的只有手冊 PDF、授權文字和驗收清單，規則在 `scripts/site-files.mjs`。加入大檔案之前先想一下要不要存。
@@ -196,9 +196,9 @@ npx playwright test --project=chromium      # 只跑電腦版
 npm run build && node scripts/check-bundle.mjs
 ```
 
-- **離線和更新只能用建置後的網站測**，開發用的網站（`npm run dev`）不會存任何東西。`tests/e2e/offline.spec.mjs` 會自己建置兩個版本，用 `tests/e2e/site.mjs` 模擬 Cloudflare Pages，包含真人檢查的畫面。真人檢查有兩種模擬：全部擋，或只擋網頁（正式站比較像後者）。
+- **離線和更新只能用建置後的網站測**，開發用的網站（`npm run dev`）不會存任何東西。`tests/e2e/offline.spec.mjs` 會自己建置兩個版本，用 `tests/e2e/site.mjs` 模擬 Cloudflare Pages，包含真人檢查的畫面。真人檢查有兩種模擬：全部擋，或只擋網頁。標頭和找不到檔案時的回應，照 `_headers` 和 `404.html` 模擬。
 
-- 目前單元測試 91 項、瀏覽器測試 376 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
+- 目前單元測試 91 項、瀏覽器測試 382 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
 - 測試用的 PDF 由 `tests/e2e/helpers.mjs` 產生，repo 裡沒有真實文件。**這個 repo 是公開的，不要放進公司文件或個人資料。**
 - CI（`.github/workflows/ci.yml`）分成 `checks`（單元測試、建置）、`e2e`（四組同時跑，最長一組約 6 分鐘）和 `build`（全部通過才會綠燈）。**看 `build` 就好。**
 - 自動測試蓋不到的（印表機、Windows 開檔、手機觸控）列在正式站的 `/test-plan`，改到相關功能時照著勾一次。
@@ -208,7 +208,7 @@ npm run build && node scripts/check-bundle.mjs
 1. 從最新的 `main` 建立分支。
 2. 改程式，補上或修改測試。
 3. 更新版本，只有兩處：
-   - `npm version 4.10.3 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
+   - `npm version 4.10.4 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
    - `history.md` 最上面加一段
 4. 畫面或功能有變：更新說明和手冊，見下一節。
 5. 執行單元測試、建置和瀏覽器測試。
@@ -242,12 +242,24 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 
 **Cloudflare Pages**：連結 GitHub repo，正式分支 `main`，建置指令 `npm run build`，輸出資料夾 `dist`。安全標頭在 `public/_headers`。
 
+同一份部署有兩個網址：
+
+| 網址 | 說明 |
+| --- | --- |
+| `pdfs.w.yuai.us` | 正式網址。經過 `yuai.us` 網域的設定，有真人檢查。用 curl 之類的工具去拿，每個檔案都會被擋（403） |
+| Cloudflare 給的 `pages.dev` 網址 | 在 Cloudflare 的專案頁可以看到。沒有真人檢查，要確認部署的內容或標頭，用這個網址最方便 |
+
+**兩件不能改回去的事**（V4.10.2 以前的「工作台載入失敗」就是這樣來的）：
+
+- `404.html` 要留著。沒有它，Cloudflare Pages 對不存在的檔案會回「200 成功」和首頁內容，看起來像真的檔案。
+- `_headers` 不要加 `Cache-Control`。它對錯的回應也有效：新版剛部署的短時間內，有的檔案還拿不到，錯的回應就會被瀏覽器留住同樣久。程式檔已經存在使用者的裝置，不需要再靠瀏覽器的快取。
+
 **離線優先（`public/sw.js`）**
 
 - 第一次打開網站時，把全部檔案存到使用者的裝置。之後打開首頁、詳細說明，或從 Windows 雙擊 PDF，都用存好的檔案，不連網站。開檔需要的部分會先載入，其他檔案之後才存，所以不會拖慢第一次開檔。
 - 這樣做的原因：網站前面有 Cloudflare 的真人檢查。以前打開 App 會先連網站，跳出檢查畫面時，雙擊的 PDF 就不見了。
 - 檔案清單在建置時產生（`scripts/site-files.mjs` 寫進 `dist/sw.js`），不用手動維護。每個檔案附一個內容代號，更新時只下載有變的檔案。改了 `public/_headers`，全部檔案都會重新下載，因為標頭會跟著檔案一起存。
-- **首頁和詳細說明的內容也寫在 `dist/sw.js` 裡，更新時不另外下載網頁。** Cloudflare 的真人檢查預設不管程式、樣式和圖片這類靜態檔，只擋網頁等其他檔案；通過一次的有效時間預設 30 分鐘。App 整天離線，上次的確認早就過期。V4.10.0 更新到 V4.10.1 失敗，從模擬推論就是這個原因。字型、`wasm`、`manifest.webmanifest` 也可能被擋，不過很少改到。
+- **首頁和詳細說明的內容也寫在 `dist/sw.js` 裡，更新時不另外下載網頁。** 真人檢查通過一次，預設只有效 30 分鐘；App 整天離線，確認早就過期，去拿網頁很可能被擋。字型、`wasm`、`manifest.webmanifest` 也可能被擋，不過很少改到。程式檔只用 `js`、`css`、`webp`、`svg`、`png` 這幾種常見的副檔名，所以 pdf.js 的 `.mjs` 在建置時改成 `.js`；`check-bundle.mjs` 會檢查。
 - 新版要**全部下載好才會換**，少一個檔案就不換，下次再從中斷的地方繼續。下載時會檢查拿到的是不是真的檔案，因為網站還沒更新完，或跳出真人檢查時，會拿到別的網頁。拿錯時會換一個網址（加上 `?` 和建置代號）再試一次，避開半路上留著的錯誤回應。
 - 不用的回應一定要 `cancel()`。Chrome 安裝新版時同時只允許 3 個請求，沒讀完的回應會一直佔著名額，佔滿就全部卡住，5 分鐘後才放棄。
 - 已經打開的視窗繼續用原本的版本，所以上一版的檔案會留到再下一次更新。
@@ -271,6 +283,7 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 | 裝好的 App 完全不能開 PDF | 多半是安裝時 manifest 沒有下載成功。Cloudflare 的真人檢查會擋掉沒有帶 cookie 的請求，所以 `index.html` 的 manifest 連結必須保留 `crossorigin="use-credentials"` |
 | 更新後還是舊畫面 | 按「說明」→「檢查更新」。寫著「已經是最新版」的話，檢查 `package.json` 的版本號有沒有改 |
 | 出現「新版沒有下載完成」 | 括號裡是拿不到的檔案。`200` 表示拿到的是網頁，通常是網站還沒更新完；`403` 表示被網站擋住。請使用者用安裝 App 的瀏覽器打開 `?online` 一次，等「說明」顯示「已經存到這台裝置」，再打開 App。V4.10.0 和 V4.10.1 沒有括號，處理方式相同 |
+| 出現「工作台載入失敗」 | 有程式檔是壞的，或拿到別的內容。V4.10.3 起會自動重新下載一次（`src/start-over.js`）。還是失敗時，按 Ctrl＋Shift＋R；再不行，用 `pages.dev` 網址對照，那邊正常就是 `yuai.us` 網域的設定或快取 |
 | `/guide/` 打開是 404 | 建置時少了 `vite.config.js` 的 `guide` 入口；`check-bundle.mjs` 會先擋下來 |
 
 **使用者回報錯誤**：請他在錯誤訊息上按「複製」，內容包含版本和瀏覽器。
@@ -308,7 +321,7 @@ project:
   name: Qu's PDF 工作台
   repo: Quinnhung/pdftool          # public: never commit company names, real people, real documents or secrets
   site: https://pdfs.w.yuai.us     # Cloudflare Pages, deploys main automatically (build: npm run build, output: dist)
-  version_at_writing: 4.10.2       # source of truth: package.json
+  version_at_writing: 4.10.3       # source of truth: package.json
   status: feature-complete; the owner wants no new PDF features (OCR etc.) after V4.9.0. Better user experience is welcome; report risks you find and let the owner decide
   owner_language: zh-TW            # reply in Traditional Chinese (Taiwan wording), short, plain, no jargon
   ui_language: zh-TW               # every string shown to users; code comments are in plain English
@@ -347,6 +360,10 @@ invariants:                             # breaking one of these has caused a rea
   - opening a page answers from the stored files, never from the network first: the host's human check would replace the app and lose the PDF being opened
   - a new version is stored completely or not at all; every response is checked, and HTML is always a wrong answer
   - storing a version never downloads a page: the build writes the pages into sw.js (PAGES), because the host lets static files through but stops pages
+  - keep public/404.html, and no Cache-Control in public/_headers: otherwise the start page is the answer (200) to a file that is not there yet, and browsers keep it
+  - built files have usual extensions only (js, css, webp, svg, png): the host may hold back others, .mjs included; scripts/check-bundle.mjs checks it
+  - built files are in assets/v2/ because wrong copies of older addresses may still be around; never go back to assets/
+  - when the program does not load, src/start-over.js stores everything again through sw.js; a plain reload would bring the same wrong copy back
   - in the install event, cancel the body of every response that is not used (Chrome allows 3 requests at a time there; unread ones block the rest)
   - the messages between public/sw.js and js/update.js ('version', {stored}, {failed, check}) are read by windows of other versions; do not change them
   - a window never reloads by itself once something was started in it (markUsed)
@@ -359,7 +376,7 @@ invariants:                             # breaking one of these has caused a rea
 
 versioning:                             # tests/guide.test.mjs fails if they disagree; 檢查更新 compares this number
   - package.json + package-lock.json    # npm version X.Y.Z --no-git-tag-version
-  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 34
+  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 35
 
 docs_to_keep_in_step:
   - js/app.js openHelp()                # short version, must not need scrolling

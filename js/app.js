@@ -1,7 +1,7 @@
 import {$,state,toast,pick,humanError,checkpoint,readFiles,undo,redo,OUTPUT_DEFAULTS,setReportContext} from './core.js';
 import {icon} from './icons.js';
 import {followUpdates,markUsed,mountUpdate} from './update.js';
-import {startOver} from '../src/start-over.js';
+import {loadFailed} from '../src/start-over.js';
 
 // App shell: home screen, theme, help, drag-and-drop and loading the workspace on demand.
 // The PDF engines and the workspace code load only once a file is opened.
@@ -45,8 +45,7 @@ export async function render(){
     mod.mount(app,{render,addFiles,openPicker,setView});
   }catch(e){
     console.error(e);
-    app.innerHTML=`<div class="boot-error" role="alert"><b>工作台載入失敗</b><p>${humanError(e)}</p><button id="reload" class="btn btn-primary" type="button">重新載入</button></div>`;
-    $('#reload').onclick=startOver;
+    loadFailed(app,humanError(e));
   }
 }
 
