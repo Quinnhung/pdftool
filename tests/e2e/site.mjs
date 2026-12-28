@@ -15,17 +15,19 @@ export async function buildSite(version) {
   return outDir;
 }
 
+// Cloudflare calls these static files and lets them through. A page, a font of pdf.js or the manifest is not one of them.
+const STATIC = /\.(js|css|webp|svg|png|ico|txt|ttf|woff2?|pdf)$/;
 const TYPES = { html: 'text/html; charset=utf-8', js: 'application/javascript', mjs: 'application/javascript', css: 'text/css', svg: 'image/svg+xml', webp: 'image/webp', webmanifest: 'application/manifest+json', wasm: 'application/wasm', pdf: 'application/pdf' };
 const CHECK_PAGE = pass => `<!doctype html><title>Just a moment...</title><h1>Are you human?</h1><script>setTimeout(()=>{document.cookie='cf_clearance=${pass}; path=/';location.reload()},400)</script>`;
 
 export async function serve(dir) {
   const csp = /Content-Security-Policy: (.*)/.exec(fs.readFileSync(path.join(dir, '_headers'), 'utf8'))[1];
-  let pass = 0, checks = 0, seen = [], changes = {};
+  let pass = 0, checks = 0, pagesOnly = false, seen = [], changes = {};
   const server = http.createServer((request, response) => {
-    const { pathname } = new URL(request.url, 'http://x'), send = (status, headers, body = '') => { response.writeHead(status, headers); response.end(body); };
+    const { pathname, search } = new URL(request.url, 'http://x'), send = (status, headers, body = '') => { response.writeHead(status, headers); response.end(body); };
     seen.push(request.url);
     // Turned away until the check page has set this cookie. The page is cut off from the window that opened it.
-    if (pass && !(request.headers.cookie || '').includes(`cf_clearance=${pass}`)) {
+    if (pass && !(request.headers.cookie || '').includes(`cf_clearance=${pass}`) && !(pagesOnly && STATIC.test(pathname))) {
       return send(403, { 'Content-Type': TYPES.html, 'cf-mitigated': 'challenge', 'Cache-Control': 'no-store', 'Cross-Origin-Opener-Policy': 'same-origin' }, CHECK_PAGE(pass));
     }
     if (/\/index\.html$|[^/]\.html$/.test(pathname)) return send(308, { Location: pathname.replace(/(index)?\.html$/, '') });
@@ -34,8 +36,10 @@ export async function serve(dir) {
     if (pathname.endsWith('/')) file = path.join(file, 'index.html');
     else if (!fs.existsSync(file) && fs.existsSync(`${file}.html`)) file += '.html';
     // Without a 404.html, the start page answers for everything that does not exist, with status 200.
-    if (!fs.existsSync(file) || changes[pathname] === 'missing') file = path.join(dir, 'index.html');
+    // Asked for too early, that answer can be kept for this address, long after the file is there ('kept').
+    if (!fs.existsSync(file) || changes[pathname] === 'missing' || (changes[pathname] === 'kept' && !search)) file = path.join(dir, 'index.html');
     if (changes[pathname] === 'error') return send(500, {});
+    if (changes[pathname] === 'forbidden') return send(403, { 'Content-Type': TYPES.html }, 'No');
     send(200, {
       'Content-Type': TYPES[path.extname(file).slice(1)] || 'application/octet-stream',
       'Content-Security-Policy': csp,
@@ -46,8 +50,9 @@ export async function serve(dir) {
   return {
     url: `http://127.0.0.1:${server.address().port}/`,
     publish(next, exceptions = {}) { dir = next; changes = exceptions; },
-    // From now on every visitor has to pass the check page (again), or nobody.
-    askForProof(on = true) { pass = on ? ++checks : 0; },
+    // From now on every visitor has to pass the check page (again), or nobody. The real site has been seen to let
+    // sw.js through and to stop pages at the same time, for a visitor whose last proof is too old ('pages').
+    askForProof(what = 'all') { pass = what ? ++checks : 0; pagesOnly = what === 'pages'; },
     // What was asked for since the last time.
     requests() { const all = seen; seen = []; return all; },
     close: () => new Promise(done => { server.close(done); server.closeAllConnections(); })

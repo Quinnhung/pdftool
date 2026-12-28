@@ -4,9 +4,12 @@
 // The network is used to store a new version (all of its files or none), and for addresses with ?online.
 //
 // The build fills in the next line (scripts/site-files.mjs): the version, a mark of this build, every file
-// with a mark of its contents, and for each page the script it must mention.
+// with a mark of its contents, and the pages themselves with their headers.
 // The browser itself asks for this file now and then. When it has changed, a new version is stored.
-const VERSION = 'dev', BUILD = '', FILES = {}, PAGES = {};
+//
+// The pages come along in here because the host can let this file, styles and pictures through and still ask
+// "are you human" for a page. An app that is offline all day has no recent proof, so it would never get them.
+const VERSION = 'dev', BUILD = '', FILES = {}, PAGES = {}, HEADERS = {};
 
 const PREFIX = 'qu-pdf-app-', STORE = `${PREFIX}${VERSION}-${BUILD}`, LIST = './stored-files.json';
 const BEFORE = 'qu-pdf-workspace-'; // stores made by V4.9.1 and older, which held only part of the files
@@ -20,15 +23,23 @@ async function previous() {
   return null;
 }
 
+const pageOf = url => new Response(PAGES[url], { headers: { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8' } });
+
 // A file from the site, checked: while a release is being published, or when the host asks for proof of
-// being human, the answer can be another page. Only a page may be HTML, and it must belong to this build.
-async function download(url, cache = 'reload') {
-  const response = await fetch(new Request(url, { cache, priority: 'low' })), script = PAGES[url];
-  const html = /^text\/html/i.test(response.headers.get('content-type') || '');
-  if (!response.ok || response.redirected || html !== !!script) throw new Error(`${response.status} ${url}`);
-  if (script && !(await response.clone().text()).includes(script)) throw new Error(`another version ${url}`);
-  return response;
+// being human, the answer is a page instead.
+async function ask(url, cache) {
+  const response = await fetch(new Request(url, { cache, priority: 'low' }));
+  if (response.ok && !response.redirected && !/^text\/html/i.test(response.headers.get('content-type') || '')) return response;
+  // While a version is being stored, Chrome allows three requests at a time. An answer that nobody reads
+  // would take one of these places for good, and after three of them nothing moves any more.
+  response.body?.cancel().catch(() => {});
+  throw Object.assign(new Error(`${response.status} ${url.split('?')[0]}`), { check: response.status === 403 || response.headers.has('cf-mitigated') });
 }
+// Something on the way may keep a wrong answer for this address, so the second try has an address of its own.
+const download = (url, cache) => ask(url, cache).catch(async () => {
+  const response = await ask(`${url}?${BUILD}`, 'reload');
+  return new Response(response.body, { headers: response.headers });
+});
 
 // Files that did not change are taken from the previous version. After an interruption the next try goes on
 // from there. The list is written last: a store that has it is complete.
@@ -42,16 +53,19 @@ async function storeAll() {
       const same = had[url] === FILES[url] && await old.match(url);
       // The page may just have loaded a built file itself. Their names change with their contents.
       const cache = url.startsWith('./assets/') && !(url in had) ? 'default' : 'reload';
-      try { await store.put(url, same || await download(url, cache).catch(() => download(url))); }
+      try { await store.put(url, url in PAGES ? pageOf(url) : same || await download(url, cache)); }
       catch (error) { queue.length = 0; throw error; }
     }
   }));
-  const failed = done.find(result => result.status === 'rejected');
-  if (failed) throw failed.reason;
+  const problems = done.filter(result => result.status === 'rejected').map(result => result.reason);
+  if (problems.length) throw problems.find(problem => problem.check) || problems[0];
   await store.put(LIST, new Response(JSON.stringify(FILES), { headers: { 'Content-Type': 'application/json' } }));
 }
 
-self.addEventListener('install', event => event.waitUntil(storeAll().then(() => self.skipWaiting())));
+self.addEventListener('install', event => event.waitUntil(storeAll().then(() => self.skipWaiting(), async error => {
+  await tellWindows({ failed: error.message, check: !!error.check });
+  throw error;
+})));
 
 // A window that is open keeps running the version it started with. The files of that version stay until the
 // next release, so nothing it still has to load is missing.
@@ -59,16 +73,17 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
   const names = await others(), keep = await previous() || names[0];
   await Promise.all(names.filter(name => name !== keep).map(name => caches.delete(name)));
   await self.clients.claim();
-  await tellWindows();
+  await tellWindows({ stored: VERSION });
 })()));
 
-async function tellWindows() {
-  for (const client of await self.clients.matchAll({ includeUncontrolled: true })) client.postMessage({ stored: VERSION });
+// js/update.js listens, in windows of other versions too: these messages have to stay as they are.
+async function tellWindows(message) {
+  for (const client of await self.clients.matchAll({ includeUncontrolled: true })) client.postMessage(message);
 }
 
 // Files can be lost: the visitor clears them, or loads the program again (src/start-over.js).
 let repairing;
-const repair = () => (repairing ??= storeAll().then(tellWindows, () => {}).finally(() => { repairing = null; }));
+const repair = () => (repairing ??= storeAll().then(() => tellWindows({ stored: VERSION }), () => {}).finally(() => { repairing = null; }));
 
 // "Which version is stored?" (js/update.js)
 self.addEventListener('message', event => {

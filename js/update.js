@@ -12,6 +12,7 @@ const windows='BroadcastChannel'in window?new BroadcastChannel('qu-pdf-site'):nu
 let newer=''; // the version stored after this window was opened, if any
 let used=false; // something was started in this window, so it must not load again by itself
 let refresh=()=>{}; // the 說明 window, while it is open
+let problem=null; // why a new version could not be stored: {failed:'403 ./file', check: is it the host's check?}
 
 export const markUsed=()=>{used=true};
 
@@ -37,9 +38,10 @@ const settled=worker=>new Promise((resolve,reject)=>{
 });
 
 // → 'latest', 'ready' (stored), 'offline', 'failed', or 'blocked': the host answered with a page of its own,
-// usually "are you human".
+// usually "are you human". It can do so for some of the files only.
 async function check(found){
   let site,next;
+  problem=null;
   try{
     site=await fetch('./sw.js',{cache:'no-store'});
     next=/const VERSION = "([^"]+)"/.exec(await site.text())?.[1];
@@ -54,7 +56,10 @@ async function check(found){
     await settled(registration.installing||registration.waiting||registration.active);
   }catch(e){
     console.warn(e);
-    if(next!==VERSION)return'failed';
+    if(next!==VERSION){
+      await new Promise(resolve=>setTimeout(resolve,300)); // public/sw.js tells why
+      return problem?.check?'blocked':'failed';
+    }
   }
   if(next===VERSION)return'latest';
   newer=next;
@@ -70,7 +75,7 @@ function switchVersion(){
 export function mountUpdate(dialog,open){
   const button=dialog.querySelector('[data-update]'),note=dialog.querySelector('[data-update-note]');
   if(!sw){button.remove();note.remove();return}
-  let asked=false,confirming=false,site=null;
+  let asked=false,confirming=false,passed=false,site=null;
   // What there is to say, and what the button does next (nothing while something is going on).
   const show=(text,label='檢查更新',action=run)=>{
     note.textContent=text;
@@ -82,8 +87,8 @@ export function mountUpdate(dialog,open){
     ready:()=>open()?show(`新版 ${newer} 已經下載好。存好手上的檔案，關掉這個視窗再打開，就是新版。`):show(`新版 ${newer} 已經下載好。`,'換成新版',switchVersion),
     latest:()=>show('已經是最新版。'),
     offline:()=>show('現在連不上網站，沒辦法檢查。不影響使用，之後再檢查就好。'),
-    failed:()=>show('新版沒有下載完成。現在的版本可以繼續用。','再試一次'),
-    blocked:()=>show('網站要先確認你是真人，才能檢查更新。','打開網站',()=>{
+    failed:()=>show(`新版沒有下載完成，現在的版本可以繼續用。${problem?`（${problem.failed}）`:''}`,'再試一次'),
+    blocked:()=>show('網站要先確認你是真人，才能更新。','打開網站',()=>{
       confirming=true;
       site=window.open('./?online');
       show('在新開的視窗完成確認後，會自動繼續檢查。','再試一次');
@@ -92,7 +97,9 @@ export function mountUpdate(dialog,open){
   async function run(){
     asked=true;
     show('正在檢查…','檢查更新',null);
-    SHOW[await check(next=>show(`有新版 ${next}，正在下載…`,'檢查更新',null))]();
+    const result=await check(next=>show(`有新版 ${next}，正在下載…`,'檢查更新',null));
+    // A file that is still held back after that: confirming again would not help, so say which one it is.
+    SHOW[result==='blocked'&&passed&&problem?'failed':result]();
   }
   // Before anything is asked: what this computer has.
   refresh=async()=>{
@@ -103,7 +110,7 @@ export function mountUpdate(dialog,open){
   };
   const confirmed=e=>{
     if(e.data!=='online'||!confirming)return;
-    confirming=false;
+    confirming=false;passed=true;
     windows.postMessage('thanks');
     try{site?.close()}catch{}
     run();
@@ -145,7 +152,7 @@ export function followUpdates(warmedUp){
     if(newer&&!used)switchVersion();else refresh();
   };
   const fromStore=!!sw.controller&&!fromSite;
-  sw.addEventListener('message',e=>{if(e.data?.stored)moved(e.data.stored)});
+  sw.addEventListener('message',e=>{if(e.data?.stored)moved(e.data.stored);else if(e.data?.failed)problem=e.data});
   // In the app, ask the browser not to clear the stored files when the disk gets full.
   if(isInstalled())navigator.storage?.persist?.().catch(()=>{});
   // On a first visit the page comes first: storing the whole site must not slow down opening a file.
