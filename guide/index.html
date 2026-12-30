@@ -43,7 +43,7 @@
       <div><h3>轉換與拆分</h3><ul>
         <li><a href="#pdf-size">把檔案變小</a></li><li><a href="#split">拆成好幾份</a></li><li><a href="#to-image">轉成圖片</a></li><li><a href="#to-text">抓出文字</a></li></ul></div>
       <div><h3>閱讀與標註</h3><ul>
-        <li><a href="#search">搜尋和複製文字</a></li><li><a href="#type">在頁面上打字</a></li><li><a href="#mark">畫重點</a></li><li><a href="#sign">簽名或蓋章</a></li><li><a href="#print">列印</a></li></ul></div>
+        <li><a href="#search">搜尋和複製文字</a></li><li><a href="#type">在頁面上打字</a></li><li><a href="#mark">畫重點</a></li><li><a href="#sign">簽名或蓋章</a></li><li><a href="#redact">遮蔽個資或機密</a></li><li><a href="#print">列印</a></li></ul></div>
       <div><h3>表單</h3><ul>
         <li><a href="#form-fill">填寫 PDF 表單</a></li><li><a href="#form-make">把表格變成可以填寫的 PDF</a></li></ul></div>
       <div><h3>其他</h3><ul>
@@ -219,7 +219,7 @@
     </figure>
   </article>
 
-  <article id="crop" data-keys="切邊 去白邊 黑邊 掃描 邊界 遮住 塗黑 機密 遮蔽">
+  <article id="crop" data-keys="切邊 去白邊 黑邊 掃描 邊界">
     <h3>裁切</h3>
     <figure class="shot">
       <img src="./img/op-crop.webp" width="1100" height="733" data-rings="232,315 782,146 780,246 776,369 776,448" loading="lazy" alt="裁切的編輯視窗，預覽上有可以拖曳的裁切框">
@@ -231,7 +231,7 @@
         <li><b>預覽裁切後的樣子</b>。</li>
       </ol>
     </figure>
-    <p class="note"><mark>注意</mark>裁掉的部分只是看不到，內容還留在檔案裡，別人用其他軟體可以看回來。「頁面尺寸」的「填滿紙張」也一樣。如果裁掉的是不能外流的內容，輸出時把「檔案大小」選成「平衡」或「最小」，頁面會變成影像，裁掉的部分才會真的不見。要拆成多個檔案的話，先這樣輸出成一個 PDF，再拿它來拆分。</p>
+    <p class="note"><mark>注意</mark>裁掉的部分只是看不到，內容還留在檔案裡，別人用其他軟體可以看回來。「頁面尺寸」的「填滿紙張」也一樣。如果裁掉的是不能外流的內容，輸出時把「檔案大小」選成「平衡」或「最小」，頁面會變成影像，裁掉的部分才會真的不見。要拆成多個檔案的話，先這樣輸出成一個 PDF，再拿它來拆分。只想遮住頁面中的一小塊，用「<a href="#redact">遮蔽</a>」比較方便。</p>
   </article>
 
   <article id="meta" data-keys="作者 標題 metadata 屬性 中繼資料 個資 隱藏資訊">
@@ -319,7 +319,7 @@
     <ul>
       <li>電腦版的 Edge 和 Chrome 會問你要存在哪個資料夾、叫什麼名字。其他瀏覽器會直接存到「下載」資料夾。</li>
       <li>只有一個檔案時，檔名會先加上「_修改」，避免蓋掉原檔；合併好幾個檔案時是 merged.pdf。</li>
-      <li>PDF 原本的目錄和連結會保留；指向已刪除頁面的那幾個會一起移除。</li>
+      <li>PDF 原本的目錄和連結會保留；指向已刪除頁面的那幾個會一起移除。有遮蔽的檔案不會有目錄。</li>
     </ul>
   </article>
 </section>
@@ -334,7 +334,7 @@
       <li><b>側邊欄</b>：打開或收起。</li>
       <li><b>頁碼</b>：輸入數字按 <kbd>Enter</kbd> 直接跳頁。</li>
       <li><b>縮放</b>：右邊兩個按鈕是符合寬度和符合整頁。按住 <kbd>Ctrl</kbd> 滾動滑鼠也可以。</li>
-      <li><b>標註</b>：打字、畫重點、簽名和表單欄位。</li>
+      <li><b>標註</b>：打字、畫重點、簽名、遮蔽和表單欄位。</li>
       <li><b>搜尋</b>：找出文件裡的字。</li>
       <li><b>列印</b>：印出來和畫面看到的一樣。</li>
       <li><b>全螢幕</b>：只留頁面，按 <kbd>Esc</kbd> 離開。</li>
@@ -370,7 +370,7 @@
 
 <section id="notes" class="chapter">
   <h2>標註</h2>
-  <p>在「檢視」按「標註」，上方會多一列工具。標註跟著頁面走，之後旋轉、調整順序或複製頁面都不會跑掉。</p>
+  <p>在「檢視」按「標註」，上方會多一列工具。標註跟著頁面走，之後旋轉、調整順序或複製頁面都不會跑掉。「簽名／蓋章」右邊還有「<a href="#redact">遮蔽</a>」，用來塗黑個資。</p>
   <figure class="shot"><img src="./img/notes-bar.webp" width="853" height="50" loading="lazy" alt="標註工具：選取、文字、螢光筆、底線、刪除線、線條、箭頭、方框、便利貼、簽名／蓋章、表單欄位"></figure>
   <figure class="shot">
     <img src="./img/notes.webp" width="1240" height="860" data-rings="35,120 75,120 115,120 235,120 355,120 395,120 738,530" loading="lazy" alt="加了標註的會議紀錄：螢光筆、底線、紅字、箭頭、方框和便利貼">
@@ -399,7 +399,7 @@
   </article>
   <article id="shapes" data-keys="畫線 箭頭 框框 圈起來 圖形">
     <h3>線條、箭頭、方框</h3>
-    <p>在頁面上拖曳就會畫出來。畫線條和箭頭時按住 <kbd>Shift</kbd>，會對齊水平、垂直或 45 度。</p>
+    <p>在頁面上拖曳就會畫出來。畫線條和箭頭時按住 <kbd>Shift</kbd>，會對齊水平、垂直或 45 度。方框只有框線，要把內容塗黑請用「<a href="#redact">遮蔽</a>」。</p>
   </article>
   <article id="memo" data-keys="便條 註解 意見 留言 comment">
     <h3>便利貼</h3>
@@ -422,6 +422,32 @@
     <p>按「放到頁面上」之後，拖曳可以移動，拉角落可以改大小。</p>
     <p class="note"><mark>注意</mark>這是把簽名的圖片放到頁面上，和有法律效力的電子簽章不同。需要電子簽章的文件，請用公司或機關規定的方式。</p>
   </article>
+  <article id="redact" data-keys="遮蔽 塗黑 馬賽克 個資 機密 身分證 電話 蓋掉 黑框 隱藏文字 redact">
+    <h3>遮蔽個資或機密</h3>
+    <p>把不能外流的內容塗黑。下載的檔案裡，黑框下面的內容真的不見了，不是只蓋一塊黑色。</p>
+    <ol>
+      <li>在「檢視」按「標註」，選「遮蔽」。</li>
+      <li>在要遮的地方拖出一個框。下載之前都可以移動、改大小、刪除或復原。</li>
+      <li>按「下載」，再打開下載的檔案，<b>逐頁看過</b>才傳出去。</li>
+    </ol>
+    <p>畫面上的黑框有紅色外框，方便你看到位置；紅框不會印出來，也不會出現在下載的檔案裡。用手機時，兩隻手指可以放大頁面和捲動，一隻手指畫框。</p>
+    <table class="opts">
+      <tr><th scope="row">有黑框的頁面</th><td>整頁變成影像，文字不能搜尋和複製，連結和表單欄位也沒有了。便利貼只剩下圖示。</td></tr>
+      <tr><th scope="row">其他頁面</th><td>文字照樣可以搜尋和複製。少數檔案的頁面共用同一份內容，分不開時，那幾頁也會變成影像，下載後會告訴你有幾頁。</td></tr>
+      <tr><th scope="row">目錄和文件資訊</th><td>整份拿掉，因為標題裡可能有一樣的內容。</td></tr>
+      <tr><th scope="row">同名的表單欄位</th><td>遮蔽頁上的欄位，在其他頁如果有同名的，內容會一起清空。</td></tr>
+      <tr><th scope="row">原檔</th><td>不會改變，內容還是完整的。</td></tr>
+    </table>
+    <p>拆分、轉成圖片、抓文字、取出內嵌圖片和列印，也都是遮蔽之後的內容。PDF 在交給你之前會自動檢查一次，發現遮蔽頁還有文字，就不會讓你下載。</p>
+    <div class="note"><mark>注意</mark>這幾件事程式幫不上忙，請自己確認：
+      <ul>
+        <li><b>框畫大一點</b>：從黑框的寬度和前後文，可能猜得出原來的字。</li>
+        <li><b>別的地方可能也有</b>：同一個號碼可能出現在其他頁、頁首頁尾或檔名。每一處都要自己畫，程式不會自動找。</li>
+        <li><b>原檔和已經傳出去的版本</b>還是完整的，這裡遮不到。</li>
+        <li><b>整頁都要看</b>：如果頁面本來就顯示錯誤或缺字，轉成的影像也會一樣。</li>
+      </ul>
+    </div>
+  </article>
   <article id="notes-edit" data-keys="修改標註 刪除標註 標註清單 移動">
     <h3>找到和修改標註</h3>
     <figure class="shot beside">
@@ -435,6 +461,7 @@
     <table class="opts">
       <tr><th scope="row">螢光筆、底線、刪除線、線條、箭頭、方框、便利貼</th><td>用其他 PDF 軟體可以再修改或刪除。</td></tr>
       <tr><th scope="row">文字、簽名</th><td>固定在頁面上。打的字還是可以搜尋和複製。</td></tr>
+      <tr><th scope="row">遮蔽</th><td>不能。整頁已經是影像，黑框和下面的內容都拿不回來。同一頁的其他標註也畫在影像裡。</td></tr>
       <tr><th scope="row">重新放進工作台</th><td>看得到，但不能在這裡修改。原檔請留著，要改時從原檔重做。</td></tr>
     </table>
   </article>
@@ -569,7 +596,7 @@
   </ol>
   <ul>
     <li>長按頁面再拖曳，可以調整順序。</li>
-    <li>標註的工具在畫面底部，左右滑可以看到更多。畫線時，用兩隻手指捲動頁面。</li>
+    <li>標註的工具在畫面底部，左右滑可以看到更多。畫線或畫黑框時，用兩隻手指放大和捲動頁面。</li>
     <li>比較結果先顯示清單，點一處之後可以切換舊版和新版。</li>
   </ul>
 </section>
@@ -658,7 +685,7 @@
   <article data-keys="加密 上鎖 保護 設定密碼"><h3 id="faq-password">可以幫 PDF 加上密碼嗎？</h3><p>不行。有密碼的檔案可以打開，但下載的檔案不會有密碼，下載前後都會提醒你。需要密碼的話，下載後請用其他軟體加上。</p></article>
   <article data-keys="電子簽章 憑證 簽署 驗證 無效 失效 簽過 adobe acrobat"><h3 id="faq-signed">有數位簽章的 PDF，可以在這裡修改嗎？</h3><p>可以修改，但下載的是新的檔案，原本的簽章會失效，只剩下圖樣。放進檔案時、下載前和下載後都會提醒。對方需要有效的簽章時，請給原檔。要合併或加頁碼的話，先做好再簽。只是檢視、搜尋和列印，原檔不會變。</p></article>
   <article data-keys="改字 編輯文字 word excel 轉檔 docx 轉成word"><h3 id="faq-word">可以修改 PDF 原有的文字，或轉成 Word 嗎？</h3><p>都不行。要改字，請回到原本的 Word 檔修改，再另存成 PDF。要拿裡面的文字，可以用「<a href="#to-text">抓出文字</a>」，再貼到 Word 重新排版。</p></article>
-  <article data-keys="遮蔽 馬賽克 塗黑 個資 redact"><h3 id="faq-redact">可以把個資或機密塗黑嗎？</h3><p>沒有塗黑的功能。「方框」只是畫一個框，「裁切」用原始大小輸出時，裁掉的內容也還在檔案裡。需要塗黑時，請用有遮蔽功能的軟體。</p></article>
+  <article data-keys="遮蔽 馬賽克 塗黑 個資 redact"><h3 id="faq-redact">可以把個資或機密塗黑嗎？</h3><p>可以，用標註的「<a href="#redact">遮蔽</a>」。「方框」只是畫一個框，「裁切」用原始大小輸出時，裁掉的內容也還在檔案裡，都不能拿來遮個資。</p></article>
   <article data-keys="大小限制 上限 當掉 很慢 記憶體"><h3 id="faq-limit">檔案有大小限制嗎？</h3><p>沒有固定的上限，看電腦的記憶體。文字檔測過 300 頁沒有問題；掃描檔和照片比較吃記憶體，太大時請分批處理。</p></article>
   <article data-keys="firefox safari 支援 瀏覽器 mac"><h3 id="faq-browser">該用哪個瀏覽器？</h3><p>電腦建議用 Edge 或 Chrome。Firefox 和 Safari 沒有完整測試過，也不能選擇儲存位置，或從 PDF 檔直接打開 App。</p></article>
   <article data-keys="雙擊 真人 機器人 驗證 檢查 just a moment 打不開"><h3 id="faq-check">雙擊 PDF，卻出現確認真人的畫面？</h3><p>程式還沒有存到這台電腦，通常是第一次使用，或剛清除過瀏覽器資料。先完成確認，等首頁出現，在「說明」看到「已經存到這台裝置」之後，再雙擊一次。</p></article>

@@ -2,7 +2,9 @@ import {openPdf,closePdf} from './core.js';
 import {normalizeRotation,multiply,visualTransform,preservedTransform,drawOptions,visibleBox} from './pdf-geometry.js';
 import {flattenAnnotations} from './notes-pdf.js';
 import {takeFields} from './forms-pdf.js';
-import {drawButtons,drawFields,fieldMode} from './forms.js';
+import {drawButtons,drawFields,drawMarks,fieldMode} from './forms.js';
+import {drawNotes,isRedacted} from './notes.js';
+import {emptyPage,prunePage} from './redact-pdf.js';
 import {preparePhoto,photoPageSize,photoOptions,PHOTO_MARGIN} from './photo.js';
 
 const A4={portrait:[595.28,841.89],landscape:[841.89,595.28]};
@@ -53,18 +55,70 @@ async function renderRasterPage(pdfjsDoc,index,source){
   return {bytes:await blob.arrayBuffer(),width:base.width,height:base.height,left,bottom,unit:(page.view[2]-left)/base.width,rotation:normalizeRotation(page.rotate)};
 }
 
+// Pages that become a picture because of 遮蔽: sharp enough to print, within what phones can draw.
+const PICTURE_DPI=200,PICTURE_AREA=16e6,PNG_LIMIT=1.5*1024*1024;
+async function encode(canvas){
+  const blob=type=>new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('無法建立頁面影像')),type,.92));
+  let best=await blob('image/png'),png=true;
+  if(best.size>PNG_LIMIT){const jpg=await blob('image/jpeg');if(jpg.type==='image/jpeg'&&jpg.size<best.size){best=jpg;png=false}}
+  const bytes=new Uint8Array(await best.arrayBuffer());
+  canvas.width=canvas.height=0;
+  return {bytes,png};
+}
+// `marks`: draw the 標註 and fields into it as well, the black boxes last. Without, only the page
+// itself: its fields and 標註 are put on later, as on any other page.
+async function renderPicture(pdfjsDoc,index,source,marks){
+  const page=await pdfjsDoc.getPage(index+1),base=page.getViewport({scale:1,rotation:0});
+  const scale=Math.min(PICTURE_DPI/72,Math.sqrt(PICTURE_AREA/(base.width*base.height))),viewport=page.getViewport({scale,rotation:0});
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.ceil(viewport.width));canvas.height=Math.max(1,Math.ceil(viewport.height));
+  const g=canvas.getContext('2d'),mode=fieldMode(source,marks?undefined:true);
+  await page.render({canvasContext:g,viewport,...mode}).promise;
+  if(marks)await drawMarks(g,source,viewport.transform,mode);
+  page.cleanup?.();
+  const [left,bottom]=page.view;
+  // The page is as large as its canvas, or a sliver at the edge would shift the box.
+  return {...await encode(canvas),width:base.width,height:base.height,left,bottom,unit:(page.view[2]-left)/base.width,rotation:normalizeRotation(page.rotate)};
+}
+// A photo with a black box: drawn again, so nothing of the first file is left, its small preview included.
+async function redactPhoto(ph,size,notes){
+  const bmp=await createImageBitmap(new Blob([ph.bytes],{type:ph.png?'image/png':'image/jpeg'}));
+  try{
+    const s=Math.min(1,Math.sqrt(PICTURE_AREA/(bmp.width*bmp.height))),canvas=document.createElement('canvas'),g=canvas.getContext('2d');
+    canvas.width=Math.max(1,Math.round(bmp.width*s));canvas.height=Math.max(1,Math.round(bmp.height*s));
+    g.fillStyle='#fff';g.fillRect(0,0,canvas.width,canvas.height);
+    g.drawImage(bmp,0,0,canvas.width,canvas.height);
+    await drawNotes(g,notes,[canvas.width/size.width,0,0,-canvas.height/size.height,0,canvas.height]);
+    return await encode(canvas);
+  }finally{bmp.close?.()}
+}
+
+// Cut what the pages of one file share with its pages that have a black box. Returns the pages
+// (source indices) for which that cannot be done: they have to become pictures too.
+function isolate(doc,pages,black){
+  const keep=new Set(pages.filter(p=>!black(p)).map(p=>p.sourceIndex)),pictures=new Set(),done=new Map(),names=hiddenNames(pages);
+  for(const i of keep)try{prunePage(doc.getPage(i),done,names)}catch(e){console.warn(e);pictures.add(i)}
+  doc.getPages().forEach((page,i)=>{if(!keep.has(i)||pictures.has(i))emptyPage(page)});
+  return pictures;
+}
+const hiddenNames=pages=>pages.find(p=>p.hidden)?.hidden.names||new Set();
+
 // The pages of the workspace as one PDF. PDF pages stay vector (text stays searchable, page size
 // unchanged): untouched pages are copied as they are, rotated / mirrored pages are
 // embedded and transformed. Only PDFs that pdf-lib cannot read are rasterised.
 // `places` tells where each page went, for links and the outline (see navigation.js).
 // Form fields are left out unless `fields`: they are made again at the end (forms-pdf.js).
 // photo: how JPG / PNG pages are made (see photo.js): {page:'fit'|'a4', size, strip}.
-export async function buildPages({pages,mode=1,orientation='auto',gap=8,margin=12,normalize=true,forceRaster=false,photo={},fields=false}){
+// redact: pages with a black box (遮蔽) become pictures with the black in them, `redacted` in all.
+// `flattened` more are pictures because what they share with those could not be told apart. Only
+// what is shown on screen turns this off: there the boxes are drawn on top and can still be undone.
+export async function buildPages({pages,mode=1,orientation='auto',gap=8,margin=12,normalize=true,forceRaster=false,photo={},fields=false,redact=true}){
   const photoOpts=photoOptions({photoPage:photo.page,photoSize:photo.size,photoStrip:photo.strip});
   if(!pages?.length)throw Error('沒有可匯出的頁面');
   const out=await PDFLib.PDFDocument.create();
   const sources=new Map();
-  let rasterPages=0,sheet=null;
+  const black=p=>redact&&isRedacted(p);
+  let rasterPages=0,redacted=0,flattened=0,sheet=null;
   try{
     for(const p of pages){
       if(!p.file)throw Error('頁面來源檔案遺失，無法匯出');
@@ -72,7 +126,11 @@ export async function buildPages({pages,mode=1,orientation='auto',gap=8,margin=1
       const bytes=await p.file.arrayBuffer();
       let doc=null;
       if(!forceRaster){try{doc=await PDFLib.PDFDocument.load(bytes,{updateMetadata:false})}catch{doc=null}}
-      sources.set(fileKey(p.file),doc?{doc}:{raster:await openPdf(new Uint8Array(bytes),{name:p.file.name})});
+      const src=doc?{doc}:{raster:await openPdf(new Uint8Array(bytes),{name:p.file.name})};
+      sources.set(fileKey(p.file),src);
+      if(!doc)continue;
+      const same=pages.filter(x=>x.file?.type==='application/pdf'&&fileKey(x.file)===fileKey(p.file));
+      if(same.some(black)){src.raster=await openPdf(new Uint8Array(bytes),{name:p.file.name});src.pictures=isolate(doc,same,black)}
     }
 
     if(!fields)for(const [key,src] of sources)if(src.doc)takeFields(src.doc,pages.filter(p=>p.file.type==='application/pdf'&&fileKey(p.file)===key).map(p=>p.sourceIndex));
@@ -82,7 +140,11 @@ export async function buildPages({pages,mode=1,orientation='auto',gap=8,margin=1
       const userRotation=normalizeRotation(p.rotation||0),mirror=p.mirror||'none';
       if(p.file.type==='application/pdf'){
         const src=sources.get(fileKey(p.file));
-        if(src.doc){
+        if(black(p)||src.pictures?.has(p.sourceIndex)){
+          const r=await renderPicture(src.raster,p.sourceIndex,p,black(p));
+          if(black(p))redacted++;else flattened++;
+          items.push({kind:'image',bytes:r.bytes,png:r.png,width:r.width,height:r.height,box:{left:r.left,bottom:r.bottom},unit:r.unit,rotation:normalizeRotation(r.rotation+userRotation),mirror});
+        }else if(src.doc){
           const page=src.doc.getPage(p.sourceIndex),box=visibleBox(page.getMediaBox(),page.getCropBox());
           items.push({kind:'pdf',src,index:p.sourceIndex,page,box,width:box.width,height:box.height,rotation:normalizeRotation(page.getRotation().angle+userRotation),mirror});
         }else{
@@ -91,8 +153,9 @@ export async function buildPages({pages,mode=1,orientation='auto',gap=8,margin=1
           items.push({kind:'image',bytes:raster.bytes,png:true,width:raster.width,height:raster.height,box:{left:raster.left,bottom:raster.bottom},unit:raster.unit,rotation:normalizeRotation(raster.rotation+userRotation),mirror});
         }
       }else{
-        const ph=await preparePhoto(p.file,photoOpts),size=photoPageSize(ph.width,ph.height);
-        items.push({kind:'image',bytes:ph.bytes,png:ph.png,width:size.width,height:size.height,rotation:userRotation,mirror,onPaper:photoOpts.page==='a4'});
+        const ph=await preparePhoto(p.file,photoOpts),size=photoPageSize(ph.width,ph.height),made=black(p)?await redactPhoto(ph,size,p.notes):ph;
+        if(black(p))redacted++;
+        items.push({kind:'image',bytes:made.bytes,png:made.png,width:size.width,height:size.height,rotation:userRotation,mirror,onPaper:photoOpts.page==='a4'});
       }
     }
 
@@ -156,7 +219,7 @@ export async function buildPages({pages,mode=1,orientation='auto',gap=8,margin=1
         places.push({page:pages[i],sheet:out.getPageCount()-1,scale:fit.scale,x,y,matrix:multiply([fit.scale,0,0,fit.scale,x,y],locate(item,t)),width:pageWidth,height:pageHeight});
       });
     }
-    return {bytes:await out.save(),rasterPages,sheet,places};
+    return {bytes:await out.save(),rasterPages,redacted,flattened,sheet,places};
   }finally{
     for(const src of sources.values())closePdf(src.raster);
   }

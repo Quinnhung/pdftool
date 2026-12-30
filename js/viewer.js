@@ -14,6 +14,7 @@ import {notesStamp,viewOfPlace,NOTE_NAMES} from './notes.js';
 import * as notes from './notes-edit.js';
 import * as forms from './forms-edit.js';
 import {drawButtons,drawMarks,fieldMode,pageFields} from './forms.js';
+import {withoutHidden} from './redact.js';
 
 // 檢視: read the whole document, page after page, the way it will be downloaded.
 // Only the pages near the screen are drawn; the others are empty sheets of the right size.
@@ -64,7 +65,7 @@ export function mount(app,ctx){
   v.sheets=[...root.querySelectorAll('.vw-page')];
   root.querySelectorAll('.vw-tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
   buildThumbs();buildFind();
-  const host={root,scroll:v.scroll,sheets:v.sheets,frames:v.frames,pages:()=>v.pages,frame:frameOf,current:()=>v.cur,changed:notesChanged,render:refresh,typed:showSaved,reveal,designing:notes.isDesigning,designed(){v?.near.forEach(i=>forms.paint(i));forms.look()}};
+  const host={root,scroll:v.scroll,sheets:v.sheets,frames:v.frames,pages:()=>v.pages,frame:frameOf,current:()=>v.cur,changed:notesChanged,render:refresh,typed:showSaved,reveal,zoom:(k,y)=>setZoom(zoomAt(v.cur)*k,y-v.scroll.getBoundingClientRect().top),designing:notes.isDesigning,designed(){v?.near.forEach(i=>forms.paint(i));forms.look()}};
   notes.attach(host);forms.attach(host);
   buildTools();bindScroll();bindSelection();
   v.cur=startPage(pages);
@@ -365,7 +366,7 @@ async function syncLook(){
     // Let the first page appear before the work starts.
     await new Promise(r=>setTimeout(r,60));
     if(v!==mine)return;
-    const made=await processPages(pages,state.ops,{normalize:state.output.normalize!==false,withOps:opsApply(fmt),photo:photoOptions(state.output)});
+    const made=await processPages(pages,state.ops,{normalize:state.output.normalize!==false,withOps:opsApply(fmt),photo:photoOptions(state.output),redact:false});
     if(v!==mine)return;
     // Links as the download has them.
     const bytes=await addNavigation(made.bytes,made.places);
@@ -489,7 +490,7 @@ async function showNoteList(){
   // Where a note sits on its page decides the order.
   for(let i=0;i<mine.pages.length;i++)if(mine.pages[i].notes?.some(n=>n.type!=='field')&&!mine.frames[i]){await frameOf(i);if(v!==mine||mine.listing!==turn)return}
   const list=notes.listNotes(v.pages,v.frames),had=box.contains(document.activeElement)?document.activeElement.dataset.id:null;
-  box.innerHTML=list.length?`<p class="hint" role="status">共 ${list.length} 個標註，點一下跳過去</p><ul class="vw-noted">${list.map((n,k)=>`<li><button type="button" data-k="${k}" data-id="${n.id}"><span class="dot" style="--c:${n.color||'#1E3A8A'}"></span><span><small>第 ${n.i+1} 頁 · ${NOTE_NAMES[n.type]}</small>${esc(n.text||{sign:'圖片',line:'一條線',arrow:'一個箭頭',box:'框選一個區域'}[n.type]||'標示一個區域')}</span></button></li>`).join('')}</ul>`
+  box.innerHTML=list.length?`<p class="hint" role="status">共 ${list.length} 個標註，點一下跳過去</p><ul class="vw-noted">${list.map((n,k)=>`<li><button type="button" data-k="${k}" data-id="${n.id}"><span class="dot" style="--c:${n.color||(n.type==='redact'?'#000':'#1E3A8A')}"></span><span><small>第 ${n.i+1} 頁 · ${NOTE_NAMES[n.type]}</small>${esc(n.text||{sign:'圖片',line:'一條線',arrow:'一個箭頭',box:'框選一個區域',redact:'蓋住一個區域'}[n.type]||'標示一個區域')}</span></button></li>`).join('')}</ul>`
     :'<p class="hint">還沒有標註。按上方的「標註」就可以打字、畫重點或簽名。</p>';
   box.onclick=ev=>{
     const n=list[ev.target.closest('button')?.dataset.k];
@@ -789,14 +790,15 @@ function paintMarks(i){
 // ---------- printing ----------
 function print(){
   notes.finishTyping();
-  const mine=v;
+  const mine=v,shown=withoutHidden(v.pages); // what a black box hides is not printed on other pages either
   printPages(v.pages.length,async i=>{
     if(v!==mine)throw new Error('文件已經關閉');
     // With 加工 (or photos) wait for the finished copy, so paper and download are the same.
     for(let k=0;v===mine&&v.key&&look.key!==v.key&&!v.lookFailed&&k<1200;k++)await new Promise(r=>setTimeout(r,100));
     if(v!==mine)throw new Error('文件已經關閉');
     if(v.key&&look.key!==v.key)throw new Error('加工沒有完成，請先到「編輯」檢查設定');
-    const s=await source(i),mode=fieldMode(v.pages[i]);
-    return {page:s.page,base:viewport(s,1),at:scale=>viewport(s,scale),mirror:s.mirror?mirrorCss(s.mirror):'',mode,paint:(g,vp)=>drawMarks(g,v?.pages[i],noteView(i,s,vp),mode)};
+    const s=await source(i),page=(await shown)[i],mode=fieldMode(page);
+    if(v!==mine)throw new Error('文件已經關閉');
+    return {page:s.page,base:viewport(s,1),at:scale=>viewport(s,scale),mirror:s.mirror?mirrorCss(s.mirror):'',mode,paint:(g,vp)=>drawMarks(g,page,noteView(i,s,vp),mode)};
   });
 }

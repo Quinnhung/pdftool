@@ -2,7 +2,7 @@
 
 給之後要修改這個網站的人看，包含幾個月後的自己。最後一節〈[給接手的 AI](#12-給接手的-ai)〉是寫給 AI 讀的，人可以跳過。
 
-對應版本：V4.10.3。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
+對應版本：V4.11.0。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
 
 **要找什麼**
 
@@ -33,7 +33,7 @@
 | 測試 | `node --test` 單元測試、Playwright 瀏覽器測試、axe 無障礙檢查 |
 | 頁面 | `/` 工作台、`/guide/` 詳細說明、`/test-plan` 人工驗收清單 |
 
-產品定位是「用最少步驟完成 PDF 工作」：一份文件、四個步驟（放進來、整理頁面、加工、輸出），再加上檢視（含標註、表單）和比較。
+產品定位是「用最少步驟完成 PDF 工作」：一份文件、四個步驟（放進來、整理頁面、加工、輸出），再加上檢視（含標註、遮蔽、表單）和比較。
 
 ## 2. 資料夾
 
@@ -58,7 +58,7 @@ wrangler.toml         Cloudflare Pages 的輸出資料夾
 ```mermaid
 flowchart LR
   A[放進檔案<br>readFiles] --> B[state.docs<br>檔案與頁面]
-  B --> C[buildPages<br>組成一份 PDF<br>旋轉、鏡像]
+  B --> C[buildPages<br>組成一份 PDF<br>旋轉、鏡像<br>遮蔽頁轉成影像]
   C --> D[加工<br>裁切→尺寸→浮水印→頁碼]
   D --> E[輸出<br>多頁一張、壓縮、拆分]
   E --> F[addNavigation<br>放回目錄、連結<br>標註、表單欄位]
@@ -109,7 +109,9 @@ state.undo/redo                                              // 整份 docs 的�
 | `panel-ops.js` | 加工的清單、編輯視窗和預覽 |
 | `panel-output.js` | 輸出面板 |
 | `pipeline.js` | **從頁面到下載檔的所有步驟** |
-| `build-pages.js` | 把選好的頁面組成一份 PDF，也負責每張紙放 2 或 4 頁 |
+| `build-pages.js` | 把選好的頁面組成一份 PDF，也負責每張紙放 2 或 4 頁；有遮蔽的頁面在這裡就變成影像 |
+| `redact.js` | 遮蔽的規則：哪些頁面有黑框、同名欄位、同一頁的複本、下載前的檢查。開頭有兩個開關，見[第 5 節](#5-改之前要知道的規則)的「遮蔽」 |
+| `redact-pdf.js` | 讓其他頁面不會把遮蔽頁的字型、圖片等內容一起帶進下載檔 |
 | `ops.js` | 五種加工的名稱、預設值、套用順序 |
 | `pagenum.js`、`watermark.js`、`size.js`、`crop.js`、`metadata.js` | 五種加工各自的計算 |
 | `compress.js`、`split.js`、`text-extract.js`、`extract-images.js` | 壓縮、拆分、抓文字、取出內嵌圖片 |
@@ -153,11 +155,23 @@ state.undo/redo                                              // 整份 docs 的�
 11. 裁切和頁面尺寸的「填滿紙張」只是改變可見範圍，內容還在檔案裡，頁面轉成影像才會真的去掉。所以有裁掉內容時（`cutsOff()`），壓縮後就算變大，也不能改回原始品質的版本。不要把裁切說成刪除。
 12. 下載的一定是新的檔案，原檔的密碼和數位簽章都留不住。這件事要讓使用者知道，提醒的文字在 `panel-output.js` 的 `outputNotes()` 和 `pipeline.js` 的 `runExport()`。
 
+**遮蔽**
+
+遮蔽的承諾是「下載的檔案裡找不到黑框下面的內容」。改到輸出的任何一段，都要想一下遮蔽頁的內容會不會從別的地方跑出來，並執行 `tests/redact.test.mjs`。
+
+- 黑框是 `page.notes` 裡的 `redact`，但不會寫成標註。`buildPages` 把整頁畫成 200 DPI 的影像、把黑色填進像素，後面的加工和輸出拿到的都是這張影像。黑色比畫的框四邊各大 2 pt。照片頁也會重新編碼。
+- 遮蔽頁的連結、便利貼和欄位都不放回去；同一個檔案裡同名的欄位會清空（`withoutHidden`）。只要有遮蔽，目錄整份不放，文件資訊一定清除。
+- PDF 的頁面常共用同一份資源清單，複製第 3 頁可能把只在第 2 頁出現的圖片帶進來。所以複製之前先把清單減到每頁真的用到的（`redact-pdf.js`）；看不懂內容、減不了的頁面，也轉成影像。
+- PDF 和拆分在交出去之前會重新打開檢查：遮蔽頁不能有文字、標註或欄位，不通過就不給下載（`checkResult`）。加工加上去的頁碼和浮水印文字不算。每張紙放 2 或 4 頁時，和其他頁拼在同一張的不檢查。
+- `js/redact.js` 開頭的兩個開關：`REMOVE_OUTLINE`（有遮蔽就不放目錄）、`CHECK_RESULT`（交出去之前檢查）。改成 `false` 就會關掉。
+- 縮圖、預覽和檢視用 `redact:false`，只把黑框畫在上面，不必每次轉影像。**要交給使用者的檔案不能用這個選項。**
+- 已知的殘留：其他頁和遮蔽頁共用同一個內嵌字型時，從字型可以看出整份文件用過哪些字，但看不出順序和內容。
+
 **網頁**
 
 13. 安全標頭（CSP）不允許行內 `<script>`，也不允許從其他網站載入任何東西。新的程式一定要放成檔案。
 14. 首頁只載入外框，PDF 套件和工作台按需載入。`scripts/check-bundle.mjs` 會擋下不小心變成一開始就載入的情況。
-15. `localStorage` 有時不能用（無痕視窗、公司政策），讀寫都要包在 `try/catch` 裡。目前的項目：`qpdf-theme`、`qpdf-side`、`qpdf-signs`、`qus-pdf-watermark-presets-v1`、`pdfToolTestPlan`。改名稱會讓使用者存的東西不見。`sessionStorage` 有 `qpdf-updated` 和 `qpdf-again`。
+15. `localStorage` 有時不能用（無痕視窗、公司政策），讀寫都要包在 `try/catch` 裡。目前的項目：`qpdf-theme`、`qpdf-side`、`qpdf-signs`、`qus-pdf-watermark-presets-v1`、`pdfToolTestPlan`、`qpdf-redact-tip`（遮蔽的說明看過了）。改名稱會讓使用者存的東西不見。`sessionStorage` 有 `qpdf-updated` 和 `qpdf-again`。
 16. 給使用者看的錯誤一律是中文，並說明可以怎麼做。套件丟出來的英文錯誤在 `humanError()` 統一轉換。
 17. 寬度 1023px 以下算手機和平板：加工和輸出改成從下方打開的面板，標註工具移到底部。
 18. 網站的每個檔案都會存到使用者的裝置（約 8 MB，上限設 10 MB，`check-bundle.mjs` 會檢查）。不存的只有手冊 PDF、授權文字和驗收清單，規則在 `scripts/site-files.mjs`。加入大檔案之前先想一下要不要存。
@@ -198,7 +212,8 @@ npm run build && node scripts/check-bundle.mjs
 
 - **離線和更新只能用建置後的網站測**，開發用的網站（`npm run dev`）不會存任何東西。`tests/e2e/offline.spec.mjs` 會自己建置兩個版本，用 `tests/e2e/site.mjs` 模擬 Cloudflare Pages，包含真人檢查的畫面。真人檢查有兩種模擬：全部擋，或只擋網頁。標頭和找不到檔案時的回應，照 `_headers` 和 `404.html` 模擬。
 
-- 目前單元測試 91 項、瀏覽器測試 382 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
+- 目前單元測試 111 項、瀏覽器測試 402 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
+- 遮蔽的單元測試（`tests/redact.test.mjs`）在 Node 裡用 `tests/canvas-page.mjs` 代替瀏覽器的畫布，真的產生下載檔，再把每一段資料解壓縮來找假的個資。
 - 測試用的 PDF 由 `tests/e2e/helpers.mjs` 產生，repo 裡沒有真實文件。**這個 repo 是公開的，不要放進公司文件或個人資料。**
 - CI（`.github/workflows/ci.yml`）分成 `checks`（單元測試、建置）、`e2e`（四組同時跑，最長一組約 6 分鐘）和 `build`（全部通過才會綠燈）。**看 `build` 就好。**
 - 自動測試蓋不到的（印表機、Windows 開檔、手機觸控）列在正式站的 `/test-plan`，改到相關功能時照著勾一次。
@@ -208,7 +223,7 @@ npm run build && node scripts/check-bundle.mjs
 1. 從最新的 `main` 建立分支。
 2. 改程式，補上或修改測試。
 3. 更新版本，只有兩處：
-   - `npm version 4.10.4 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
+   - `npm version 4.11.1 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
    - `history.md` 最上面加一段
 4. 畫面或功能有變：更新說明和手冊，見下一節。
 5. 執行單元測試、建置和瀏覽器測試。
@@ -293,7 +308,8 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 刻意不做，或目前做不到：
 
 - 修改 PDF 原有的文字、轉成 Word 或 Excel。
-- 塗黑（遮蔽）。方框不會蓋住內容，裁切也不是刪除；要做的話必須真的移除內容，不能只蓋一塊黑色。
+- 自動找出個資、「搜尋並全部遮蔽」。遮蔽只能自己畫框，漏掉的程式不知道。
+- 只遮掉一部分、其他文字還能搜尋的頁面。遮蔽頁一律整頁變成影像，才能保證內容真的不見；檔案也可能因此變大。
 - 有法律效力的電子簽章。
 - 自動儲存工作內容。檔案不離開使用者的電腦是這個網站的前提。
 - 執行表單裡的計算和驗證程式（安全考量，`quickjs` 沒有打包進來）。
@@ -303,6 +319,7 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 
 | 功能 | 備註 |
 | --- | --- |
+| 遮蔽：說明圖片和手冊 PDF | V4.11.0 只更新了文字。`notes-bar`、`notes` 等圖片還沒有「遮蔽」按鈕，手冊 PDF 還是舊的內容。在有瀏覽器的電腦執行 `npm run manual:images` 和 `npm run manual:pdf`，注意列出來的超出頁面的頁碼 |
 | 比較：認出整段搬移、合併連續的重新編號 | 目前會列成很多處。改 `compare-core.js`，單元測試已經很完整 |
 | 比較：差異報告 PDF、比較圖片和線條 | 圖片比較要先把頁面轉成影像，速度和誤判都要評估 |
 | 輸出時設定開啟密碼 | pdf-lib 不支援加密，需要另外找套件 |
@@ -321,8 +338,8 @@ project:
   name: Qu's PDF 工作台
   repo: Quinnhung/pdftool          # public: never commit company names, real people, real documents or secrets
   site: https://pdfs.w.yuai.us     # Cloudflare Pages, deploys main automatically (build: npm run build, output: dist)
-  version_at_writing: 4.10.3       # source of truth: package.json
-  status: feature-complete; the owner wants no new PDF features (OCR etc.) after V4.9.0. Better user experience is welcome; report risks you find and let the owner decide
+  version_at_writing: 4.11.0       # source of truth: package.json
+  status: feature-complete; the owner wants no new PDF features (OCR etc.) after V4.9.0, except 遮蔽 (V4.11.0), which the owner asked for. Better user experience is welcome; report risks you find and let the owner decide
   owner_language: zh-TW            # reply in Traditional Chinese (Taiwan wording), short, plain, no jargon
   ui_language: zh-TW               # every string shown to users; code comments are in plain English
 
@@ -344,6 +361,7 @@ read_first:
   - js/forms-pdf.js (header comment)    # why fields are rebuilt at the end
 
 invariants:                             # breaking one of these has caused a real bug before
+  - what a black box (遮蔽) hides is nowhere in a download; read 遮蔽 in section 5 before changing any output step, and run tests/redact.test.mjs
   - what thumbnails, preview and 檢視 show == what is downloaded (one pipeline, never a second implementation)
   - files never leave the device; no network requests except the site's own static files; CSP blocks the rest
   - page.notes and page.fill are replaced, never mutated (undo snapshots and change detection compare identity)
@@ -376,7 +394,7 @@ invariants:                             # breaking one of these has caused a rea
 
 versioning:                             # tests/guide.test.mjs fails if they disagree; 檢查更新 compares this number
   - package.json + package-lock.json    # npm version X.Y.Z --no-git-tag-version
-  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 35
+  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 36
 
 docs_to_keep_in_step:
   - js/app.js openHelp()                # short version, must not need scrolling

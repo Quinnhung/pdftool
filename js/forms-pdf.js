@@ -1,5 +1,7 @@
+import {isRedacted} from './notes.js';
 import {applyMatrix,multiply} from './pdf-geometry.js';
 import {CHECK,fieldValue,isChanged,isForm,isOn,layoutField,ownFields,pageFields} from './forms.js';
+import {emptyPage,trimLooks} from './redact-pdf.js';
 import {hiddenFonts,hiddenText,nums,rgb,sheetMatrix,textPicture} from './notes-pdf.js';
 
 // The fields of a form in the finished PDF.
@@ -66,6 +68,42 @@ function textName(d){
   return parts.reverse().join('.');
 }
 
+// The names of the fields on a page, those nothing is shown of included.
+export async function fieldNames(file,index){
+  const doc=await formDoc(file);
+  return doc?widgets(doc.getPage(index)).map(w=>textName(w.dict)).filter(Boolean):[];
+}
+
+// The form of a file that has a black box on some page. Copying a field copies whatever it leads to,
+// so everything that can lead to a hidden value is cut first, in a copy of its own.
+const plainDocs=new WeakMap(),PLAIN=['URI','JavaScript','Named'];
+function plainForm(file,hidden){
+  if(!plainDocs.has(hidden))plainDocs.set(hidden,(async()=>{
+    if(!await formDoc(file))return null;
+    const d=await PDFLib.PDFDocument.load(await file.arrayBuffer(),{updateMetadata:false}),done=new Map(),list=formOf(d).lookup(name('DR'));
+    // Actions can name other fields.
+    const plain=a=>a instanceof PDFLib.PDFDict&&PLAIN.some(s=>a.lookup(name('S'))===name(s))&&!a.has(name('Next'));
+    d.getPages().forEach((page,i)=>{
+      if(hidden.pages.has(i)){emptyPage(page);return}
+      for(const {dict} of widgets(page)){
+        const secret=hidden.names.has(textName(dict));
+        for(const x of chain(dict)){
+          if(x.has(name('A'))&&!plain(x.lookup(name('A'))))x.delete(name('A'));
+          const more=x.lookup(name('AA'));
+          if(more instanceof PDFLib.PDFDict)for(const k of more.keys())if(!plain(more.lookup(k)))more.delete(k);
+          if(secret)for(const k of ['V','DV','I','RV'])x.delete(name(k));
+        }
+        if(secret&&own(dict,'FT')!==name('Btn')){dict.delete(name('AP'));continue}
+        try{trimLooks(dict,d.context,done)}catch(e){console.warn(e);dict.delete(name('AP'))}
+      }
+    });
+    // Of the list all fields share only the fonts are needed; the rest could come from any page.
+    if(list instanceof PDFLib.PDFDict)for(const k of list.keys())if(k!==name('Font')&&k!==name('Encoding'))list.delete(k);
+    return d;
+  })());
+  return plainDocs.get(hidden);
+}
+
 // `values`: false keeps what the file had (檢視 shows what is filled in by itself).
 export async function addForms(pdf,places,{values=true}={}){
   const L=PDFLib,ctx=pdf.context,sheets=pdf.getPages(),fonts=hiddenFonts(pdf),fields=new Map(),taken=new Map();
@@ -73,8 +111,9 @@ export async function addForms(pdf,places,{values=true}={}){
   const nameFor=(full,file)=>{let to=full;for(let k=2;taken.has(to)&&taken.get(to)!==file;k++)to=`${full}_${k}`;taken.set(to,file);return to};
   let form=null;
   for(const p of places){
-    const sheet=sheets[p.sheet],doc=await formDoc(p.page.file);
-    if(!sheet)continue;
+    const sheet=sheets[p.sheet],doc=await(values&&p.page.hidden?plainForm(p.page.file,p.page.hidden):formDoc(p.page.file));
+    // Pages with a black box have no fields any more; what they showed is in the picture.
+    if(!sheet||(values&&isRedacted(p.page)))continue;
     const {matrix:toPage,view}=sheetMatrix(sheet,p),M=multiply(toPage,view),scale=Math.sqrt(Math.abs(M[0]*M[3]-M[1]*M[2])),turn=[M[0]/scale,M[1]/scale,M[2]/scale,M[3]/scale,0,0],clip=p.clip||[0,0,p.width,p.height];
     if(doc){
     const copier=copierFor(doc,ctx),source=formOf(doc),list=await pageFields(p.page.file,p.page.sourceIndex);

@@ -76,8 +76,9 @@ export async function fieldsOf(page,{own=true}={}){
   const file=await pageFields(page.file,page.sourceIndex);
   return Object.assign([...(page.mine?[]:file),...(own?ownFields(page):[])],{buttons:file.buttons||[]});
 }
-export const fieldValue=(page,f)=>page.fill&&Object.hasOwn(page.fill,f.name)?page.fill[f.name]:f.value;
-export const isChanged=(page,f)=>!!page.fill&&Object.hasOwn(page.fill,f.name)&&String(page.fill[f.name])!==String(f.value);
+// `page.hidden`: fields that a black box on another page of the file empties (redact.js).
+export const fieldValue=(page,f)=>page.hidden?.names.has(f.name)?emptyValue(f):page.fill&&Object.hasOwn(page.fill,f.name)?page.fill[f.name]:f.value;
+export const isChanged=(page,f)=>!!page.hidden?.names.has(f.name)||(!!page.fill&&Object.hasOwn(page.fill,f.name)&&String(page.fill[f.name])!==String(f.value));
 export const emptyValue=f=>f.kind==='text'||f.kind==='choice'?(f.many?[]:''):'Off';
 export const isOn=(f,value)=>value!=='Off'&&value===f.on;
 // What a choice shows for its value.
@@ -133,7 +134,7 @@ export async function drawFields(g,page,view,o){
 //
 // Boxes and buttons come from PDF.js as pictures of their own (annotationCanvasMap); without the
 // map every box would be drawn ticked.
-const drawnHere=page=>!!(page.fill||page.mine||page.notes?.some(n=>n.type==='field'));
+const drawnHere=page=>!!(page.fill||page.mine||page.hidden?.names.size||page.notes?.some(n=>n.type==='field'));
 export const fieldMode=(page,without=drawnHere(page))=>without?{annotationMode:2,annotationCanvasMap:new Map()}:{annotationMode:1};
 // Buttons are not fields to fill in, so they are put back.
 export async function drawButtons(g,page,view,mode){

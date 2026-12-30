@@ -16,8 +16,9 @@ import {applyMatrix,invert,multiply} from './pdf-geometry.js';
 //   {type:'memo', rect:[x,y,w,h], color, text}             便利貼: an icon, the text shows when opened
 //   {type:'field', rect:[x,y,w,h], kind, name, label, …}   表單欄位 made here (fields-edit.js, forms.js)
 //   {type:'sign', rect:[x,y,w,h], src}                         a PNG as a data: address
+//   {type:'redact', rect:[x,y,w,h]}                            遮蔽: burned into the page, see redact.js
 
-export const NOTE_NAMES={text:'文字',hl:'螢光筆',ul:'底線',st:'刪除線',line:'線條',arrow:'箭頭',box:'方框',memo:'便利貼',field:'表單欄位',sign:'簽名／蓋章'};
+export const NOTE_NAMES={text:'文字',hl:'螢光筆',ul:'底線',st:'刪除線',line:'線條',arrow:'箭頭',box:'方框',memo:'便利貼',field:'表單欄位',sign:'簽名／蓋章',redact:'遮蔽'};
 export const MARKER_COLORS=[['黃','#FDE047'],['綠','#86EFAC'],['藍','#93C5FD'],['粉紅','#F9A8D4'],['橘','#FDBA74']];
 export const INK_COLORS=[['紅','#DC2626'],['藍','#1D4ED8'],['黑','#0F172A'],['綠','#15803D']];
 export const noteColors=type=>type==='hl'||type==='memo'?MARKER_COLORS:INK_COLORS;
@@ -28,6 +29,7 @@ let seq=0;
 export const newId=()=>'n'+(++seq);
 export const isMark=n=>n.type==='hl'||n.type==='ul'||n.type==='st';
 export const canMove=n=>!isMark(n);
+export const isRedacted=page=>!!page.notes?.some(n=>n.type==='redact');
 
 // Changes when the notes of a page change; undo brings the earlier value back.
 const stamps=new WeakMap();let nextStamp=0;
@@ -71,6 +73,20 @@ export function noteBox(n,measure){
 export function mapBox(D,[x,y,w,h]){
   const p=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b])=>applyMatrix(D,a,b)),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),l=Math.min(...xs),t=Math.min(...ys);
   return [l,t,Math.max(...xs)-l,Math.max(...ys)-t];
+}
+
+// 遮蔽: the black is a little larger than the box that was drawn (points), so that no edge of a
+// letter shows, and it ends on whole pixels. `view` holds the scale of the canvas.
+export const REDACT_PAD=2;
+export function blackBox(n,view){
+  const [x,y,w,h]=mapBox(noteMatrix(n,view),n.rect),pad=REDACT_PAD*Math.sqrt(Math.abs(view[0]*view[3]-view[1]*view[2])),l=Math.floor(x-pad),t=Math.floor(y-pad);
+  return [l,t,Math.ceil(x+w+pad)-l,Math.ceil(y+h+pad)-t];
+}
+function drawBlack(g,n,view){
+  g.save();
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#000000';
+  g.fillRect(...blackBox(n,view));
+  g.restore();
 }
 
 // The icon of a 便利貼: a sheet with a folded corner and lines, as parts of its size.
@@ -123,7 +139,10 @@ export function drawText(g,n){
 }
 // `view` here also holds the scale of the canvas.
 export async function drawNotes(g,notes,view){
+  const black=[];
   for(const n of notes||[]){
+    // Over everything else on the page.
+    if(n.type==='redact'){black.push(n);continue}
     // Fields are drawn with what is filled in (forms.js).
     if(n.type==='field')continue;
     const picture=n.type==='sign'?await loadPicture(n.src).catch(()=>null):null;
@@ -147,6 +166,7 @@ export async function drawNotes(g,notes,view){
     }
     g.restore();
   }
+  for(const n of black)drawBlack(g,n,view);
 }
 
 // What a screen reader says, and what the note is called in messages.

@@ -1,6 +1,7 @@
 import {getPDF} from './core.js';
 import {pageFrame,applyMatrix,multiply} from './pdf-geometry.js';
 import {addNotes,memoAnnotation} from './notes-pdf.js';
+import {isRedacted} from './notes.js';
 import {addForms} from './forms-pdf.js';
 
 // The outline (目錄) and the links of the source files, put back into the finished PDF.
@@ -32,8 +33,9 @@ async function readDest(doc,dest){
   }catch{return null}
 }
 
-// `notes`: also put the 標註 and what was filled in on the pages.
-export async function addNavigation(bytes,places,{notes=false}={}){
+// `notes`: also put the 標註 and what was filled in on the pages. `outline`: false leaves the outline
+// out: its titles can repeat what a black box hides.
+export async function addNavigation(bytes,places,{notes=false,outline=true}={}){
   const L=PDFLib,name=s=>L.PDFName.of(s);
   const pdf=await L.PDFDocument.load(bytes,{updateMetadata:false}),ctx=pdf.context,sheets=pdf.getPages(),frames=sheets.map(pageFrame);
   const files=[...new Set(places.map(p=>p.page.file).filter(isPdf))];
@@ -73,7 +75,8 @@ export async function addNavigation(bytes,places,{notes=false}={}){
   for(const f of files){try{docs.push(await getPDF(f))}catch{docs.push(null)}}
   for(const p of places){
     const k=files.indexOf(p.page.file),doc=docs[k];
-    if(!doc||!fits(p))continue;
+    // A page with a black box is only a picture: its links and notes can say what the box hides.
+    if(!doc||!fits(p)||(notes&&isRedacted(p.page)))continue;
     let list=[];
     try{list=await(await doc.getPage(p.page.sourceIndex+1)).getAnnotations()}catch{}
     for(const a of list){
@@ -112,7 +115,7 @@ export async function addNavigation(bytes,places,{notes=false}={}){
     return out;
   };
   const trees=[];
-  for(const [k,doc] of docs.entries()){
+  if(outline)for(const [k,doc] of docs.entries()){
     let tree=[];
     if(doc)try{tree=await build(doc,k,await doc.getOutline())}catch(e){console.warn(e)}
     trees.push(tree);

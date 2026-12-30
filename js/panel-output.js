@@ -2,6 +2,7 @@ import {state,esc} from './core.js';
 import {icon} from './icons.js';
 import {keptPages,outputGroups} from './pipeline.js';
 import {cutsOff} from './ops.js';
+import {redactedCount,uncoveredCopies,withoutHidden} from './redact.js';
 import {protections} from './protection.js';
 import {PHOTO_PAGES,PHOTO_SIZES} from './photo.js';
 
@@ -78,10 +79,16 @@ export function outputNotes(o,ops,had={}){
   if(had.signed&&(o.fmt==='pdf'||o.fmt==='split'))out.push('原檔有數位簽章。下載的檔案裡，簽章會失效，只剩下圖樣。需要有效的簽章時，請用原檔。');
   if(cut&&o.fmt==='pdf'&&o.size==='orig')out.push('裁掉的內容還在檔案裡。要真的去掉，請把「檔案大小」改成「平衡」或「最小」。');
   if(cut&&o.fmt==='split')out.push('裁掉的內容還在檔案裡。要真的去掉，請先用「平衡」或「最小」輸出成一個 PDF，再拿它來拆分。');
+  if(had.uncovered?.length)out.push(`第 ${had.uncovered.map(i=>i+1).join('、')} 頁和遮蔽過的頁面是同一頁，但是沒有遮蔽。不想露出來的話，請也遮蔽，或排除不要的頁面。`);
+  if(had.redacted){
+    out.push(`有 ${had.redacted} 頁遮蔽，會變成影像，文字不能搜尋和複製。${o.fmt==='pdf'||o.fmt==='split'?'目錄和文件資訊也會拿掉。':''}`);
+    if(had.emptied)out.push('遮蔽頁上的表單欄位，在其他頁如果有同名的，內容也會清空。');
+  }
   return out;
 }
 export async function refreshNotes(box){
-  const had=await protections(keptPages(state.docs)),el=box?.querySelector('#outNotes');
+  const pages=keptPages(state.docs),shared=await withoutHidden(pages);
+  const had={...await protections(pages),redacted:redactedCount(pages),uncovered:uncoveredCopies(pages),emptied:shared.some(p=>p.hidden?.names.size)},el=box?.querySelector('#outNotes');
   if(!el)return;
   const html=outputNotes(state.output,state.ops,had).map(t=>`<p class="hint hint-warn">${t}</p>`).join('');
   if(el.innerHTML!==html)el.innerHTML=html;

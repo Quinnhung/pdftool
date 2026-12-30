@@ -1,5 +1,5 @@
 import {applyMatrix,multiply,pageFrame} from './pdf-geometry.js';
-import {LINE,MEMO,MEMO_INK,arrowHead,baseline,drawText,isMark,layoutText,loadPicture,measureText,noteBox,noteMatrix,strike,viewOfPlace} from './notes.js';
+import {LINE,MEMO,MEMO_INK,arrowHead,baseline,drawText,isMark,isRedacted,layoutText,loadPicture,measureText,noteBox,noteMatrix,strike,viewOfPlace} from './notes.js';
 
 // 標註 in the finished PDF. Marks, lines and boxes are real PDF annotations, so other PDF programs
 // can change or remove them. Text and signatures become part of the page.
@@ -118,7 +118,8 @@ export async function addNotes(pdf,places){
   const embed=(key,make)=>{if(!pictures.has(key))pictures.set(key,make());return pictures.get(key)};
   for(const p of places){
     const sheet=sheets[p.sheet],notes=p.page.notes;
-    if(!sheet||!notes?.length)continue;
+    // Drawn into the picture already (遮蔽).
+    if(!sheet||!notes?.length||isRedacted(p.page))continue;
     ownParts(sheet.node);
     const {matrix:toPage,view}=sheetMatrix(sheet,p),clip=p.clip||[0,0,p.width,p.height],content=[];
     for(const n of notes){

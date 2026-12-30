@@ -341,14 +341,16 @@ button{cursor:pointer}
 .vw-notes text{white-space:pre}
 .vw-notes .note-hl{mix-blend-mode:multiply}
 .vw[data-tool=cur] .note{pointer-events:auto;cursor:pointer;outline:none}
-.vw[data-tool=cur] .note:is(.note-text,.note-sign,.note-box,.note-line,.note-arrow){cursor:move;touch-action:none}
+.vw[data-tool=cur] .note:is(.note-text,.note-sign,.note-box,.note-line,.note-arrow,.note-redact){cursor:move;touch-action:none}
 .vw[data-tool=cur] .note :not(.note-grip):is([fill=none]){pointer-events:none}
 .vw[data-tool=cur] .note-grip{pointer-events:stroke}
 .vw[data-tool=text] .note-text{pointer-events:auto;cursor:move;touch-action:none}
 .vw[data-tool=cur] .note:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .vw.noting .vw-links>*{pointer-events:none}
+.vw[data-tool=redact] .note-redact{pointer-events:auto;cursor:move;touch-action:none;outline:none}
+.vw[data-tool=redact] .note-redact:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .vw[data-tool=text] .vw-page{cursor:text}
-.vw:is([data-tool=hl],[data-tool=ul],[data-tool=st],[data-tool=line],[data-tool=arrow],[data-tool=box]) .vw-page{touch-action:none;cursor:crosshair}
+.vw:is([data-tool=hl],[data-tool=ul],[data-tool=st],[data-tool=line],[data-tool=arrow],[data-tool=box],[data-tool=redact]) .vw-page{touch-action:none;cursor:crosshair}
 .vw.noting:not([data-tool=cur]) .textLayer :is(span,br){user-select:none;-webkit-user-select:none;cursor:inherit}
 .vw:is([data-tool=hl],[data-tool=ul],[data-tool=st]) .textLayer span{cursor:text!important}
 .note-ui{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;transform:scale(var(--total-scale-factor));pointer-events:none}

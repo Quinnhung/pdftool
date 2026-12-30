@@ -1,7 +1,7 @@
 import {state,toast,checkpoint,undo,redo} from './core.js';
 import {icon} from './icons.js';
 import {applyMatrix,invert} from './pdf-geometry.js';
-import {FONT,LINE,noteColors,newId,canMove,noteMatrix,newMatrix,moveNote,MEMO,MEMO_INK,MEMO_SIZE,noteBox,mapBox,layoutText,baseline,arrowHead,strike,noteLabel} from './notes.js';
+import {FONT,LINE,noteColors,newId,canMove,noteMatrix,newMatrix,moveNote,MEMO,MEMO_INK,MEMO_SIZE,noteBox,mapBox,REDACT_PAD,layoutText,baseline,arrowHead,strike,noteLabel} from './notes.js';
 import {foldRadicals} from './text-extract.js';
 import {askSignature} from './sign.js';
 import {FIELD_TOOLS,readNames,defaultRect,cellRect,makeField,copyField,snapPoint,convertFields,settingsHtml,applySettings,kindName} from './fields-edit.js';
@@ -11,8 +11,10 @@ import {FIELD_TOOLS,readNames,defaultRect,cellRect,makeField,copyField,snapPoint
 // `host` is what 檢視 lends: root, scroll, sheets[], pages() , frames[] ({view, W, H} of the pages
 // that are drawn), frame(i) (the same, worked out when needed), current(), changed(), render().
 
-const TOOLS=[['cur','cursor','選取'],['text','type','文字'],['hl','marker','螢光筆'],['ul','underline','底線'],['st','strike','刪除線'],['line','line','線條'],['arrow','arrow','箭頭'],['box','box','方框'],['memo','memo','便利貼'],['sign','sign','簽名／蓋章'],['fields','form','表單欄位']];
-const DRAWN=new Set(['hl','ul','st','line','arrow','box',...FIELD_TOOLS.slice(1).map(t=>t[0])]);
+// 遮蔽 stands apart from 方框: one takes the content away, the other only draws around it.
+const SEP=['sep'];
+const TOOLS=[['cur','cursor','選取'],['text','type','文字'],['hl','marker','螢光筆'],['ul','underline','底線'],['st','strike','刪除線'],['line','line','線條'],['arrow','arrow','箭頭'],['box','box','方框'],['memo','memo','便利貼'],['sign','sign','簽名／蓋章'],SEP,['redact','redact','遮蔽'],SEP,['fields','form','表單欄位']];
+const DRAWN=new Set(['hl','ul','st','line','arrow','box','redact',...FIELD_TOOLS.slice(1).map(t=>t[0])]);
 const SIZES=[8,9,10,11,12,14,16,18,20,24,28,32,40,48,60,72],WIDTH=2;
 const SVG='http://www.w3.org/2000/svg';
 // Kept for the next note, also after 完成.
@@ -106,7 +108,7 @@ function setDesign(on){
   const box=e.bar.querySelector('.note-tools');
   box.setAttribute('aria-label',on?'表單欄位工具':'標註工具');
   box.innerHTML=(on?`<button type="button" data-tool="notes" title="回到標註">${icon('chevLeft',16)}<span>標註</span></button><span class="vw-sep"></span>`:'')
-    +(on?FIELD_TOOLS:TOOLS).map(([k,ic,label])=>`<button type="button" data-tool="${k}" ${k==='fields'?'':'aria-pressed="false"'} title="${label}">${icon(ic,16)}<span>${label}</span></button>`).join('');
+    +(on?FIELD_TOOLS:TOOLS).map(([k,ic,label])=>k==='sep'?'<span class="vw-sep"></span>':`<button type="button" data-tool="${k}" ${k==='fields'?'':'aria-pressed="false"'} title="${label}">${icon(ic,16)}<span>${label}</span></button>`).join('');
   setTool('cur');
   e.host.designed();
   if(on){const mine=e;readNames().then(some=>{if(e===mine&&e.design){e.inFile=some;showBar()}})}
@@ -143,6 +145,7 @@ function onBar(ev){
     // From the keyboard there is no place to click: start in the middle of the page.
     if(b.dataset.tool==='text'&&!ev.detail)typeInMiddle();
     if(b.dataset.tool==='memo'&&!ev.detail)memoInMiddle();
+    if(b.dataset.tool==='redact'){if(!ev.detail)redactInMiddle();redactTip()}
     if(b.dataset.tool.startsWith('f-')&&!ev.detail)fieldInMiddle(b.dataset.tool);
   }
 }
@@ -158,11 +161,12 @@ function showBar(){
   if(e.design)o.innerHTML=n?`<span class="note-what">${kindName(n)}</span>${btn('set',icon('gear',16),'設定（Enter）')}${btn('copy',icon('copy',16),'再放一個（Ctrl+D）')}${btn('del',icon('trash',16),'刪除（Delete）')}`
     :e.tool!=='cur'?'<span class="note-tip">在頁面上拖出範圍，或點一下放一個</span>'
     :e.inFile?'<button class="btn btn-secondary btn-sm" type="button" data-k="convert">修改檔案原有的欄位</button>':'<span class="note-tip">選一種欄位，再到頁面上放</span>';
-  else o.innerHTML=(type&&type!=='sign'?`<div class="note-colors" role="radiogroup" aria-label="顏色">${noteColors(type).map(([name,c])=>`<button type="button" role="radio" aria-checked="${c===color}" aria-label="${name}" title="${name}" data-k="c${c}" data-color="${c}" style="--c:${c}"></button>`).join('')}</div>`:'')
+  else o.innerHTML=(type==='redact'&&!n?'<span class="note-tip">拖出黑框蓋住內容，蓋大一點比較安全</span>':'')
+    +(type&&type!=='sign'&&type!=='redact'?`<div class="note-colors" role="radiogroup" aria-label="顏色">${noteColors(type).map(([name,c])=>`<button type="button" role="radio" aria-checked="${c===color}" aria-label="${name}" title="${name}" data-k="c${c}" data-color="${c}" style="--c:${c}"></button>`).join('')}</div>`:'')
     +(type==='text'?`${btn('small',icon('minus',16),'字縮小')}<output class="tnum" aria-label="字級">${size}</output>${btn('big',icon('plus',16),'字放大')}${btn('bold','<b>B</b>','粗體',`aria-pressed="${!!bold}"`)}`:'')
     +(n&&!e.typing?`${n.type==='text'||n.type==='memo'?btn('edit',icon('pen',16),n.type==='memo'?'打開便利貼':'修改文字'):''}${btn('del',icon('trash',16),'刪除（Delete）')}`:'');
   // While fields are put down one after another, nothing may lie over the next place.
-  const where=n&&!phone()&&!(e.design&&e.tool!=='cur')?e.float:e.bar.querySelector('.note-side');
+  const where=n&&!phone()&&!((e.design||e.tool==='redact')&&e.tool!=='cur')?e.float:e.bar.querySelector('.note-side');
   if(o.parentNode!==where){where.append(o)}
   e.float.hidden=where!==e.float;
   if(where===e.float)placeFloat(n);
@@ -213,6 +217,8 @@ function shape(n){
   if(n.type==='hl')return n.rects.map(([x,y,width,height])=>el('rect',{x,y,width,height,fill:color}));
   if(n.rects)return n.rects.flatMap(r=>{const s=strike(n.type,r);return [el('rect',{x:r[0],y:r[1],width:r[2],height:r[3],fill:'transparent'}),el('rect',{x:r[0],y:s.y-s.width/2,width:r[2],height:s.width,fill:color})]});
   if(n.type==='box'){const [x,y,width,height]=n.rect,r={x,y,width,height};return [el('rect',{...r,...stroke}),el('rect',{...r,...grip})]}
+  // As large as it will be in the download; the red line is only shown here.
+  if(n.type==='redact'){const [x,y,w,h]=n.rect,p=REDACT_PAD;return [el('rect',{x:x-p,y:y-p,width:w+2*p,height:h+2*p,fill:'#000',stroke:'#DC2626','stroke-width':1.5})]}
   if(n.type==='sign'){const [x,y,width,height]=n.rect;return [el('rect',{x,y,width,height,fill:'transparent'}),el('image',{x,y,width,height,href:n.src,preserveAspectRatio:'none'})]}
   if(n.type==='memo'){
     const [x,y,w,h]=n.rect,d=pts=>'M'+pts.map(([a,b])=>`${x+a*w} ${y+b*h}`).join('L'),line={fill:'none',stroke:MEMO_INK,'stroke-width':w*.05};
@@ -233,12 +239,14 @@ export function paint(i){
   if(!f)return;
   const draft=e.draft?.i===i?e.draft.note:null,list=notesOf(i).filter(n=>n.id!==draft?.id&&n.id!==(e.typing?.i===i&&e.typing.note.id));
   if(draft)list.push(draft);
+  // The black lies over everything else, as in the download.
+  list.sort((a,b)=>(a.type==='redact')-(b.type==='redact'));
   // Fields are inputs (forms-edit.js) unless they are being made.
   if(!e.design)for(let k=list.length-1;k>=0;k--)if(list[k].type==='field')list.splice(k,1);
   if(!list.length)return;
   const svg=el('svg',{class:'vw-notes',viewBox:`0 0 ${f.W} ${f.H}`,preserveAspectRatio:'none'});
   for(const n of list){
-    const live=e.design?n.type==='field':e.tool==='cur';
+    const live=e.design?n.type==='field':e.tool==='cur'||(e.tool==='redact'&&n.type==='redact');
     const g=el('g',{class:`note note-${n.type}`,'data-id':n.id,transform:`matrix(${noteMatrix(n,f.view)})`,'aria-label':noteLabel(n),role:live||(n.type==='memo'&&!e.design)?'button':'img',...(live||(n.type==='memo'&&!e.tool)?{tabindex:0}:{})},...shape(n));
     if(live)g.addEventListener('focus',()=>{if(e.sel?.i!==i||e.sel.id!==n.id)select(i,n.id)});
     svg.append(g);
@@ -251,7 +259,7 @@ export function paint(i){
 function paintAll(){e.host.sheets.forEach((s,i)=>{if(e.host.frames[i]&&(s.querySelector('.vw-notes,.note-ui')||notesOf(i).length))paint(i)})}
 
 // The frame around the chosen note, with the grips that change its size.
-const GRIPS={field:['tl','tr','bl','br'],box:['tl','tr','bl','br'],sign:['tl','tr','bl','br'],line:['a','b'],arrow:['a','b'],text:['w']};
+const GRIPS={field:['tl','tr','bl','br'],box:['tl','tr','bl','br'],sign:['tl','tr','bl','br'],redact:['tl','tr','bl','br'],line:['a','b'],arrow:['a','b'],text:['w']};
 function gripPoint(n,k,[x,y,w,h]){
   if(k==='a'||k==='b')return n[k];
   if(k==='w')return [x+Math.max(w,Math.min(n.w,w)),y+h/2];
@@ -263,7 +271,7 @@ function selection(i,n,f){
   ui.className='note-ui';
   if(!n.a)ui.innerHTML=`<span class="note-frame" style="left:${x-2}px;top:${y-2}px;width:${w+4}px;height:${h+4}px"></span>`;
   // A small box keeps its middle free to be dragged.
-  const small=n.type==='field'&&Math.min(w,h)<20;
+  const small=(n.type==='field'||n.type==='redact')&&Math.min(w,h)<20;
   for(const k of small?['br']:GRIPS[n.type]||[]){
     const [px,py]=applyMatrix(D,...gripPoint(n,k,own)).map(v=>small?v+5:v),s=document.createElement('span');
     s.className='note-grab';s.dataset.grip=k;s.style.left=`${px}px`;s.style.top=`${py}px`;
@@ -304,8 +312,8 @@ function down(ev){
   const grip=ev.target.closest('.note-grab'),on=hit(ev),i=sheetAt(ev);
   if(e.typing&&e.tool!=='text')commit();
   e.over=on;
-  // While making fields, one that is there can be taken hold of with any tool.
-  if(e.tool==='cur'||(e.design&&(grip||on))){
+  // While making fields or black boxes, one that is there can be taken hold of with the tool on.
+  if(e.tool==='cur'||((e.design||e.tool==='redact')&&(grip||on))){
     if(grip){ev.preventDefault();ev.stopPropagation();const q=pointOn(e.sel.i,ev),n=chosen(),D=noteMatrix(n,e.host.frames[e.sel.i].view),c=applyMatrix(D,...gripPoint(n,grip.dataset.grip,noteBox(n)));e.press={kind:'grip',grip:grip.dataset.grip,i:e.sel.i,note:n,off:n.type==='field'?[c[0]-q[0],c[1]-q[1]]:[0,0]};return}
     if(!on){if(e.sel)select(e.sel.i,null);return}
     ev.stopPropagation();
@@ -320,6 +328,7 @@ function down(ev){
   if(!DRAWN.has(e.tool)||i<0||!e.host.frames[i])return;
   const at=pointOn(i,ev),base={id:newId(),type:e.tool,m:newMatrix(e.host.frames[i].view),color:colorOf(e.tool)};
   if(e.design){if(e.sel)select(e.sel.i,null);e.press={kind:'draw',i,at:snapPoint(at,null,e.host.pages()[i],e.host.frames[i]),base:{...base,type:'field',kind:'text',label:''}};return}
+  if(e.tool==='redact'){if(e.sel)select(e.sel.i,null);delete base.color;e.press={kind:'draw',i,at,base};return}
   if(e.tool==='line'||e.tool==='arrow'||e.tool==='box'){e.press={kind:'draw',i,at,base:{...base,width:WIDTH}};return}
   const layer=e.host.sheets[i].querySelector('.textLayer'),near=layer&&nearestLetter(layer,ev.clientX,ev.clientY);
   if(near&&near.far<30)e.press={kind:'mark',i,layer,from:near,base};
@@ -330,8 +339,13 @@ function move(ev){
   if(!e?.tool)return;
   const was=e.touches.get(ev.pointerId);
   if(was)e.touches.set(ev.pointerId,[ev.clientX,ev.clientY]);
-  // Two fingers move the page while a drawing tool is on.
-  if(e.touches.size>1){if(was&&DRAWN.has(e.tool))e.host.scroll.scrollBy((was[0]-ev.clientX)/e.touches.size,(was[1]-ev.clientY)/e.touches.size);return}
+  // Two fingers move the page and make it larger or smaller while a drawing tool is on.
+  if(e.touches.size>1){
+    if(!was||!DRAWN.has(e.tool))return;
+    e.host.scroll.scrollBy((was[0]-ev.clientX)/e.touches.size,(was[1]-ev.clientY)/e.touches.size);
+    if(e.touches.size===2)pinch();
+    return;
+  }
   const p=e.press;
   if(!p)return;
   if(p.kind==='typing'){
@@ -356,10 +370,19 @@ function move(ev){
     const to=nearestLetter(p.layer,ev.clientX,ev.clientY),m=to&&markBetween(p.layer,p.from,to,e.host.sheets[p.i],e.host.frames[p.i]);
     return draft(m?.rects.length?{...p.base,...m}:null);
   }
-  const [x1,y1]=p.at,[x2,y2]=ev.shiftKey&&p.base.type!=='box'&&p.base.type!=='field'&&p.kind==='draw'?straight(p.at,at):p.base.type==='field'?snapPoint(at,null,e.host.pages()[p.i],e.host.frames[p.i],'end'):at;
+  const [x1,y1]=p.at,[x2,y2]=ev.shiftKey&&!BOXES.has(p.base.type)&&p.kind==='draw'?straight(p.at,at):p.base.type==='field'?snapPoint(at,null,e.host.pages()[p.i],e.host.frames[p.i],'end'):at;
   if(Math.hypot(x2-x1,y2-y1)<3)return draft(null);
   const rect=[Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1)];
-  draft(p.kind==='area'?{...p.base,rects:[rect]}:p.base.type==='box'||p.base.type==='field'?{...p.base,rect}:{...p.base,a:[x1,y1],b:[x2,y2]});
+  draft(p.kind==='area'?{...p.base,rects:[rect]}:BOXES.has(p.base.type)?{...p.base,rect}:{...p.base,a:[x1,y1],b:[x2,y2]});
+}
+const BOXES=new Set(['box','field','redact']);
+// The distance of two fingers. Scrolling with both changes it a little; that is no zoom yet.
+function pinch(){
+  const [[x1,y1],[x2,y2]]=[...e.touches.values()],far=Math.max(1,Math.hypot(x2-x1,y2-y1));
+  if(!e.apart){e.apart=far;e.zooming=false}
+  if(!e.zooming&&Math.abs(far-e.apart)<24)return;
+  if(e.zooming)e.host.zoom(far/e.apart,(y1+y2)/2);
+  e.zooming=true;e.apart=far;
 }
 // Move a note; some of it always stays on the page.
 function keepOn(i,n,dx,dy,as=n){
@@ -380,7 +403,7 @@ function resize(p,at,shift){
 }
 function up(ev){
   if(!e)return;
-  e.touches.delete(ev.pointerId);
+  e.touches.delete(ev.pointerId);e.apart=0;
   const p=e.press,d=e.draft;
   e.press=e.draft=null;
   if(!p||p.kind==='typing')return;
@@ -393,9 +416,9 @@ function up(ev){
   if(!d){if(p.kind==='move'){if(e.tool==='cur'&&p.note.type==='memo')openCard(p.i,p.note.id)}else paint(p.i);return}
   if(p.kind==='move')e.moved=Date.now();
   if(p.kind==='move'||p.kind==='grip')change(p.i,d.note.id,()=>d.note);
-  else add(p.i,d.note);
+  else{add(p.i,d.note);if(d.note.type==='redact')select(p.i,d.note.id)}
 }
-function cancel(ev){if(!e)return;e.touches.delete(ev.pointerId);cancelPress()}
+function cancel(ev){if(!e)return;e.touches.delete(ev.pointerId);e.apart=0;cancelPress()}
 function cancelPress(){const p=e.press;e.press=e.draft=null;if(p)paint(p.i)}
 function click(ev){
   if(!e.tool){const n=hit(ev);if(n?.note.type==='memo')openCard(n.i,n.note.id);return}
@@ -557,6 +580,21 @@ function addMemo(i,x,y){
   const note={id:newId(),type:'memo',m:newMatrix(f.view),rect:[at(x,f.W),at(y,f.H),s,s],color:colorOf('memo'),text:''};
   add(i,note);openCard(i,note.id,true);
 }
+// ---------- 遮蔽 ----------
+async function redactInMiddle(){
+  const mine=e,i=e.host.current(),f=await e.host.frame(i);
+  if(e!==mine||!f||e.tool!=='redact')return;
+  const s=e.host.scroll.getBoundingClientRect(),[x,y]=pointOn(i,{clientX:s.left+s.width/2,clientY:s.top+s.height/2}),w=Math.min(120,f.W),h=Math.min(24,f.H),n={id:newId(),type:'redact',m:newMatrix(f.view),rect:[Math.max(0,Math.min(f.W-w,x-w/2)),Math.max(0,Math.min(f.H-h,y-h/2)),w,h]};
+  add(i,n);select(i,n.id);
+}
+// The first time only.
+const TIP='qpdf-redact-tip';
+function redactTip(){
+  try{if(localStorage.getItem(TIP))return;localStorage.setItem(TIP,'1')}catch{if(tipped)return}
+  tipped=true;
+  toast('下載後，這一頁會變成影像，文字不能搜尋和複製。原檔不會改變。');
+}
+let tipped=false;
 async function memoInMiddle(){
   const mine=e,i=e.host.current(),f=await e.host.frame(i);
   if(e!==mine||!f||e.tool!=='memo')return;

@@ -4,6 +4,7 @@ import {photoOptions} from './photo.js';
 import {opProblem,OP_LABELS} from './ops.js';
 import {saveFile} from './save-file.js';
 import {notesStamp} from './notes.js';
+import {uncoveredCopies} from './redact.js';
 
 // What 檢視 and 整理頁面 share about the open document: how its pages look with the 加工, whether
 // it differs from the files that were opened, and the download itself.
@@ -48,11 +49,27 @@ const together=()=>state.view==='edit'&&state.docs.length>1&&state.savedKey!==co
 const wouldBeLost=()=>!!state.docs.length&&(exporting||hasUnsavedChanges()||together()||typing());
 globalThis.addEventListener?.('beforeunload',e=>{if(wouldBeLost()){e.preventDefault();e.returnValue=true}}); // returnValue: Edge and Chrome before 119
 
+// A page with a black box that is also there without one (copied before it was drawn, or the file was
+// opened twice): ask, because the download would show what the box hides.
+function askCopies(at){
+  return new Promise(resolve=>{
+    const d=document.createElement('dialog');
+    d.className='dialog';d.setAttribute('aria-labelledby','copiesTitle');
+    d.innerHTML=`<div class="dialog-body"><h3 id="copiesTitle">有相同的頁面沒有遮蔽</h3><p>第 ${at.map(i=>i+1).join('、')} 頁和遮蔽過的頁面是同一頁，但是沒有黑框，內容會照原樣輸出。</p></div><form method="dialog" class="dialog-foot"><button class="btn btn-secondary" value="go">照樣下載</button><button class="btn btn-primary" value="">先不下載</button></form>`;
+    d.addEventListener('close',()=>{d.remove();resolve(d.returnValue==='go')},{once:true});
+    document.body.append(d);d.showModal();
+    d.querySelector('.btn-primary').focus();
+  });
+}
+
 // Produce the chosen output and download it. Problems are shown as a message.
 export async function exportDocument({onProgress,onStart}={}){
   if(exporting)return;
   const blocked=state.opsOrder.filter(t=>state.ops[t]?.on&&opProblem(t,state.ops[t].settings));
   if(blocked.length&&opsApply(state.output.fmt)){toast(`「${OP_LABELS[blocked[0]]}」${opProblem(blocked[0],state.ops[blocked[0]].settings)}，請先編輯或關掉它`,{kind:'error'});return}
+  const copies=uncoveredCopies(keptPages(state.docs));
+  if(copies.length&&!await askCopies(copies))return;
+  if(exporting)return;
   exporting=true;onStart?.();
   const key=contentKey();
   try{

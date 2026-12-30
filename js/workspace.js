@@ -223,7 +223,7 @@ async function buildThumbs(key){
   if(key!==thumbKey())return;
   const token=++thumbs.token,kept=keptPages(state.docs);
   try{
-    const {bytes,places}=await processPages(kept,state.ops,{normalize:state.output.normalize!==false,total:kept.length,ids:kept.map(p=>p.id),photo:photoOptions(state.output)});
+    const {bytes,places}=await processPages(kept,state.ops,{normalize:state.output.normalize!==false,total:kept.length,ids:kept.map(p=>p.id),photo:photoOptions(state.output),redact:false});
     if(token!==thumbs.token||key!==thumbKey())return;
     const doc=await openPdf(await withMarks(bytes,places,{values:false}));
     if(token!==thumbs.token||key!==thumbKey()){closePdf(doc);return}

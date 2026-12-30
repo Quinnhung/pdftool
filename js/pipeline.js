@@ -11,6 +11,7 @@ import {addNavigation,movePlaces} from './navigation.js';
 import {addNotes,flattenAnnotations,hasNotes} from './notes-pdf.js';
 import {addForms,hasForms,lostFields} from './forms-pdf.js';
 import {protections} from './protection.js';
+import {CHECK_RESULT,REMOVE_OUTLINE,addedText,checkPictures,checkResult,withoutHidden} from './redact.js';
 
 // One document, four steps: the pages the user kept (in order) → 加工 → the chosen output.
 // The editor preview runs the very same steps on a single page.
@@ -25,14 +26,17 @@ async function loadZip(){const {loadJSZip}=await import('../src/utility-vendor.j
 const pad=(n,w=2)=>String(n).padStart(w,'0');
 
 // Pages as one PDF (1-up, as viewers show them), then the switched-on 加工 in order.
-export async function processPages(pages,ops,{normalize=true,withOps=true,offset=0,total,ids,photo}={}){
-  const base=await buildPages({pages,mode:1,normalize,photo});
+// `redact`: see buildPages. `added`: the text 加工 put on pages with a black box, for the last check.
+export async function processPages(pages,ops,{normalize=true,withOps=true,offset=0,total,ids,photo,redact=true}={}){
+  const base=await buildPages({pages,mode:1,normalize,photo,redact}),check=CHECK_RESULT&&base.redacted>0;
   let bytes=base.bytes,places=base.places;
+  if(check)await withPdfjs(bytes,doc=>checkPictures(doc,places));
   if(withOps){
     const ctx={offset,total:total??pages.length,ids:ids??pages.map(p=>p.id)};
     for(const type of APPLY_ORDER){const op=ops?.[type];if(op?.on){bytes=await applyOp(type,bytes,op.settings,ctx);places=opPlaces(type,places,op.settings,ctx.ids)}}
   }
-  return {bytes,places,rasterPages:base.rasterPages};
+  const added=check?await withPdfjs(bytes,doc=>addedText(doc,places)):null;
+  return {bytes,places,rasterPages:base.rasterPages,redacted:base.redacted,flattened:base.flattened,added};
 }
 
 async function nUp(bytes,{layout,orientation,gap,margin}){
@@ -63,8 +67,9 @@ export async function withMarks(bytes,places,{flat=false,values=true}={}){
   return pdf.save();
 }
 
-async function finishPdf(bytes,ops){
-  return ops?.meta?.on?(await cleanMetadata(bytes)).bytes:bytes;
+// Pages with a black box: what the file says about itself can repeat what they hide.
+async function finishPdf(bytes,ops,redacted=0){
+  return ops?.meta?.on||redacted?(await cleanMetadata(bytes)).bytes:bytes;
 }
 
 async function renderImages(bytes,{imgFmt='jpg',imgDpi=150},onProgress){
@@ -106,14 +111,22 @@ export function downloadLabel(output,{count=0,groups=0}={}){
 
 // Build the download for the current workspace. Returns {blob, name, message}.
 export async function runExport(docs,output,ops,{onProgress}={}){
-  const pages=keptPages(docs);
-  if(!pages.length)throw new Error('沒有要輸出的頁面（全部都被排除了）');
-  const base=outputName(docs),notes=[];
+  const kept=keptPages(docs);
+  if(!kept.length)throw new Error('沒有要輸出的頁面（全部都被排除了）');
+  const pages=await withoutHidden(kept),base=outputName(docs),notes=[];
   const step=(label)=>onProgress?.(label);
   step('整理頁面中…');
   const processed=await processPages(pages,ops,{normalize:output.normalize!==false,withOps:opsApply(output.fmt),photo:photoOptions(output)});
   if(processed.rasterPages)notes.push(`${processed.rasterPages} 頁來自無法直接讀取的檔案（例如加密），改以影像輸出`);
   let {bytes,places}=processed;
+  const {redacted,added}=processed;
+  // Only for the file itself: a page with a black box may be in any part of it.
+  const last=async(file,at)=>{if(added)await withPdfjs(file,doc=>checkResult(doc,at,added));return file};
+  if(redacted){
+    if(processed.flattened)notes.push(`另有 ${processed.flattened} 頁和遮蔽頁共用內容，為了不把遮蔽的東西帶出去，也轉成影像`);
+    notes.push(`已遮蔽 ${redacted} 頁。傳出去之前，請打開下載的檔案逐頁看過`);
+  }
+  const navigation={notes:true,outline:!(redacted&&REMOVE_OUTLINE)};
   if(await lostFields(pages))notes.push('有密碼保護的表單：填好的內容已固定在頁面上，不能再修改');
   const had=await protections(pages);
   if(had.locked)notes.push('下載的檔案沒有密碼保護');
@@ -135,7 +148,7 @@ export async function runExport(docs,output,ops,{onProgress}={}){
       if(!smaller)notes.push(cutsOff(ops)?'檔案沒有變小，但裁掉的內容已經去掉了':'壓縮後沒有變小，已改給原始品質（保留文字）的版本');
     }
     step('整理目錄、連結和標註…');
-    bytes=await finishPdf(await addNavigation(bytes,places,{notes:true}),ops);
+    bytes=await last(await finishPdf(await addNavigation(bytes,places,navigation),ops,redacted),places);
     return {blob:new Blob([bytes],{type:'application/pdf'}),name:`${base}.pdf`,message:'PDF 已下載',notes};
   }
 
@@ -148,7 +161,7 @@ export async function runExport(docs,output,ops,{onProgress}={}){
       const out=await PDFLib.PDFDocument.create();
       (await out.copyPages(src,group)).forEach(p=>out.addPage(p));
       const part=places.filter(p=>group.includes(p.sheet)).map(p=>({...p,sheet:group.indexOf(p.sheet)}));
-      files.push(await finishPdf(await addNavigation(await out.save(),part,{notes:true}),ops));
+      files.push(await last(await finishPdf(await addNavigation(await out.save(),part,navigation),ops,redacted),part));
     }
     if(files.length===1)return {blob:new Blob([files[0]],{type:'application/pdf'}),name:`${base}.pdf`,message:'PDF 已下載',notes};
     const JSZip=await loadZip(),zip=new JSZip();
@@ -171,7 +184,8 @@ export async function runExport(docs,output,ops,{onProgress}={}){
     step('擷取文字中…');
     const texts=await withPdfjs(bytes,doc=>pdfText(doc));
     // A file of page headings only helps no one: say so instead (like 內嵌圖片 without images).
-    const empty=texts.filter(t=>!t.trim()).length;
+    const empty=texts.filter(t=>!t.trim()).length-redacted;
+    if(redacted&&empty+redacted===texts.length)throw new Error('沒有抓到任何文字：遮蔽過的頁面會變成影像，不能再抓文字'+(empty?'，其他頁面可能是掃描檔（只有影像）':''));
     if(empty===texts.length)throw new Error('沒有抓到任何文字：這份文件可能是掃描檔（只有影像），需要另外做文字辨識');
     if(empty)notes.push(`有 ${empty} 頁沒有抓到文字（可能是掃描的頁面）`);
     if(output.textFmt==='md'){
@@ -202,7 +216,7 @@ export async function previewPage(page,ops,{index=0,total=1,ids=[],normalize=tru
   const f=page.file,key=[f.name,f.size,f.lastModified,page.sourceIndex,page.rotation||0,page.mirror||'none',normalize,photo.page,photo.size,photo.strip].join('|');
   let bytes=previewBases.get(key);
   if(!bytes){
-    bytes=(await buildPages({pages:[page],mode:1,normalize,photo,fields:true})).bytes;
+    bytes=(await buildPages({pages:[page],mode:1,normalize,photo,fields:true,redact:false})).bytes;
     previewBases.set(key,bytes);
     if(previewBases.size>8)previewBases.delete(previewBases.keys().next().value);
   }

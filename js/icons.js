@@ -42,6 +42,7 @@ const P={
   line:'M5 19 19 5',
   arrow:'M5 19 19 5 M10 5h9v9',
   box:'M4 5h16v14H4Z',
+  redact:'M4 5h16 M4 19h10 M3 10h18v4H3Z M4 11.3h16 M4 12.7h16',
   memo:'M4 4h16v10l-6 6H4Z M20 14h-6v6 M8 9h8 M8 13h3',
   compare:'M4 4h6v16H4Z M14 4h6v16h-6Z M6 9h2 M6 13h2 M16 9h2 M16 13h2 M16 17h2',
   swap:'M8 3 4 7l4 4 M4 7h16 M16 21l4-4-4-4 M20 17H4',

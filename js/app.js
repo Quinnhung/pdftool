@@ -148,7 +148,7 @@ function openHelp(){
     <h3 id="helpTitle">怎麼使用</h3>
     <ol><li><b>放進來</b>：拖放或選擇 PDF、JPG、PNG，可以一次放多個。</li><li><b>整理頁面</b>：點選頁面後可以旋轉、刪除或排除；拖曳可以調整順序。</li><li><b>加工</b>：需要時再加頁碼、浮水印、頁面尺寸、裁切，或清除文件資訊。</li><li><b>輸出</b>：下載成 PDF、拆成多個 PDF、圖片或文字。</li></ol>
     <h3>還可以做什麼</h3>
-    <ul><li><b>檢視和標註</b>：從畫面上方切換到「檢視」，可以搜尋、列印、打字、畫重點、簽名，以及填寫和製作表單。</li><li><b>比較兩份 PDF</b>：在首頁下方，列出新舊版改了哪裡。</li></ul>
+    <ul><li><b>檢視和標註</b>：從畫面上方切換到「檢視」，可以搜尋、列印、打字、畫重點、簽名、遮蔽，以及填寫和製作表單。</li><li><b>比較兩份 PDF</b>：在首頁下方，列出新舊版改了哪裡。</li></ul>
     <p class="hint">檔案只在這台裝置上處理，不會上傳。</p>
     <div class="about"><p>Qu's PDF 工作台 ${APP_VERSION}</p><button type="button" class="btn btn-secondary btn-sm" data-update>檢查更新</button><p class="hint" data-update-note role="status"></p></div>
   </div><form method="dialog" class="dialog-foot"><a class="btn btn-secondary" href="./guide/" target="_blank" rel="noopener">詳細說明</a><button class="btn btn-primary">知道了</button></form>`;
