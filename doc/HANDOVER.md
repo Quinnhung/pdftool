@@ -2,7 +2,7 @@
 
 給之後要修改這個網站的人看，包含幾個月後的自己。最後一節〈[給接手的 AI](#12-給接手的-ai)〉是寫給 AI 讀的，人可以跳過。
 
-對應版本：V4.11.0。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
+對應版本：V4.11.1。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
 
 **要找什麼**
 
@@ -223,7 +223,7 @@ npm run build && node scripts/check-bundle.mjs
 1. 從最新的 `main` 建立分支。
 2. 改程式，補上或修改測試。
 3. 更新版本，只有兩處：
-   - `npm version 4.11.1 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
+   - `npm version 4.11.2 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
    - `history.md` 最上面加一段
 4. 畫面或功能有變：更新說明和手冊，見下一節。
 5. 執行單元測試、建置和瀏覽器測試。
@@ -250,7 +250,8 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 
 - 圖片都是程式操作工作台拍下來的（`scripts/manual/images.mjs`），範例文件在 `samples.mjs`，內容全部虛構。畫面改了就重拍，不要手動截圖。
 - 圖片上的紅圈編號不在圖裡，位置記在 `guide/img/shots.json`，由網頁和手冊疊上去。編號的順序和說明文字的順序必須相同，`tests/guide.test.mjs` 會檢查數量。
-- 做手冊需要電腦上有中文字型（Noto Sans TC 或微軟正黑體）。`manual:pdf` 會列出內容超出頁面的頁碼。
+- 做手冊需要電腦上有中文字型（Noto Sans TC 或微軟正黑體）。`manual:pdf` 會列出內容超出頁面的頁碼。目錄那一頁不在檢查範圍，增加頁數之後要自己看。
+- 目前的圖片用 Ubuntu 24.04 拍，裝了 `fonts-noto-cjk` 和 `fonts-inter`，並設定 `FONTCONFIG_FILE=$PWD/scripts/manual/fonts.conf`。換了字型，按鈕寬度會不同，全部圖片都要重拍。手邊的電腦沒有瀏覽器時，可以在 GitHub Actions 上執行這兩個指令。
 - `app-install.svg` 是手繪的，因為瀏覽器的安裝畫面和 Windows 的選單沒辦法用程式拍。
 
 ## 10. 部署、離線與 App
@@ -319,7 +320,6 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
 
 | 功能 | 備註 |
 | --- | --- |
-| 遮蔽：說明圖片和手冊 PDF | V4.11.0 只更新了文字。`notes-bar`、`notes` 等圖片還沒有「遮蔽」按鈕，手冊 PDF 還是舊的內容。在有瀏覽器的電腦執行 `npm run manual:images` 和 `npm run manual:pdf`，注意列出來的超出頁面的頁碼 |
 | 比較：認出整段搬移、合併連續的重新編號 | 目前會列成很多處。改 `compare-core.js`，單元測試已經很完整 |
 | 比較：差異報告 PDF、比較圖片和線條 | 圖片比較要先把頁面轉成影像，速度和誤判都要評估 |
 | 輸出時設定開啟密碼 | pdf-lib 不支援加密，需要另外找套件 |
@@ -338,7 +338,7 @@ project:
   name: Qu's PDF 工作台
   repo: Quinnhung/pdftool          # public: never commit company names, real people, real documents or secrets
   site: https://pdfs.w.yuai.us     # Cloudflare Pages, deploys main automatically (build: npm run build, output: dist)
-  version_at_writing: 4.11.0       # source of truth: package.json
+  version_at_writing: 4.11.1       # source of truth: package.json
   status: feature-complete; the owner wants no new PDF features (OCR etc.) after V4.9.0, except 遮蔽 (V4.11.0), which the owner asked for. Better user experience is welcome; report risks you find and let the owner decide
   owner_language: zh-TW            # reply in Traditional Chinese (Taiwan wording), short, plain, no jargon
   ui_language: zh-TW               # every string shown to users; code comments are in plain English
@@ -394,7 +394,7 @@ invariants:                             # breaking one of these has caused a rea
 
 versioning:                             # tests/guide.test.mjs fails if they disagree; 檢查更新 compares this number
   - package.json + package-lock.json    # npm version X.Y.Z --no-git-tag-version
-  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 36
+  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 37
 
 docs_to_keep_in_step:
   - js/app.js openHelp()                # short version, must not need scrolling

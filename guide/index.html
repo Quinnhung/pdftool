@@ -370,10 +370,10 @@
 
 <section id="notes" class="chapter">
   <h2>標註</h2>
-  <p>在「檢視」按「標註」，上方會多一列工具。標註跟著頁面走，之後旋轉、調整順序或複製頁面都不會跑掉。「簽名／蓋章」右邊還有「<a href="#redact">遮蔽</a>」，用來塗黑個資。</p>
-  <figure class="shot"><img src="./img/notes-bar.webp" width="853" height="50" loading="lazy" alt="標註工具：選取、文字、螢光筆、底線、刪除線、線條、箭頭、方框、便利貼、簽名／蓋章、表單欄位"></figure>
+  <p>在「檢視」按「標註」，上方會多一列工具。標註跟著頁面走，之後旋轉、調整順序或複製頁面都不會跑掉。</p>
+  <figure class="shot"><img src="./img/notes-bar.webp" width="949" height="44" loading="lazy" alt="標註工具：選取、文字、螢光筆、底線、刪除線、線條、箭頭、方框、便利貼、簽名／蓋章、遮蔽、表單欄位"></figure>
   <figure class="shot">
-    <img src="./img/notes.webp" width="1240" height="860" data-rings="35,120 75,120 115,120 235,120 355,120 395,120 738,530" loading="lazy" alt="加了標註的會議紀錄：螢光筆、底線、紅字、箭頭、方框和便利貼">
+    <img src="./img/notes.webp" width="1240" height="860" data-rings="35,120 75,120 115,120 235,120 355,120 395,120 442,120 738,530" loading="lazy" alt="加了標註的會議紀錄：螢光筆、底線、紅字、箭頭、方框和便利貼">
     <ol class="rings">
       <li><b>選取</b>：點一下標註，就能拖曳、改顏色或刪除。</li>
       <li><b>文字</b>：在頁面上打字。</li>
@@ -381,6 +381,7 @@
       <li><b>線條</b>，右邊是箭頭和方框。</li>
       <li><b>便利貼</b>：點開才看得到內容。</li>
       <li><b>簽名／蓋章</b>：手寫，或上傳圖片。</li>
+      <li><b>遮蔽</b>：用黑框蓋住<a href="#redact">個資或機密</a>。</li>
       <li><b>標註的設定</b>：選取後出現在旁邊，可以改顏色、字級、粗體、內容，或刪除。</li>
     </ol>
   </figure>
@@ -425,11 +426,14 @@
   <article id="redact" data-keys="遮蔽 塗黑 馬賽克 個資 機密 身分證 電話 蓋掉 黑框 隱藏文字 redact">
     <h3>遮蔽個資或機密</h3>
     <p>把不能外流的內容塗黑。下載的檔案裡，黑框下面的內容真的不見了，不是只蓋一塊黑色。</p>
-    <ol>
-      <li>在「檢視」按「標註」，選「遮蔽」。</li>
-      <li>在要遮的地方拖出一個框。下載之前都可以移動、改大小、刪除或復原。</li>
-      <li>按「下載」，再打開下載的檔案，<b>逐頁看過</b>才傳出去。</li>
-    </ol>
+    <figure class="shot">
+      <img src="./img/redact.webp" width="1240" height="860" data-rings="442,120 504,405 1080,65" loading="lazy" alt="學員名單的手機和身分證字號兩欄，各用一個黑框蓋住">
+      <ol class="rings">
+        <li>在「檢視」按「標註」，選「<b>遮蔽</b>」。</li>
+        <li>在要遮的地方拖出一個框。下載之前都可以移動、改大小、刪除或復原。</li>
+        <li>按「<b>下載</b>」，再打開下載的檔案，<b>逐頁看過</b>才傳出去。</li>
+      </ol>
+    </figure>
     <p>畫面上的黑框有紅色外框，方便你看到位置；紅框不會印出來，也不會出現在下載的檔案裡。用手機時，兩隻手指可以放大頁面和捲動，一隻手指畫框。</p>
     <table class="opts">
       <tr><th scope="row">有黑框的頁面</th><td>整頁變成影像，文字不能搜尋和複製，連結和表單欄位也沒有了。便利貼只剩下圖示。</td></tr>
@@ -474,7 +478,7 @@
   <article id="form-fill" data-keys="填表 填寫欄位 tab 申請表 報名表">
     <h3>填寫表單</h3>
     <figure class="shot">
-      <img src="./img/form-fill.webp" width="1240" height="860" data-rings="458,78 1094,460 1180,116 1010,79 1036,15" loading="lazy" alt="填寫報名表，藍底的格子是欄位">
+      <img src="./img/form-fill.webp" width="1240" height="860" data-rings="459,78 1094,460 1180,116 1010,79 1036,15" loading="lazy" alt="填寫報名表，藍底的格子是欄位">
       <ol class="rings">
         <li>檔案有欄位時，上方會出現這一列。</li>
         <li><b>藍底的欄位</b>：點一下就能填。</li>
@@ -628,7 +632,7 @@
     <h3>離線使用和更新</h3>
     <p>App 用的是存在電腦裡的程式，打開時不連網站。所以沒有網路也能用，雙擊 PDF 也不會被網站的真人檢查擋住。</p>
     <figure class="shot">
-      <img src="./img/app-update.webp" width="588" height="186" data-rings="18,62 297,62 18,93" loading="lazy" alt="「說明」視窗下方的版本號、檢查更新按鈕，以及「程式已經存到這台裝置，沒有網路也能用」">
+      <img src="./img/app-update.webp" width="588" height="186" data-rings="18,62 294,62 18,93" loading="lazy" alt="「說明」視窗下方的版本號、檢查更新按鈕，以及「程式已經存到這台裝置，沒有網路也能用」">
       <ol class="rings">
         <li><b>版本號</b>：在畫面右上角的「說明」裡。</li>
         <li><b>檢查更新</b>：按了才會連到網站。有新版會先整個下載好，再讓你按「換成新版」。</li>
