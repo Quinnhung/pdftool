@@ -2,7 +2,7 @@
 
 給之後要修改這個網站的人看，包含幾個月後的自己。最後一節〈[給接手的 AI](#12-給接手的-ai)〉是寫給 AI 讀的，人可以跳過。
 
-對應版本：V4.11.1。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
+對應版本：V4.11.2。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
 
 **要找什麼**
 
@@ -212,7 +212,7 @@ npm run build && node scripts/check-bundle.mjs
 
 - **離線和更新只能用建置後的網站測**，開發用的網站（`npm run dev`）不會存任何東西。`tests/e2e/offline.spec.mjs` 會自己建置兩個版本，用 `tests/e2e/site.mjs` 模擬 Cloudflare Pages，包含真人檢查的畫面。真人檢查有兩種模擬：全部擋，或只擋網頁。標頭和找不到檔案時的回應，照 `_headers` 和 `404.html` 模擬。
 
-- 目前單元測試 111 項、瀏覽器測試 402 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
+- 目前單元測試 111 項、瀏覽器測試 404 項。PDF 的輸出用 pdf.js 重新讀取，核對文字位置、頁面尺寸和欄位，不只檢查「有下載」。
 - 遮蔽的單元測試（`tests/redact.test.mjs`）在 Node 裡用 `tests/canvas-page.mjs` 代替瀏覽器的畫布，真的產生下載檔，再把每一段資料解壓縮來找假的個資。
 - 測試用的 PDF 由 `tests/e2e/helpers.mjs` 產生，repo 裡沒有真實文件。**這個 repo 是公開的，不要放進公司文件或個人資料。**
 - CI（`.github/workflows/ci.yml`）分成 `checks`（單元測試、建置）、`e2e`（四組同時跑，最長一組約 6 分鐘）和 `build`（全部通過才會綠燈）。**看 `build` 就好。**
@@ -223,7 +223,7 @@ npm run build && node scripts/check-bundle.mjs
 1. 從最新的 `main` 建立分支。
 2. 改程式，補上或修改測試。
 3. 更新版本，只有兩處：
-   - `npm version 4.11.2 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
+   - `npm version 4.11.3 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
    - `history.md` 最上面加一段
 4. 畫面或功能有變：更新說明和手冊，見下一節。
 5. 執行單元測試、建置和瀏覽器測試。
@@ -338,7 +338,7 @@ project:
   name: Qu's PDF 工作台
   repo: Quinnhung/pdftool          # public: never commit company names, real people, real documents or secrets
   site: https://pdfs.w.yuai.us     # Cloudflare Pages, deploys main automatically (build: npm run build, output: dist)
-  version_at_writing: 4.11.1       # source of truth: package.json
+  version_at_writing: 4.11.2       # source of truth: package.json
   status: feature-complete; the owner wants no new PDF features (OCR etc.) after V4.9.0, except 遮蔽 (V4.11.0), which the owner asked for. Better user experience is welcome; report risks you find and let the owner decide
   owner_language: zh-TW            # reply in Traditional Chinese (Taiwan wording), short, plain, no jargon
   ui_language: zh-TW               # every string shown to users; code comments are in plain English
@@ -374,6 +374,7 @@ invariants:                             # breaking one of these has caused a rea
   - a download is a new file and cannot keep a password or a digital signature; tell the user (js/protection.js)
   - foldRadicals() before comparing or searching text
   - localStorage only inside try/catch; keys are listed in section 5 and must not be renamed
+  - printing: nothing but #printBox may take room on paper, and html/body carry the page name of the first sheet; anything before it under another page name prints a blank sheet (browsers and extensions put elements into the page)
   - no inline scripts, no third-party hosts
   - opening a page answers from the stored files, never from the network first: the host's human check would replace the app and lose the PDF being opened
   - a new version is stored completely or not at all; every response is checked, and HTML is always a wrong answer
@@ -394,7 +395,7 @@ invariants:                             # breaking one of these has caused a rea
 
 versioning:                             # tests/guide.test.mjs fails if they disagree; 檢查更新 compares this number
   - package.json + package-lock.json    # npm version X.Y.Z --no-git-tag-version
-  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 37
+  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 38
 
 docs_to_keep_in_step:
   - js/app.js openHelp()                # short version, must not need scrolling

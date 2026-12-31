@@ -207,6 +207,31 @@ test('printing: one sheet per page, each of its own size, with the 加工', asyn
   await expect(page.locator('html')).not.toHaveClass(/printing/);
 });
 
+test('printing: what the browser or an extension puts into the page adds no blank sheet', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.prints = 0;
+    window.print = () => {
+      const beside = document.createElement('div'), inside = document.createElement('div'), after = document.createElement('div');
+      inside.style.cssText = 'display:block!important;height:30px';
+      after.textContent = 'x';
+      document.documentElement.insertBefore(beside, document.body);
+      document.body.prepend(inside);
+      document.documentElement.append(after);
+      document.head.insertAdjacentHTML('beforeend', '<style>body{padding-top:20px!important}</style>');
+      window.prints++;
+    };
+  });
+  await openApp(page);
+  await addPdf(page, { pages: 3, sizes: [[595, 842], [842, 595], [420, 595]] });
+  await page.locator('#modes [data-view="view"]').click();
+  await expect(sheet(page, 1).locator('canvas')).toBeVisible();
+  await page.keyboard.press('Control+p');
+  await expect.poll(() => page.evaluate(() => window.prints)).toBe(1);
+  const paper = await pdfInfo(await page.pdf({ preferCSSPageSize: true, printBackground: true }));
+  expect(paper.images).toEqual([1, 1, 1]);
+  paper.sizes.forEach(([w, h], i) => { const want = [[595, 842], [842, 595], [420, 595]][i]; expect(Math.abs(w - want[0])).toBeLessThan(2); expect(Math.abs(h - want[1])).toBeLessThan(2); });
+});
+
 test('printing a long document can be stopped', async ({ page }) => {
   await page.addInitScript(() => { window.prints = 0; window.print = () => { window.prints++; }; });
   await openApp(page);

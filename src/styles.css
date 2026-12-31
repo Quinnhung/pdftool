@@ -296,9 +296,11 @@ button{cursor:pointer}
 .vw-hits mark{background:#FDE047;color:#0F172A;border-radius:2px}
 #printBox{display:none}
 @media print{
-  .printing,.printing body{background:#fff;margin:0;padding:0;min-height:0}
-  .printing body>*{display:none!important}
-  .printing body>#printBox{display:block!important}
+  .printing,.printing body{background:#fff;margin:0!important;padding:0!important;min-height:0}
+  /* Also what a browser or an extension puts into the page, inside or beside body: it would take a
+     sheet of its own. If its own style keeps it shown, it at least takes no room. */
+  .printing>:not(body),.printing body>*{display:none!important;position:absolute!important;height:0!important;overflow:hidden!important}
+  .printing body>#printBox{display:block!important;position:static!important;height:auto!important;overflow:visible!important}
   .print-sheet{overflow:hidden;break-after:page;break-inside:avoid}
   .print-sheet:last-of-type{break-after:auto}
   .print-sheet img{display:block;width:100%;height:100%}

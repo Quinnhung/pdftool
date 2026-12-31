@@ -46,7 +46,9 @@ export async function printPages(count,open){
       await img.decode();
     }
     const style=document.createElement('style');
-    style.textContent=sizes.map((s,k)=>`@page s${k}{size:${s};margin:0}`).join('\n');
+    // A change of page name starts a new sheet. So html and body take the name of the first page:
+    // whatever stands before it, even something empty, no longer leaves a blank sheet in front.
+    style.textContent=sizes.map((s,k)=>`@page s${k}{size:${s};margin:0}`).join('\n')+'\n@media print{html,body{page:s0}}';
     box.append(style);
     document.body.append(box);
     document.documentElement.classList.add('printing');
