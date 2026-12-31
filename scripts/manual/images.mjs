@@ -163,7 +163,7 @@ scene(['notes-bar'], async () => {
   await drop(page, doc.meeting); await page.locator('.page').first().waitFor(); await toView(page);
   await page.locator('#vwNotes').click(); await tool(page, 'hl'); await settle(page, 300);
   const bar = await page.locator('.note-tools').boundingBox();
-  await save('notes-bar', page, { clip: [0, bar.y - 6, Math.ceil(bar.x + bar.width) + 8, bar.height + 12] });
+  await save('notes-bar', page, { clip: [0, bar.y - 3, Math.ceil(bar.x + bar.width) + 8, bar.height + 6] });
 });
 scene(['notes', 'notes-text', 'notes-memo', 'side-notes', 'sign', 'cover'], async () => {
   const page = await openApp(studio, { height: 860 });
@@ -186,7 +186,7 @@ scene(['notes', 'notes-text', 'notes-memo', 'side-notes', 'sign', 'cover'], asyn
   await save('notes-memo', page, { clip: [card.x - 60, card.y - 30, card.width + 90, card.height + 50] });
   await page.keyboard.press('Escape'); await tool(page, 'cur'); await settle(page, 300);
   await page.locator('.note-text').first().click(); await settle(page, 300);
-  await save('notes', page, { marks: [['.note-tools [data-tool="cur"]', 'b'], ['.note-tools [data-tool="text"]', 'b'], ['.note-tools [data-tool="hl"]', 'b'], ['.note-tools [data-tool="line"]', 'b'], ['.note-tools [data-tool="memo"]', 'b'], ['.note-tools [data-tool="sign"]', 'b'], ['.note-float', 'tr']] });
+  await save('notes', page, { marks: [['.note-tools [data-tool="cur"]', 'b'], ['.note-tools [data-tool="text"]', 'b'], ['.note-tools [data-tool="hl"]', 'b'], ['.note-tools [data-tool="line"]', 'b'], ['.note-tools [data-tool="memo"]', 'b'], ['.note-tools [data-tool="sign"]', 'b'], ['.note-tools [data-tool="redact"]', 'b'], ['.note-float', 'tr']] });
   await page.keyboard.press('Escape'); await page.locator('#vwSideBtn').click();
   await page.locator('.vw-tabs [data-tab="notes"]').click(); await settle(page, 500);
   await save('side-notes', page, { clip: await side(page) });
@@ -199,6 +199,21 @@ scene(['notes', 'notes-text', 'notes-memo', 'side-notes', 'sign', 'cover'], asyn
   await page.locator('dialog.sign-dialog [data-cancel]').click(); await page.setViewportSize({ width: 1240, height: 1240 }); await tool(page, 'cur');
   await page.locator('#vwWhole').click(); await settle(page, 1200);
   await save('cover', page, { clip: '.vw-page[data-i="0"]', pad: 0 });
+});
+
+scene(['redact'], async () => {
+  const page = await openApp(studio, { height: 860 });
+  await drop(page, doc.roster); await page.locator('.page').first().waitFor(); await toView(page);
+  await page.locator('#vwSideBtn').click();
+  while (await page.locator('#vwZoom').textContent() !== '125%') await page.locator('#vwIn').click();
+  await page.locator('#vwNotes').click(); await settle(page, 900); await tool(page, 'redact');
+  // One box over a column, from its first row to its last.
+  for (const [first, last] of [['0900 000 001', '0900 000 006'], ['A000000001', 'A000000006']]) {
+    const a = await place(page, first), b = await place(page, last);
+    await drag(page, [a.x - 7, a.y - 5], [b.x + b.width + 7, b.y + b.height + 5]);
+  }
+  await settle(page, 300);
+  await save('redact', page, { marks: [['.note-tools [data-tool="redact"]', 'b'], ['.note-redact >> nth=0', 'tr'], ['#vwSave', 'b']] });
 });
 
 // ---------- 表單 ----------

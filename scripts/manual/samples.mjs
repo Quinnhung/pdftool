@@ -65,6 +65,13 @@ const SIGNUP = page(`<h1>教育訓練報名表</h1>
   <p style="margin-top:22pt">申請人簽名：＿＿＿＿＿＿＿＿＿＿　　　日期：＿＿＿＿＿＿＿＿</p>
   <p style="margin-top:26pt;font-size:10pt;color:#555">請在開課前三天交給承辦人。資料只用於本次課程聯絡。</p>`, 'td,th{height:26pt}');
 
+// Private details to cover; no real ID number looks like these.
+const ROSTER = page(`<h1>教育訓練學員名單</h1>
+  <table><tr><th style="width:18%">課程名稱</th><td>設備點檢實務班</td><th style="width:18%">上課日期</th><td>2026 年 12 月 22 日</td></tr></table>
+  <h2>一、學員資料</h2>
+  <table><tr><th>姓名</th><th>手機</th><th>單位</th><th>身分證字號</th><th>用餐</th></tr>${[['王小明', '管理組', '葷食'], ['陳小華', '管理組', '素食'], ['林小美', '資訊組', '葷食'], ['張小安', '倉儲組', '葷食'], ['李小強', '維護組', '不用餐'], ['黃小玲', '品管組', '素食']].map(([name, unit, meal], i) => `<tr><td>${name}</td><td>0900 000 00${i + 1}</td><td>${unit}</td><td>A00000000${i + 1}</td><td>${meal}</td></tr>`).join('')}</table>
+  <h2>二、注意事項</h2><ol><li>請在上課前 10 分鐘完成報到。</li><li>手機號碼只用來通知課程異動，身分證字號只用來申請證書。</li><li>名單要貼在教室門口或寄給其他單位時，請先遮蔽個人資料。</li></ol>`);
+
 const CONFIRM = page(`<h1>場地借用確認單</h1>
   <table><tr><th style="width:18%">借用單位</th><td>維護組</td><th style="width:18%">場地</th><td style="width:32%">三樓會議室</td></tr><tr><th>借用日期</th><td>2026 年 12 月 22 日</td><th>時間</th><td>13:30 到 16:30</td></tr><tr><th>用途</th><td colspan="3">設備點檢教育訓練</td></tr><tr><th>人數</th><td></td><th>聯絡分機</th><td></td></tr><tr><th>需要器材</th><td colspan="3"></td></tr></table>
   <h2>借用須知</h2><ol><li>請準時歸還，超過時間請先通知管理組。</li><li>使用後請關閉電源、恢復桌椅位置。</li><li>器材如有損壞，請當天告知。</li></ol>
@@ -81,6 +88,7 @@ export async function makeSamples(browser) {
     old: { name: '設備點檢作業規範_第2版.pdf', bytes: await versions(2) },
     new: { name: '設備點檢作業規範_第3版.pdf', bytes: await versions(3) },
     signup: { name: '教育訓練報名表.pdf', bytes: await print(SIGNUP) },
+    roster: { name: '教育訓練學員名單.pdf', bytes: await print(ROSTER) },
     confirm: { name: '場地借用確認單.pdf', bytes: await print(CONFIRM) }
   };
   // Receipts as a phone would take them, and a round stamp.
