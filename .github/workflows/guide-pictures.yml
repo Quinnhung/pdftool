@@ -1,0 +1,253 @@
+# Temporary: retakes the guide pictures and the manual on a machine with a browser. Never goes to main.
+name: Guide pictures (temporary)
+on:
+  push:
+    branches: [tmp/guide-pictures-run]
+permissions:
+  contents: write
+env:
+  TZ: Asia/Taipei
+  RESULT: docs/v4.11.1-guide-pictures
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: df760db2307f2c74ca6bcd731685c53d1737d3b5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Text changes
+        run: |
+          cat > "$RUNNER_TEMP/text.patch" <<'END_OF_PATCH'
+          diff --git a/doc/HANDOVER.md b/doc/HANDOVER.md
+          index 616b163..295b8e1 100644
+          --- a/doc/HANDOVER.md
+          +++ b/doc/HANDOVER.md
+          @@ -4,3 +4,3 @@
+
+          -對應版本：V4.11.0。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
+          +對應版本：V4.11.1。功能怎麼用見[詳細說明](https://pdfs.w.yuai.us/guide/)，每一版改了什麼見 [history.md](../history.md)。
+
+          @@ -225,3 +225,3 @@ npm run build && node scripts/check-bundle.mjs
+           3. 更新版本，只有兩處：
+          -   - `npm version 4.11.1 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
+          +   - `npm version 4.11.2 --no-git-tag-version`（會改 `package.json` 和 `package-lock.json`；畫面上的版本、離線存的版本都從這裡來）
+              - `history.md` 最上面加一段
+          @@ -252,3 +252,4 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
+           - 圖片上的紅圈編號不在圖裡，位置記在 `guide/img/shots.json`，由網頁和手冊疊上去。編號的順序和說明文字的順序必須相同，`tests/guide.test.mjs` 會檢查數量。
+          -- 做手冊需要電腦上有中文字型（Noto Sans TC 或微軟正黑體）。`manual:pdf` 會列出內容超出頁面的頁碼。
+          +- 做手冊需要電腦上有中文字型（Noto Sans TC 或微軟正黑體）。`manual:pdf` 會列出內容超出頁面的頁碼。目錄那一頁不在檢查範圍，增加頁數之後要自己看。
+          +- 目前的圖片用 Ubuntu 24.04 拍，裝了 `fonts-noto-cjk` 和 `fonts-inter`。換了字型，按鈕寬度會不同，全部圖片都要重拍。手邊的電腦沒有瀏覽器時，可以在 GitHub Actions 上執行這兩個指令。
+           - `app-install.svg` 是手繪的，因為瀏覽器的安裝畫面和 Windows 的選單沒辦法用程式拍。
+          @@ -321,3 +322,2 @@ npm run manual:pdf                 # 產生手冊 PDF，並更新 guide/manual.j
+           | --- | --- |
+          -| 遮蔽：說明圖片和手冊 PDF | V4.11.0 只更新了文字。`notes-bar`、`notes` 等圖片還沒有「遮蔽」按鈕，手冊 PDF 還是舊的內容。在有瀏覽器的電腦執行 `npm run manual:images` 和 `npm run manual:pdf`，注意列出來的超出頁面的頁碼 |
+           | 比較：認出整段搬移、合併連續的重新編號 | 目前會列成很多處。改 `compare-core.js`，單元測試已經很完整 |
+          @@ -340,3 +340,3 @@ project:
+             site: https://pdfs.w.yuai.us     # Cloudflare Pages, deploys main automatically (build: npm run build, output: dist)
+          -  version_at_writing: 4.11.0       # source of truth: package.json
+          +  version_at_writing: 4.11.1       # source of truth: package.json
+             status: feature-complete; the owner wants no new PDF features (OCR etc.) after V4.9.0, except 遮蔽 (V4.11.0), which the owner asked for. Better user experience is welcome; report risks you find and let the owner decide
+          @@ -396,3 +396,3 @@ versioning:                             # tests/guide.test.mjs fails if they dis
+             - package.json + package-lock.json    # npm version X.Y.Z --no-git-tag-version
+          -  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 36
+          +  - history.md                          # new entry on top: "## YYYY-MM-DD — VX.Y.Z 第NN階段：title"; last stage used: 37
+
+          diff --git a/doc/manual/manual.css b/doc/manual/manual.css
+          index 515e195..5e2a395 100644
+          --- a/doc/manual/manual.css
+          +++ b/doc/manual/manual.css
+          @@ -71,3 +71,3 @@ code{padding:2px 9px;border-radius:6px;background:#F1F5F9;font:inherit;font-vari
+
+          -.toc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 48px;margin-top:30px;font-size:19.5px;line-height:1.45}
+          +.toc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 48px;margin-top:22px;font-size:19.5px;line-height:1.45}
+           .toc .wide{grid-column:span 2}
+          diff --git a/doc/manual/manual.html b/doc/manual/manual.html
+          index e67fa53..61f6372 100644
+          --- a/doc/manual/manual.html
+          +++ b/doc/manual/manual.html
+          @@ -469,3 +469,3 @@
+             <h3>標註工具</h3>
+          -  <figure class="pic" data-shot="notes-bar" data-w="1100" data-crop="0,3,853,44" style="margin-top:18px"></figure>
+          +  <figure class="pic" data-shot="notes-bar" data-w="1180" style="margin-top:18px"></figure>
+             <div class="body" style="margin-top:20px">
+          @@ -480,2 +480,3 @@
+                   <li><b>簽名／蓋章</b>：手寫，或上傳圖片。</li>
+          +        <li><b>遮蔽</b>：用黑框蓋住個資或機密，見第 <a href="#redact"><span data-page-of="redact"></span></a> 頁。</li>
+                   <li><b>標註的設定</b>：選取後出現，可以改顏色、字級、粗體和內容。</li>
+          @@ -483,3 +484,2 @@
+                 <p>標註跟著頁面走，之後旋轉、調整順序或複製頁面都不會跑掉。</p>
+          -      <p><b>遮蔽</b>（在簽名右邊）：拖出黑框，下載後那一頁會變成影像，黑框下面的內容真的不見。</p>
+               </div>
+          @@ -557,2 +557,22 @@
+
+          +<section class="s" id="redact">
+          +  <h3>遮蔽個資或機密</h3>
+          +  <div class="body">
+          +    <figure class="pic" data-shot="redact" data-w="760"></figure>
+          +    <div class="stack">
+          +      <ol class="rings">
+          +        <li>在「檢視」按「標註」，選「<b>遮蔽</b>」。</li>
+          +        <li>在要遮的地方拖出一個框。下載之前都可以移動、改大小、刪除或復原。</li>
+          +        <li>按「<b>下載</b>」，再打開下載的檔案，<b>逐頁看過</b>才傳出去。</li>
+          +      </ol>
+          +      <table class="opts">
+          +        <tr><th>有黑框的頁面</th><td>整頁變成影像，黑框下面的內容真的不見。文字不能再搜尋和複製。</td></tr>
+          +        <tr><th>其他頁面</th><td>文字照樣可以搜尋和複製。</td></tr>
+          +        <tr><th>目錄、文件資訊</th><td>整份拿掉，因為裡面可能有一樣的內容。</td></tr>
+          +      </table>
+          +      <p class="note"><mark>注意</mark>框要畫大一點。同一個號碼可能也在其他頁或檔名裡，程式不會自動找，每一處都要自己畫。原檔的內容還是完整的。</p>
+          +    </div>
+          +  </div>
+          +</section>
+          +
+           <section class="s">
+          @@ -571,2 +591,3 @@
+                   <tr><th>文字、簽名</th><td>固定在頁面上。打的字還是可以搜尋和複製。</td></tr>
+          +        <tr><th>遮蔽</th><td>不能。整頁已經是影像，黑框和下面的內容都拿不回來。</td></tr>
+                   <tr><th>重新放進工作台</th><td>看得到，但不能在這裡修改。原檔請留著，要改時從原檔重做。</td></tr>
+          diff --git a/guide/index.html b/guide/index.html
+          index 3ea25b0..75856a1 100644
+          --- a/guide/index.html
+          +++ b/guide/index.html
+          @@ -372,4 +372,4 @@
+             <h2>標註</h2>
+          -  <p>在「檢視」按「標註」，上方會多一列工具。標註跟著頁面走，之後旋轉、調整順序或複製頁面都不會跑掉。「簽名／蓋章」右邊還有「<a href="#redact">遮蔽</a>」，用來塗黑個資。</p>
+          -  <figure class="shot"><img src="./img/notes-bar.webp" width="853" height="50" loading="lazy" alt="標註工具：選取、文字、螢光筆、底線、刪除線、線條、箭頭、方框、便利貼、簽名／蓋章、表單欄位"></figure>
+          +  <p>在「檢視」按「標註」，上方會多一列工具。標註跟著頁面走，之後旋轉、調整順序或複製頁面都不會跑掉。</p>
+          +  <figure class="shot"><img src="./img/notes-bar.webp" width="853" height="50" loading="lazy" alt="標註工具：選取、文字、螢光筆、底線、刪除線、線條、箭頭、方框、便利貼、簽名／蓋章、遮蔽、表單欄位"></figure>
+             <figure class="shot">
+          @@ -383,2 +383,3 @@
+                 <li><b>簽名／蓋章</b>：手寫，或上傳圖片。</li>
+          +      <li><b>遮蔽</b>：用黑框蓋住<a href="#redact">個資或機密</a>。</li>
+                 <li><b>標註的設定</b>：選取後出現在旁邊，可以改顏色、字級、粗體、內容，或刪除。</li>
+          @@ -427,7 +428,10 @@
+               <p>把不能外流的內容塗黑。下載的檔案裡，黑框下面的內容真的不見了，不是只蓋一塊黑色。</p>
+          -    <ol>
+          -      <li>在「檢視」按「標註」，選「遮蔽」。</li>
+          -      <li>在要遮的地方拖出一個框。下載之前都可以移動、改大小、刪除或復原。</li>
+          -      <li>按「下載」，再打開下載的檔案，<b>逐頁看過</b>才傳出去。</li>
+          -    </ol>
+          +    <figure class="shot">
+          +      <img src="./img/redact.webp" width="1240" height="860" loading="lazy" alt="學員名單的手機和身分證字號兩欄，各用一個黑框蓋住">
+          +      <ol class="rings">
+          +        <li>在「檢視」按「標註」，選「<b>遮蔽</b>」。</li>
+          +        <li>在要遮的地方拖出一個框。下載之前都可以移動、改大小、刪除或復原。</li>
+          +        <li>按「<b>下載</b>」，再打開下載的檔案，<b>逐頁看過</b>才傳出去。</li>
+          +      </ol>
+          +    </figure>
+               <p>畫面上的黑框有紅色外框，方便你看到位置；紅框不會印出來，也不會出現在下載的檔案裡。用手機時，兩隻手指可以放大頁面和捲動，一隻手指畫框。</p>
+          diff --git a/history.md b/history.md
+          index f7a9389..9b9d51a 100644
+          --- a/history.md
+          +++ b/history.md
+          @@ -4,2 +4,8 @@
+
+          +## 2026-12-31 — V4.11.1 第三十七階段：重做說明圖片和手冊
+          +- 版本改為 V4.11.1。沒有改 PDF 功能，只更新詳細說明和手冊，補上 V4.11.0 沒做完的部分。
+          +- 詳細說明：重拍標註工具的圖片，看得到「遮蔽」按鈕；「遮蔽個資或機密」新增一張操作圖片，附編號。
+          +- 使用手冊：新增「遮蔽個資或機密」一頁，共 46 頁；「下載之後還能改嗎」補上遮蔽。目錄的間距縮小，才放得下多出來的一行。
+          +- 範例文件新增「教育訓練學員名單」，內容全部虛構。
+          +
+           ## 2026-12-30 — V4.11.0 第三十六階段：遮蔽個資
+          diff --git a/package-lock.json b/package-lock.json
+          index 1607fc0..f1c0b6d 100644
+          --- a/package-lock.json
+          +++ b/package-lock.json
+          @@ -2,3 +2,3 @@
+             "name": "qu-pdf-workspace",
+          -  "version": "4.11.0",
+          +  "version": "4.11.1",
+             "lockfileVersion": 3,
+          @@ -8,3 +8,3 @@
+                 "name": "qu-pdf-workspace",
+          -      "version": "4.11.0",
+          +      "version": "4.11.1",
+                 "dependencies": {
+          diff --git a/package.json b/package.json
+          index 45c90ac..b1c9654 100644
+          --- a/package.json
+          +++ b/package.json
+          @@ -2,3 +2,3 @@
+             "name": "qu-pdf-workspace",
+          -  "version": "4.11.0",
+          +  "version": "4.11.1",
+             "private": true,
+          diff --git a/scripts/manual/images.mjs b/scripts/manual/images.mjs
+          index a24f374..436faa4 100644
+          --- a/scripts/manual/images.mjs
+          +++ b/scripts/manual/images.mjs
+          @@ -165,3 +165,3 @@ scene(['notes-bar'], async () => {
+             const bar = await page.locator('.note-tools').boundingBox();
+          -  await save('notes-bar', page, { clip: [0, bar.y - 6, Math.ceil(bar.x + bar.width) + 8, bar.height + 12] });
+          +  await save('notes-bar', page, { clip: [0, bar.y - 3, Math.ceil(bar.x + bar.width) + 8, bar.height + 6] });
+           });
+          @@ -188,3 +188,3 @@ scene(['notes', 'notes-text', 'notes-memo', 'side-notes', 'sign', 'cover'], asyn
+             await page.locator('.note-text').first().click(); await settle(page, 300);
+          -  await save('notes', page, { marks: [['.note-tools [data-tool="cur"]', 'b'], ['.note-tools [data-tool="text"]', 'b'], ['.note-tools [data-tool="hl"]', 'b'], ['.note-tools [data-tool="line"]', 'b'], ['.note-tools [data-tool="memo"]', 'b'], ['.note-tools [data-tool="sign"]', 'b'], ['.note-float', 'tr']] });
+          +  await save('notes', page, { marks: [['.note-tools [data-tool="cur"]', 'b'], ['.note-tools [data-tool="text"]', 'b'], ['.note-tools [data-tool="hl"]', 'b'], ['.note-tools [data-tool="line"]', 'b'], ['.note-tools [data-tool="memo"]', 'b'], ['.note-tools [data-tool="sign"]', 'b'], ['.note-tools [data-tool="redact"]', 'b'], ['.note-float', 'tr']] });
+             await page.keyboard.press('Escape'); await page.locator('#vwSideBtn').click();
+          @@ -203,2 +203,17 @@ scene(['notes', 'notes-text', 'notes-memo', 'side-notes', 'sign', 'cover'], asyn
+
+          +scene(['redact'], async () => {
+          +  const page = await openApp(studio, { height: 860 });
+          +  await drop(page, doc.roster); await page.locator('.page').first().waitFor(); await toView(page);
+          +  await page.locator('#vwSideBtn').click();
+          +  while (await page.locator('#vwZoom').textContent() !== '125%') await page.locator('#vwIn').click();
+          +  await page.locator('#vwNotes').click(); await settle(page, 900); await tool(page, 'redact');
+          +  // One box over a column, from its first row to its last.
+          +  for (const [first, last] of [['0900 000 001', '0900 000 006'], ['A000000001', 'A000000006']]) {
+          +    const a = await place(page, first), b = await place(page, last);
+          +    await drag(page, [a.x - 7, a.y - 5], [b.x + b.width + 7, b.y + b.height + 5]);
+          +  }
+          +  await settle(page, 300);
+          +  await save('redact', page, { marks: [['.note-tools [data-tool="redact"]', 'b'], ['.note-redact >> nth=0', 'tr'], ['#vwSave', 'b']] });
+          +});
+          +
+           // ---------- 表單 ----------
+          diff --git a/scripts/manual/samples.mjs b/scripts/manual/samples.mjs
+          index c6692dc..13a6a4d 100644
+          --- a/scripts/manual/samples.mjs
+          +++ b/scripts/manual/samples.mjs
+          @@ -67,2 +67,9 @@ const SIGNUP = page(`<h1>教育訓練報名表</h1>
+
+          +// Private details to cover; no real ID number looks like these.
+          +const ROSTER = page(`<h1>教育訓練學員名單</h1>
+          +  <table><tr><th style="width:18%">課程名稱</th><td>設備點檢實務班</td><th style="width:18%">上課日期</th><td>2026 年 12 月 22 日</td></tr></table>
+          +  <h2>一、學員資料</h2>
+          +  <table><tr><th>姓名</th><th>手機</th><th>單位</th><th>身分證字號</th><th>用餐</th></tr>${[['王小明', '管理組', '葷食'], ['陳小華', '管理組', '素食'], ['林小美', '資訊組', '葷食'], ['張小安', '倉儲組', '葷食'], ['李小強', '維護組', '不用餐'], ['黃小玲', '品管組', '素食']].map(([name, unit, meal], i) => `<tr><td>${name}</td><td>0900 000 00${i + 1}</td><td>${unit}</td><td>A00000000${i + 1}</td><td>${meal}</td></tr>`).join('')}</table>
+          +  <h2>二、注意事項</h2><ol><li>請在上課前 10 分鐘完成報到。</li><li>手機號碼只用來通知課程異動，身分證字號只用來申請證書。</li><li>名單要貼在教室門口或寄給其他單位時，請先遮蔽個人資料。</li></ol>`);
+          +
+           const CONFIRM = page(`<h1>場地借用確認單</h1>
+          @@ -83,2 +90,3 @@ export async function makeSamples(browser) {
+               signup: { name: '教育訓練報名表.pdf', bytes: await print(SIGNUP) },
+          +    roster: { name: '教育訓練學員名單.pdf', bytes: await print(ROSTER) },
+               confirm: { name: '場地借用確認單.pdf', bytes: await print(CONFIRM) }
+          END_OF_PATCH
+          echo "043f720f3ade14ef0aceda3c4ed3b645c302fbdf706d936bb387a9a2396181eb  $RUNNER_TEMP/text.patch" | sha256sum -c
+          git apply "$RUNNER_TEMP/text.patch"
+      - run: npm ci --no-audit --no-fund
+      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-inter
+      - run: npx playwright install --with-deps chromium
+      - run: npm run manual:images
+      - run: set -o pipefail; npm run manual:pdf 2>&1 | tee "$RUNNER_TEMP/pdf.log"
+      - run: npm test
+      - run: npm run build && node scripts/check-bundle.mjs
+      - name: Save the result on its own branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$RESULT"
+          git add -A
+          git commit -q -F - <<END_OF_MESSAGE
+          docs: V4.11.1 stage 37 new guide pictures and manual with redaction
+
+          $(cat "$RUNNER_TEMP/pdf.log" | grep -v '^>' || true)
+
+          Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+          END_OF_MESSAGE
+          git push --force origin "$RESULT"
