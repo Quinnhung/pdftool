@@ -8,7 +8,15 @@ permissions:
 jobs:
   print:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [msedge, chrome]
+        mode: [window, printer, pdf]
+    env:
+      CHANNEL: ${{ matrix.channel }}
+      MODE: ${{ matrix.mode }}
     defaults:
       run:
         shell: bash
@@ -35,7 +43,7 @@ jobs:
         run: |
           cat > print-check.mjs <<'END_OF_SCRIPT'
           // Temporary: prints through the real print path of installed browsers and counts the pages on paper.
-          import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+          import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {execFileSync} from 'node:child_process';
           import {chromium} from '@playwright/test';
           import {makePdfBytes,dropFiles} from './tests/e2e/helpers.mjs';
           import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -60,10 +68,10 @@ jobs:
             window.__state={kids:[...document.documentElement.children].map(e=>e.tagName),body:[...document.body.children].map(e=>e.tagName+'#'+e.id),css:st.textContent,page:getComputedStyle(box.firstElementChild).page};
             real();window.__printed=true}};
           async function run(kind,setup,out,variants=['asis','plain']){
-            const {ctx,close}=await setup();
+            const {ctx,close}=await setup();let none=0;
             const page=ctx.pages()[0]??await ctx.newPage();
             await page.addInitScript(variant);
-            for(const v of variants)for(const [name,sizes] of Object.entries(docs)){
+            for(const v of variants)if(none<2)for(const [name,sizes] of Object.entries(docs)){
               try{
                 for(const f of fs.readdirSync(out))fs.rmSync(path.join(out,f),{force:true});
                 await page.goto(URL_);await page.evaluate(x=>localStorage.setItem('variant',x),v);
@@ -73,32 +81,58 @@ jobs:
                 if(!await page.locator('#vwPrint').isVisible())await page.locator('#modes [data-view="view"]').click();
                 await page.locator('#vwPrint').click();
                 let file='',size=-1;
-                for(let i=0;i<40;i++){await sleep(500);const f=fs.readdirSync(out).filter(x=>/\.pdf$/i.test(x))[0];if(!f)continue;const s=fs.statSync(path.join(out,f)).size;if(s&&s===size){file=path.join(out,f);break}size=s}
+                for(let i=0;i<20;i++){await sleep(500);const f=fs.readdirSync(out).filter(x=>/\.pdf$/i.test(x))[0];if(!f)continue;const s=fs.statSync(path.join(out,f)).size;if(s&&s===size){file=path.join(out,f);break}size=s}
                 const state=await page.evaluate(()=>window.__state).catch(()=>null);
                 const got=file?await look(file):['no file'];
                 console.log(`${got.length===sizes.length&&!/BLANK|no file/.test(got[0])?'ok  ':'BAD '} ${kind} ${v} ${name} want ${sizes.length} got ${got.length}: ${got.join(' | ')}`);
+                if(!file&&++none===2){await diag();break}
                 if(name==='a4x3'&&v==='asis')console.log('   state',JSON.stringify(state));
               }catch(e){console.log(`ERR  ${kind} ${v} ${name} ${String(e).split('\n')[0]}`)}
             }
             await close();
           }
           const ALL=['asis','plain','both','noAvoid','boxName','shorter','noNames'];
-          const chrome=(channel,dest,media,app0=false)=>async()=>{
+          const deep=`(()=>{const t=[];const w=n=>{if(n.nodeType===3){const x=n.data.trim();if(x)t.push(x)}if(/^(STYLE|SCRIPT)$/.test(n.nodeName))return;if(n.shadowRoot)w(n.shadowRoot);for(const c of n.childNodes)w(c)};w(document);return t.join(' / ').slice(0,1500)})()`;
+          async function ask(url,expression){
+            const ws=new WebSocket(url);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=()=>j(Error('ws'))});
+            const p=new Promise(r=>{ws.onmessage=e=>r(JSON.parse(e.data));setTimeout(()=>r('no answer'),4000)});
+            ws.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true}}));
+            const m=await p;ws.close();return m?.result?.result?.value??JSON.stringify(m).slice(0,300);
+          }
+          async function targets(){
+            const l=await (await fetch('http://127.0.0.1:9333/json/list')).json();
+            for(const t of l){console.log('   target',t.type,t.url.slice(0,120));if(/print/.test(t.url)&&t.webSocketDebuggerUrl)console.log('   text',await ask(t.webSocketDebuggerUrl,deep).catch(e=>e.message))}
+          }
+          async function diag(){
+            await targets().catch(e=>console.log('   targets',e.message));
+            const ps=`Get-Process | Where-Object MainWindowTitle | ForEach-Object { $_.ProcessName + ' : ' + $_.MainWindowTitle }; Get-Printer | Format-Table Name,PortName,JobCount; Get-ChildItem C:\\Users\\runneradmin,D:\\a,C:\\printout -Recurse -Filter *.pdf -ErrorAction SilentlyContinue | Where-Object LastWriteTime -gt (Get-Date).AddMinutes(-3) | ForEach-Object { $_.FullName + ' ' + $_.Length }; Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; foreach($w in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children',[Windows.Automation.Condition]::TrueCondition)){ 'WIN ' + $w.Current.ClassName + ' ' + $w.Current.Name; if($w.Current.ClassName -match '#32770|Chrome_WidgetWin'){ foreach($d in $w.FindAll('Descendants',[Windows.Automation.Condition]::TrueCondition)|Select-Object -First 60){ '   ' + $d.Current.ClassName + ' | ' + $d.Current.Name } } }`;
+            try{console.log(execFileSync('powershell',['-NoProfile','-Command',ps],{encoding:'utf8',timeout:60000}))}catch(e){console.log('   diag',e.message.slice(0,300))}
+          }
+          const chrome=(channel,dest,media,kiosk=true)=>async()=>{
             const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prof-'));fs.mkdirSync(path.join(dir,'Default'));
             const app={version:2,recentDestinations:[{id:dest,origin:'local',account:'',capabilities:null,displayName:dest,extensionId:'',extensionName:''}],selectedDestinationId:dest,...(media?{mediaSize:media}:{})};
             fs.writeFileSync(path.join(dir,'Default','Preferences'),JSON.stringify({printing:{print_preview_sticky_settings:{appState:JSON.stringify(app)}},savefile:{default_directory:OUT},download:{default_directory:OUT,prompt_for_download:false}}));
-            const ctx=await chromium.launchPersistentContext(dir,{channel,headless:false,args:['--kiosk-printing',...(app0?['--app='+URL_]:[])],viewport:null});
+            const ctx=await chromium.launchPersistentContext(dir,{channel,headless:false,args:['--remote-debugging-port=9333',...(kiosk?['--kiosk-printing']:[])],viewport:null});
             console.log('##',channel,ctx.browser()?.version()??await ctx.pages()[0].evaluate(()=>navigator.userAgent));
-            return {ctx,close:()=>ctx.close()};
+            return {ctx,close:()=>Promise.race([ctx.close(),sleep(5000)])};
           };
           const a4={height_microns:297000,width_microns:210000,name:'ISO_A4',custom_display_name:'A4'};
           const OUT=fs.mkdtempSync(path.join(os.tmpdir(),'out-'));
-          for(const c of ['msedge','chrome']){
-            const v=c==='msedge'?ALL:undefined,oops=e=>console.log('ERR',c,e.message);
-            await run(`${c}/pdf-A4`,chrome(c,'Save as PDF',a4),OUT,v).catch(oops);
-            await run(`${c}/pdf-default`,chrome(c,'Save as PDF'),OUT).catch(oops);
-            if(c==='msedge')await run('msedge-app/pdf-A4',chrome(c,'Save as PDF',a4,true),OUT,['asis']).catch(oops);
-            await run(`${c}/printer`,chrome(c,'FilePrinter'),path.dirname(PORT),v).catch(oops);
+          const c=process.env.CHANNEL,mode=process.env.MODE;
+          if(mode==='pdf')await run(`${c}/pdf-A4`,chrome(c,'Save as PDF',a4),OUT,ALL);
+          if(mode==='printer')await run(`${c}/printer`,chrome(c,'FilePrinter'),path.dirname(PORT),ALL);
+          // The print window itself, as a person sees it: how many sheets does it say?
+          if(mode==='window')for(const [v,name] of [['asis','a4x3'],['asis','mixed'],['plain','a4x3'],['plain','mixed'],['noNames','a4x3']]){
+            const {ctx,close}=await chrome(c,'FilePrinter',null,false)(),page=ctx.pages()[0],sizes=docs[name];
+            try{
+              await page.addInitScript(variant);await page.goto(URL_);await page.evaluate(x=>localStorage.setItem('variant',x),v);
+              await dropFiles(page,[{name:name+'.pdf',bytes:await makePdfBytes({pages:sizes.length,sizes})}]);
+              await page.locator('#modes').waitFor();
+              if(!await page.locator('#vwPrint').isVisible())await page.locator('#modes [data-view="view"]').click();
+              await page.locator('#vwPrint').click();await sleep(7000);
+              console.log('WINDOW',c,v,name,'want',sizes.length);await targets();
+            }catch(e){console.log('ERR',c,v,name,String(e).slice(0,200))}
+            await close();execFileSync('taskkill',['/F','/IM',c==='msedge'?'msedge.exe':'chrome.exe'],{stdio:'ignore'});await sleep(1000);
           }
           process.exit(0);
           END_OF_SCRIPT
