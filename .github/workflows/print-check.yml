@@ -12,12 +12,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        channel: [msedge, chrome]
-        shard: [0, 1, 2, 3, 4]
+        channel: [msedge]
+        code: [old, new]
     env:
       CHANNEL: ${{ matrix.channel }}
-      SHARD: ${{ matrix.shard }}
-      SHARDS: 5
+      CODE: ${{ matrix.code }}
     defaults:
       run:
         shell: bash
@@ -47,27 +46,16 @@ jobs:
           // Temporary: opens the real print window of installed browsers under many conditions and reads how many sheets it says.
           import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {execFileSync} from 'node:child_process';
           import {chromium} from '@playwright/test';
-          import {makePdfBytes,dropFiles} from './tests/e2e/helpers.mjs';
+          import {makePdfBytes,dropFiles,pdfInfo} from './tests/e2e/helpers.mjs';
           const DEV='http://127.0.0.1:4173',BUILD='http://127.0.0.1:4174',LIVE='https://pdfs.w.yuai.us';
           const A4=[595.28,841.89],docs={a4x3:[A4,A4,A4],mixed:[A4,[841.89,595.28],[420,595]],a4x12:Array(12).fill(A4)};
           const sleep=ms=>new Promise(r=>setTimeout(r,ms)),c=process.env.CHANNEL,shard=+process.env.SHARD,shards=+process.env.SHARDS;
           const add=(where,css,tag='div',text='')=>({inject:{where,css,tag,text}});
           const conds={
-            base:{},mixed:{doc:'mixed'},long:{doc:'a4x12'},build:{url:BUILD},live:{url:LIVE},app:{app:true},twice:{twice:true},
-            htmlBefore:add('before',''),htmlAfter:add('after',''),htmlAfterText:add('after','','div','x'),
-            htmlAbsAfter:add('after','position:absolute;top:0;left:0'),htmlAbsBefore:add('before','position:absolute;top:0;left:0'),
-            htmlFixedAfter:add('after','position:fixed;top:0;left:0;width:10px;height:10px'),
-            editorCard:add('after','position:absolute;top:0px;left:0px;z-index:auto;display:block','editor-card'),
-            bodyFirst:add('body',''),bodyFirstShown:add('body','display:block!important'),bodyFirstAbs:add('body','display:block!important;position:absolute'),
-            dsf125:{args:['--force-device-scale-factor=1.25']},dsf150:{args:['--force-device-scale-factor=1.5']},dsf175:{args:['--force-device-scale-factor=1.75']},
-            zoom80:{zoom:.8},zoom90:{zoom:.9},zoom110:{zoom:1.1},zoom125:{zoom:1.25},zoom150:{zoom:1.5},
-            header:{app_:{isHeaderFooterEnabled:true}},noHeader:{app_:{isHeaderFooterEnabled:false}},
-            marginDefault:{app_:{marginsType:0,isHeaderFooterEnabled:true}},marginNone:{app_:{marginsType:1}},marginMin:{app_:{marginsType:2}},
-            scale90:{app_:{scaling:'90',customScaling:true,scalingType:3}},scale110:{app_:{scaling:'110',customScaling:true,scalingType:3}},fit:{app_:{scalingType:1}},
-            a4:{app_:{mediaSize:{height_microns:297000,width_microns:210000,name:'ISO_A4',custom_display_name:'A4'}}},
-            landscape:{app_:{isLandscapeEnabled:true}},duplex:{app_:{isDuplexEnabled:true}},background:{app_:{isCssBackgroundEnabled:true}},
-            pcl:{printer:'PclPrinter'},ps:{printer:'PsPrinter'},printToPdf:{printer:'Microsoft Print to PDF'},saveAsPdf:{printer:'Save as PDF'},
-            zh:{args:['--lang=zh-TW']},dark:{args:['--enable-features=WebContentsForceDark']},bigFont:{prefs:{webkit:{webprefs:{default_font_size:24,minimum_font_size:20}}}},
+            base:{},mixed:{doc:'mixed'},app:{app:true},
+            htmlBefore:add('before',''),htmlBeforeMixed:{...add('before',''),doc:'mixed'},htmlAfter:add('after',''),htmlAfterText:add('after','','div','x'),
+            bodyFirstShown:add('body','display:block!important'),bodyFirstHigh:add('body','display:block!important;height:30px'),
+            marginMin:{app_:{marginsType:2}},a4:{app_:{mediaSize:{height_microns:297000,width_microns:210000,name:'ISO_A4',custom_display_name:'A4'}}},
           };
           async function ask(url,expression){
             const ws=new WebSocket(url);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=()=>j(Error('ws'))});
@@ -108,16 +96,46 @@ jobs:
               const dpr=await page.evaluate(()=>devicePixelRatio);
               await page.locator('#vwPrint').click();let r=await total();
               if(o.twice&&r.id){await fetch('http://127.0.0.1:9333/json/close/'+r.id);await sleep(1500);await page.locator('#vwPrint').click();r=await total()}
-              console.log(`${r.n===sizes.length?'ok  ':r.n<0?'??  ':'BAD '} ${c} ${name} want ${sizes.length} got ${r.n} dpr ${dpr}${r.text?' '+r.text:''}`);
-              if(name==='base'||name==='live'||r.n!==sizes.length&&r.n>0)console.log('    ',await Promise.race([page.evaluate(()=>window.__state),sleep(1500)]));
+              console.log(`${r.n===sizes.length?'ok  ':r.n<0?'??  ':'BAD '} ${c} ${process.env.CODE} window ${name} want ${sizes.length} got ${r.n} dpr ${dpr}${r.text?' '+r.text:''}`);
             }catch(e){console.log(`ERR  ${c} ${name} ${String(e).split('\n')[0]}`)}
             await Promise.race([ctx.close().catch(()=>{}),sleep(3000)]);
             try{execFileSync('taskkill',['/F','/T','/IM',c==='msedge'?'msedge.exe':'chrome.exe'],{stdio:'ignore'})}catch{}
             await sleep(500);
           }
-          let k=0;for(const [name,o] of Object.entries(conds))if(k++%shards===shard)await one(name,o);
+          // Which sheet is the blank one: the same page as a PDF, pictures per sheet.
+          const b=await chromium.launch({channel:c,headless:true});
+          for(const [name,o] of Object.entries(conds)){
+            if(o.app||o.app_)continue;
+            const page=await b.newPage(),doc=o.doc??'a4x3',sizes=docs[doc];
+            try{
+              await page.addInitScript(inject=>{window.print=()=>{
+                if(inject){const e=document.createElement(inject.tag);e.style.cssText=inject.css;e.textContent=inject.text;
+                  if(inject.where==='before')document.documentElement.insertBefore(e,document.body);else if(inject.where==='after')document.documentElement.append(e);else document.body.prepend(e)}
+                window.__done=true}},o.inject??null);
+              await page.goto(DEV);await page.locator('#drop').waitFor();
+              await dropFiles(page,[{name:doc+'.pdf',bytes:await makePdfBytes({pages:sizes.length,sizes})}]);
+              await page.locator('#modes').waitFor();
+              if(!await page.locator('#vwPrint').isVisible())await page.locator('#modes [data-view="view"]').click();
+              await page.locator('#vwPrint').click();await page.waitForFunction(()=>window.__done);
+              const i=await pdfInfo(await page.pdf({preferCSSPageSize:true,printBackground:true}));
+              console.log(`PDF  ${c} ${process.env.CODE} ${name} pictures per sheet ${JSON.stringify(i.images)} sizes ${JSON.stringify(i.sizes)}`);
+            }catch(e){console.log(`ERR  ${c} ${process.env.CODE} pdf ${name} ${String(e).split('\n')[0]}`)}
+            await page.close();
+          }
+          await b.close();
+          for(const [name,o] of Object.entries(conds))await one(name,o);
           process.exit(0);
           END_OF_SCRIPT
+      - name: Fix
+        if: matrix.code == 'new'
+        run: |
+          cat > fix.mjs <<'END_OF_FIX'
+          import fs from 'node:fs';
+          const edit=(f,a,b)=>{const s=fs.readFileSync(f,'utf8');if(s.split(a).length!==2)throw Error(f);fs.writeFileSync(f,s.replace(a,()=>b))};
+          edit('js/viewer-print.js',"margin:0}`).join('\\n');","margin:0}`).join('\\n')+'\\n@media print{html,body{page:s0}}';");
+          edit('src/styles.css','.printing body>*{display:none!important}','.printing>:not(body),.printing body>*{display:none!important}');
+          END_OF_FIX
+          node fix.mjs; git diff --stat
       - name: Print
         run: |
           npm run build > build.log 2>&1
