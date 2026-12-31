@@ -22,6 +22,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.code == 'new' && 'fix/print-blank-first-page' || 'main' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -55,6 +57,7 @@ jobs:
             base:{},mixed:{doc:'mixed'},app:{app:true},
             htmlBefore:add('before',''),htmlBeforeMixed:{...add('before',''),doc:'mixed'},htmlAfter:add('after',''),htmlAfterText:add('after','','div','x'),
             bodyFirstShown:add('body','display:block!important'),bodyFirstHigh:add('body','display:block!important;height:30px'),
+            bodyPad:add('body','','style','body{padding-top:20px!important}'),
             marginMin:{app_:{marginsType:2}},a4:{app_:{mediaSize:{height_microns:297000,width_microns:210000,name:'ISO_A4',custom_display_name:'A4'}}},
           };
           async function ask(url,expression){
@@ -127,7 +130,7 @@ jobs:
           process.exit(0);
           END_OF_SCRIPT
       - name: Fix
-        if: matrix.code == 'new'
+        if: false
         run: |
           cat > fix.mjs <<'END_OF_FIX'
           import fs from 'node:fs';
@@ -143,3 +146,20 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4174 > preview.log 2>&1 &
           for p in 4173 4174; do for i in $(seq 60); do curl -sf http://127.0.0.1:$p > /dev/null && break; sleep 1; done; done
           node print-check.mjs
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: New test on the old code
+        run: |
+          git fetch --depth 1 origin fix/print-blank-first-page
+          git checkout FETCH_HEAD -- tests/e2e/viewer-text.spec.mjs
+          npx playwright test viewer-text --grep printing --retries 0 --reporter list || true
