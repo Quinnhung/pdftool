@@ -1,0 +1,110 @@
+# Temporary: finds out where the blank first page comes from. Never goes to main.
+name: Print check (temporary)
+on:
+  push:
+    branches: [tmp/print-check]
+permissions:
+  contents: read
+jobs:
+  print:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: A printer that writes to a file
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-Service Spooler -StartupType Automatic; Start-Service Spooler
+          New-Item -ItemType Directory -Force C:\printout | Out-Null
+          Get-PrinterDriver | Select-Object -ExpandProperty Name
+          Add-PrinterPort -Name 'C:\printout\out.pdf'
+          Add-Printer -Name FilePrinter -DriverName 'Microsoft Print To PDF' -PortName 'C:\printout\out.pdf'
+          Set-PrintConfiguration -PrinterName FilePrinter -PaperSize A4
+          (New-Object -ComObject WScript.Network).SetDefaultPrinter('FilePrinter')
+          Get-Printer | Format-Table Name,DriverName,PortName
+      - name: Script
+        run: |
+          cat > print-check.mjs <<'END_OF_SCRIPT'
+          // Temporary: prints through the real print path of installed browsers and counts the pages on paper.
+          import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+          import {chromium} from '@playwright/test';
+          import {makePdfBytes,dropFiles} from './tests/e2e/helpers.mjs';
+          import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+          const PICS=Object.entries(pdfjs.OPS).filter(([k])=>/^paint.*(Image|XObject)/.test(k)).map(([,v])=>v);
+          const URL_='http://127.0.0.1:4173',A4=[595.28,841.89],PORT='C:\\printout\\out.pdf';
+          const docs={a4x3:[A4,A4,A4],a4one:[A4],a4round:[[595,842],[595,842]],a4big:[[596,843],[596,843]],mixed:[A4,[841.89,595.28],[420,595]],landscapeFirst:[[841.89,595.28],A4],a3First:[[841.89,1190.55],A4],letter:[[612,792],[612,792]],small:[[300,400],A4]};
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          async function look(file){
+            const d=await pdfjs.getDocument({data:new Uint8Array(fs.readFileSync(file)),verbosity:0}).promise,out=[];
+            for(let i=1;i<=d.numPages;i++){const p=await d.getPage(i),o=await p.getOperatorList(),v=p.getViewport({scale:1});
+              const pics=o.fnArray.filter(f=>PICS.includes(f)).length;out.push(`${Math.round(v.width)}x${Math.round(v.height)}${pics?'':' BLANK('+o.fnArray.length+')'}`)}
+            return out;
+          }
+          const variant=()=>{const real=window.print.bind(window);window.print=()=>{
+            const box=document.getElementById('printBox'),st=box.querySelector('style'),v=localStorage.getItem('variant');
+            if(v==='plain'){st.textContent=st.textContent.replace('@page s0{','@page{');box.querySelectorAll('.print-sheet').forEach(s=>{if(s.style.page==='s0')s.style.page='auto'})}
+            if(v==='both')st.textContent=st.textContent.replace(/@page s0(\{[^}]*\})/,'@page$1\n@page s0$1');
+            if(v==='noAvoid')box.querySelectorAll('.print-sheet').forEach(s=>{s.style.breakInside='auto'});
+            if(v==='boxName')box.style.page='s0';
+            if(v==='shorter')box.querySelectorAll('.print-sheet').forEach(s=>{s.style.height=parseFloat(s.style.height)-3+'pt'});
+            if(v==='noNames'){st.textContent='@page{margin:0}';box.querySelectorAll('.print-sheet').forEach(s=>{s.style.page='auto'})}
+            window.__state={kids:[...document.documentElement.children].map(e=>e.tagName),body:[...document.body.children].map(e=>e.tagName+'#'+e.id),css:st.textContent,page:getComputedStyle(box.firstElementChild).page};
+            real();window.__printed=true}};
+          async function run(kind,setup,out,variants=['asis','plain']){
+            const {ctx,close}=await setup();
+            const page=ctx.pages()[0]??await ctx.newPage();
+            await page.addInitScript(variant);
+            for(const v of variants)for(const [name,sizes] of Object.entries(docs)){
+              try{
+                for(const f of fs.readdirSync(out))fs.rmSync(path.join(out,f),{force:true});
+                await page.goto(URL_);await page.evaluate(x=>localStorage.setItem('variant',x),v);
+                await page.locator('#drop').waitFor();
+                await dropFiles(page,[{name:name+'.pdf',bytes:await makePdfBytes({pages:sizes.length,sizes})}]);
+                await page.locator('#modes').waitFor();
+                if(!await page.locator('#vwPrint').isVisible())await page.locator('#modes [data-view="view"]').click();
+                await page.locator('#vwPrint').click();
+                let file='',size=-1;
+                for(let i=0;i<40;i++){await sleep(500);const f=fs.readdirSync(out).filter(x=>/\.pdf$/i.test(x))[0];if(!f)continue;const s=fs.statSync(path.join(out,f)).size;if(s&&s===size){file=path.join(out,f);break}size=s}
+                const state=await page.evaluate(()=>window.__state).catch(()=>null);
+                const got=file?await look(file):['no file'];
+                console.log(`${got.length===sizes.length&&!/BLANK|no file/.test(got[0])?'ok  ':'BAD '} ${kind} ${v} ${name} want ${sizes.length} got ${got.length}: ${got.join(' | ')}`);
+                if(name==='a4x3'&&v==='asis')console.log('   state',JSON.stringify(state));
+              }catch(e){console.log(`ERR  ${kind} ${v} ${name} ${String(e).split('\n')[0]}`)}
+            }
+            await close();
+          }
+          const ALL=['asis','plain','both','noAvoid','boxName','shorter','noNames'];
+          const chrome=(channel,dest,media,app0=false)=>async()=>{
+            const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prof-'));fs.mkdirSync(path.join(dir,'Default'));
+            const app={version:2,recentDestinations:[{id:dest,origin:'local',account:'',capabilities:null,displayName:dest,extensionId:'',extensionName:''}],selectedDestinationId:dest,...(media?{mediaSize:media}:{})};
+            fs.writeFileSync(path.join(dir,'Default','Preferences'),JSON.stringify({printing:{print_preview_sticky_settings:{appState:JSON.stringify(app)}},savefile:{default_directory:OUT},download:{default_directory:OUT,prompt_for_download:false}}));
+            const ctx=await chromium.launchPersistentContext(dir,{channel,headless:false,args:['--kiosk-printing',...(app0?['--app='+URL_]:[])],viewport:null});
+            console.log('##',channel,ctx.browser()?.version()??await ctx.pages()[0].evaluate(()=>navigator.userAgent));
+            return {ctx,close:()=>ctx.close()};
+          };
+          const a4={height_microns:297000,width_microns:210000,name:'ISO_A4',custom_display_name:'A4'};
+          const OUT=fs.mkdtempSync(path.join(os.tmpdir(),'out-'));
+          for(const c of ['msedge','chrome']){
+            const v=c==='msedge'?ALL:undefined,oops=e=>console.log('ERR',c,e.message);
+            await run(`${c}/pdf-A4`,chrome(c,'Save as PDF',a4),OUT,v).catch(oops);
+            await run(`${c}/pdf-default`,chrome(c,'Save as PDF'),OUT).catch(oops);
+            if(c==='msedge')await run('msedge-app/pdf-A4',chrome(c,'Save as PDF',a4,true),OUT,['asis']).catch(oops);
+            await run(`${c}/printer`,chrome(c,'FilePrinter'),path.dirname(PORT),v).catch(oops);
+          }
+          process.exit(0);
+          END_OF_SCRIPT
+      - name: Print
+        run: |
+          mkdir -p /c/printout
+          npx vite --host 127.0.0.1 --port 4173 > vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:4173 > /dev/null && break; sleep 1; done
+          node print-check.mjs
